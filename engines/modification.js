@@ -78,6 +78,9 @@
   // each): 8/8/8 at 0.6 -> 5/5/5. Returns false when that changes nothing.
   function reducePatternGroups(out,item,ratio){
     const groups=(item?.pattern||[]).map(x=>({...x,count:Math.max(0,Number(x?.count)||0)})),total=groups.reduce((n,x)=>n+x.count,0),baseReps=Math.max(1,Number(item?.reps)||1);
+    // 30 Nov 2026 (Andy's Mon AM "16x50 (3 hbs, 1 swim) desc 1to4" -- Charlotte kept all 16): a part pattern that REPEATS
+    // through the set (3 hbs / 1 swim, four times) loses whole repeats, so every repeat stays complete (16 -> 8).
+    if(ratio<.98&&groups.length&&total>0&&baseReps>total&&baseReps%total===0){const cycles=Math.max(1,Math.round(baseReps/total*ratio)),reps=cycles*total;if(reps>=baseReps)return false;reshapeWithReps(out,item,reps);out.pattern=groups.filter(g=>g.count>0);return true;}
     if(!(ratio<.98)||!groups.length||total!==baseReps)return false;
     const next=groups.map(x=>x.count>0?Math.max(1,Math.round(x.count*ratio)):0),reps=next.reduce((n,x)=>n+x,0);if(reps>=baseReps)return false;
     const keep=new Map();let from=0,to=0;groups.forEach((g,i)=>{for(let k=0;k<next[i];k++)keep.set(from+k+1,to+k+1);from+=g.count;to+=next[i];});
