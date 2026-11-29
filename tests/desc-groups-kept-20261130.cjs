@@ -17,7 +17,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.equal(r[0][0],9,'a whole number of groups of 3: '+JSON.stringify(r));assert.match(r[0][1],/Desc 1-3 \/ 4-6 \/ 7-9/);assert.doesNotMatch(r[0][1],/1-4/);
   assert.equal(r[1][0]%4,0,'groups of 4 on the 8 x 100 stay groups of 4: '+JSON.stringify(r[1]));
   // Andy, 5:49 am: "Yes the 16 50s kick" -- Charlotte kept all 16 of "16x50 (3 hbs, 1 swim) desc 1to4": the 3 hbs / 1 swim
-  // repeat loses whole repeats (16 -> 8), descend stays in 4s; hbs is kick, so her 50 kick base applies (2:10, not 2:30)
-  assert.equal(r[2][0],8,JSON.stringify(r[2]));assert.match(r[2][1],/3 hbs \/ 1 swim/);assert.match(r[2][1],/Desc 1-4 \/ 5-8/);assert.equal(r[2][2],130,'her 50 kick base, low end for a kick set with swims in it (Andy: "2.05 or 2.10")');
+  // repeat loses whole repeats (16 -> 8), descend stays in 4s; hbs is kick, so her 50 kick default applies (2:15, not 2:30)
+  assert.equal(r[2][0],8,JSON.stringify(r[2]));assert.match(r[2][1],/3 hbs \/ 1 swim/);assert.match(r[2][1],/Desc 1-4 \/ 5-8/);assert.equal(r[2][2],135,'her coach-set 50 kick default (2:15); Andy edits the rest by hand: "show the actual mod and I\'ll edit manually"');
   assert.deepEqual(errors,[],errors.join('\n'));console.log('DESC_GROUPS_KEPT_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
