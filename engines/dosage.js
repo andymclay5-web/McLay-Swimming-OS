@@ -237,12 +237,18 @@
     if(/\b(?:starts?|dives?|turns?|breakouts?|skills?)\b/i.test(head))return'Skills';
     return'Swim';
   }
+  const EQUIPMENT=Object.freeze(['Fins','Paddles','Snorkel','Bands','Parachute','Cords']);
+  function equipmentFrom(item){const own=(Array.isArray(item?.equipment)?item.equipment:[]).map(x=>txt(x));const t=txt([item?.raw,item?.text].filter(Boolean).join(' '));return EQUIPMENT.filter(e=>own.some(x=>x.toLowerCase()===e.toLowerCase()||(e==='Cords'&&/^tether$/i.test(x)))||new RegExp(`\\b${e.replace(/s$/,'')}s?\\b`,'i').test(t)||(e==='Cords'&&/\btether\b/i.test(t)));}
   function blank(){
     return{
       rawMetres:0,stimulusUnits:0,
       systems:Object.fromEntries(SYSTEMS.map(k=>[k,{metres:0,units:0,pctMetres:0,pctDose:0}])),
       strokes:Object.fromEntries(STROKES.map(k=>[k,{metres:0,units:0,pctMetres:0,pctDose:0}])),
       unclassifiedMetres:0,
+      // 30 Nov 2026 (Andy: "we need to be able to see how much distance and percentage of volume is in kick or pull or
+      // with fins or etc"): metres by kind of work, and metres done with each piece of equipment.
+      components:Object.fromEntries(COMPONENTS.map(k=>[k,{metres:0,pctMetres:0}])),
+      equipment:Object.fromEntries(EQUIPMENT.map(k=>[k,{metres:0,pctMetres:0}])),
       method:'Distance-based dosage · metres × training-intent weighting',
       provisional:true
     };
@@ -256,9 +262,10 @@
     const rm=out.rawMetres,du=out.stimulusUnits;
     for(const row of Object.values(out.systems)){row.pctMetres=rm?row.metres/rm*100:0;row.pctDose=du?row.units/du*100:0;}
     for(const row of Object.values(out.strokes)){row.pctMetres=rm?row.metres/rm*100:0;row.pctDose=du?row.units/du*100:0;}
-    out.rawMetres=Math.round(out.rawMetres*100)/100;out.stimulusUnits=Math.round(out.stimulusUnits*100)/100;return out;
+    for(const row of [...Object.values(out.components||{}),...Object.values(out.equipment||{})])row.pctMetres=rm?row.metres/rm*100:0;
+    delete out._lastActual;out.rawMetres=Math.round(out.rawMetres*100)/100;out.stimulusUnits=Math.round(out.stimulusUnits*100)/100;return out;
   }
-  function merge(rows=[]){const out=blank();for(const r of rows){if(!r)continue;out.rawMetres+=Number(r.rawMetres)||0;out.stimulusUnits+=Number(r.stimulusUnits)||0;out.unclassifiedMetres+=Number(r.unclassifiedMetres)||0;for(const k of SYSTEMS){out.systems[k].metres+=Number(r.systems?.[k]?.metres)||0;out.systems[k].units+=Number(r.systems?.[k]?.units)||0;}for(const k of STROKES){out.strokes[k].metres+=Number(r.strokes?.[k]?.metres)||0;out.strokes[k].units+=Number(r.strokes?.[k]?.units)||0;}}return finish(out);}
+  function merge(rows=[]){const out=blank();for(const r of rows){if(!r)continue;out.rawMetres+=Number(r.rawMetres)||0;out.stimulusUnits+=Number(r.stimulusUnits)||0;out.unclassifiedMetres+=Number(r.unclassifiedMetres)||0;for(const k of SYSTEMS){out.systems[k].metres+=Number(r.systems?.[k]?.metres)||0;out.systems[k].units+=Number(r.systems?.[k]?.units)||0;}for(const k of STROKES){out.strokes[k].metres+=Number(r.strokes?.[k]?.metres)||0;out.strokes[k].units+=Number(r.strokes?.[k]?.units)||0;}for(const k of COMPONENTS)out.components[k].metres+=Number(r.components?.[k]?.metres)||0;for(const k of EQUIPMENT)out.equipment[k].metres+=Number(r.equipment?.[k]?.metres)||0;}return finish(out);}
   function repSystem(item,rep,ctx={}){
     const p=(item?.repPattern||[]).find(x=>Number(x?.rep)===rep)||(item?.repPattern||[])[rep-1];
     // Classify the rep's own zone line only -- passing the whole item let its other cue lines ("#1-3 Dev")
@@ -291,8 +298,9 @@
     return item;
   }
   const MAX_PER_REP=500;
-  function addSet(out,session,item,athlete,state,mult=1){
-    const actual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=strokeFrom(actual);
+  function addSet(out,session,item,athlete,state,mult=1){const before=out.rawMetres;addSetDose(out,session,item,athlete,state,mult);const m=out.rawMetres-before;if(!(m>0))return;const actual=out._lastActual||item;out._lastActual=null;/* 30 Nov 2026: '16x50 (3 hbs, 1 swim)' is 3/4 kick and 1/4 swim, not all kick */const parts=(actual.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),n=parts.reduce((a,x)=>a+Number(x.count),0);if(parts.length>1&&n>0){const kinds=parts.map(x=>componentFrom({raw:x.text}));if(new Set(kinds).size>1){parts.forEach((x,i)=>{out.components[kinds[i]].metres+=m*Number(x.count)/n;});}else out.components[componentFrom(actual)].metres+=m;}else out.components[componentFrom(actual)].metres+=m;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;}
+  function addSetDose(out,session,item,athlete,state,mult=1){
+    const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=strokeFrom(actual);
     // Bounded: per-rep classification only for a real swimmable rep count. A non-finite or absurd rep count
     // (bad data) is dosed once at the item level instead of looping without limit on the main thread.
     if(!Number.isFinite(rawReps)||reps>MAX_PER_REP){const sys=repSystem(actual,1,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;add(out,sys,stroke,dist*mult*(Number.isFinite(rawReps)?reps:1),weight);out.repCountWarnings=(out.repCountWarnings||0)+1;return;}
@@ -390,7 +398,7 @@
   // swimmer training history and Session detail so every screen classifies work the same way.
   function itemSplit(item){if(!item||item.kind!=='set')return{};const out=blank();addSet(out,null,item,null,M.state,1);const r={};for(const[k,v]of Object.entries(out.systems))if(v.metres>0&&k!=='Unclassified')r[k]=v.metres;return r;}
   D.RUSHTON=RUSHTON;D.coachLabel=coachLabel;D.groupOf=groupOf;D.rushton=rushton;D.rushtonHtml=rushtonHtml;D.itemSplit=itemSplit;
-  D.WEIGHTS=WEIGHTS;D.SYSTEMS=SYSTEMS;D.STROKES=STROKES;D.systemFrom=systemFrom;D.zoneDetail=zoneDetail;D.repSystem=repSystem;D.strokeFrom=strokeFrom;D.COMPONENTS=COMPONENTS;D.componentFrom=componentFrom;D.deliveredProjection=deliveredProjection;D.session=sessionDose;D.scopeSummary=scopeSummary;D.athleteWindow=athleteWindow;D.merge=merge;D.top=top;
+  D.WEIGHTS=WEIGHTS;D.SYSTEMS=SYSTEMS;D.STROKES=STROKES;D.systemFrom=systemFrom;D.zoneDetail=zoneDetail;D.repSystem=repSystem;D.strokeFrom=strokeFrom;D.COMPONENTS=COMPONENTS;D.componentFrom=componentFrom;D.EQUIPMENT=EQUIPMENT;D.equipmentFrom=equipmentFrom;D.deliveredProjection=deliveredProjection;D.session=sessionDose;D.scopeSummary=scopeSummary;D.athleteWindow=athleteWindow;D.merge=merge;D.top=top;
   if(M.reportingEngine?.registerProvider){
     M.reportingEngine.registerProvider('dosage',({athlete,state,days})=>athleteWindow(athlete,state,days),{
       metric:{id:'dosage',label:'Energy-system / dosage',source:'Dosage + delivered session truth'},
