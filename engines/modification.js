@@ -57,7 +57,7 @@
   // here routes it through the quality-specific common-interval / evidence-based performance-plan paths
   // instead, same as any other effort/quality set.
   function isQuality(item){return hasRaceIntent(item)||/\b(?:max|sprint|race|pace|quality|fast|underwater|dive|start|build|turn|finish|desc(?:end|ending)?)\b/i.test(rawOf(item));}
-  function isKick(item){return /\bkick\b/i.test(rawOf(item));}
+  /* 30 Nov 2026 (Andy: "I thought we already had a default of 2.15" -- her 50 kick base never applied to "16x50 (3 hbs, 1 swim)"): hbs / hands by side is kick */const KICK_RE=/\b(?:kick|hbs|hands\s+by\s+(?:your\s+)?sides?)\b/i;function isKick(item){return KICK_RE.test(rawOf(item));}
   function independentSkill(item){/* 28 Nov 2026 (Andy's modified lane kept '100 sharpeners' while 200s halved): sharpeners are short max-stroke bursts done with the squad */if(/\bsharpeners?\b/i.test(rawOf(item)))return true;return /\b(?:dive|start|turn|finish)\b/i.test(rawOf(item))&&!/\b(?:kick|fins?|underwater)\b/i.test(rawOf(item));}
   function targetDriven(item){return !!(item?.targetSeconds||hasRaceIntent(item)||item?.zone||(item?.repPattern||[]).length);}
   // Andy (17 Sept 2026, coaching-judgment call, confirmed after comparing his own whiteboard to the Board):
@@ -78,6 +78,9 @@
   // each): 8/8/8 at 0.6 -> 5/5/5. Returns false when that changes nothing.
   function reducePatternGroups(out,item,ratio){
     const groups=(item?.pattern||[]).map(x=>({...x,count:Math.max(0,Number(x?.count)||0)})),total=groups.reduce((n,x)=>n+x.count,0),baseReps=Math.max(1,Number(item?.reps)||1);
+    // 30 Nov 2026 (Andy's Mon AM "16x50 (3 hbs, 1 swim) desc 1to4" -- Charlotte kept all 16): a part pattern that REPEATS
+    // through the set (3 hbs / 1 swim, four times) loses whole repeats, so every repeat stays complete (16 -> 8).
+    if(ratio<.98&&groups.length&&total>0&&baseReps>total&&baseReps%total===0){const cycles=Math.max(1,Math.round(baseReps/total*ratio)),reps=cycles*total;if(reps>=baseReps)return false;reshapeWithReps(out,item,reps);out.pattern=groups.filter(g=>g.count>0);return true;}
     if(!(ratio<.98)||!groups.length||total!==baseReps)return false;
     const next=groups.map(x=>x.count>0?Math.max(1,Math.round(x.count*ratio)):0),reps=next.reduce((n,x)=>n+x,0);if(reps>=baseReps)return false;
     const keep=new Map();let from=0,to=0;groups.forEach((g,i)=>{for(let k=0;k<next[i];k++)keep.set(from+k+1,to+k+1);from+=g.count;to+=next[i];});
@@ -217,7 +220,7 @@
     const na=a*reps/base,nb=b*reps/base;rewriteLead(out,reps,out.distance);out.raw=text(out.raw).replace(m[0],`(${na} ${m[2]} / ${nb} ${m[4]})`);if(out.text)out.text=text(out.text).replace(m[0],`(${na} ${m[2]} / ${nb} ${m[4]})`);
     const t=out.adaptationTiming;if(t?.mode==='reps-reduced-window-matched'&&t.groupWindowSeconds>0){const next=ceil5(t.groupWindowSeconds/reps);rewriteCycle(out,Number(out.cycleSeconds)||next,next);t.cycleSeconds=next;}
     return out;}
-  function applyCharlotteKickBase(out,ath,manualShape){if(manualShape||(E?.key?.(ath?.full_name)||'')!=='charlottemurphy'||Number(out?.distance)!==50)return out;if(!/\bkick\b/i.test(rawOf(out)))return out;if(!(Number(out.cycleSeconds)>0))return out;/* 6 Nov 2026 (Andy, Fri AM: squad 8x50 (4 Kick / 4 Drill) on 10 s rest; Charlotte got @2:15 + 10 s rest). The 2:10-2:20 base replaces a coach send-off; a set on rest has none, so she keeps the squad's rest. */const c=Number(out.cycleSeconds),base=(c>=130&&c<=140)?c:135;if(base!==c)rewriteCycle(out,c,base);out.kickCycleRange={min:130,base:135,max:140,source:'Coach-confirmed Charlotte 50 kick base'};out.adaptationReason='50 kick base 2:10–2:20';out.adaptationTiming={mode:'athlete-rule',cycleSeconds:base,source:'Coach-confirmed Charlotte 50 kick base'};return out;}
+  function applyCharlotteKickBase(out,ath,manualShape){if(manualShape||(E?.key?.(ath?.full_name)||'')!=='charlottemurphy'||Number(out?.distance)!==50)return out;if(!KICK_RE.test(rawOf(out)))return out;if(!(Number(out.cycleSeconds)>0))return out;/* 6 Nov 2026 (Andy, Fri AM: squad 8x50 (4 Kick / 4 Drill) on 10 s rest; Charlotte got @2:15 + 10 s rest). The 2:10-2:20 base replaces a coach send-off; a set on rest has none, so she keeps the squad's rest. */const mixed=(out.pattern||[]).some(x=>x?.text&&!KICK_RE.test(text(x.text))),c=Number(out.cycleSeconds),base=mixed?130:(c>=130&&c<=140)?c:135;/* 30 Nov 2026 (Andy on 3 hbs / 1 swim: "2.15 is giving her a bit much rest, 2.05 or 2.10"): a kick set with swims in it takes the low end, 2:10 */if(base!==c)rewriteCycle(out,c,base);out.kickCycleRange={min:130,base:135,max:140,source:'Coach-confirmed Charlotte 50 kick base'};out.adaptationReason='50 kick base 2:10–2:20';out.adaptationTiming={mode:'athlete-rule',cycleSeconds:base,source:'Coach-confirmed Charlotte 50 kick base'};return out;}
 
   function adaptItem(item,ath,state,session){
     if(item?.kind==='cue')return clone(item);if(item?.kind==='group'){const g=clone(item);g.items=(item.items||[]).map(x=>adaptItem(x,ath,state,session));return g;}if(item?.kind!=='set')return clone(item);
