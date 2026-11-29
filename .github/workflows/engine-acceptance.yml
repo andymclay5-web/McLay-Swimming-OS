@@ -163,3 +163,4 @@ jobs:
           node tests/inline-rotation-headline-20261127.cjs
           node tests/charlotte-edit-sharpeners-im-20261128.cjs
           node tests/edit-reconcile-unique-ids-20261128.cjs
+          node tests/desc-groups-kept-20261130.cjs

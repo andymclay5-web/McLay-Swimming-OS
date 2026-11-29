@@ -40,16 +40,19 @@ assert.equal(Modification.relativeEvidence(set('kick-evidence-trap',12,100,{stro
 const kick100=set('kick100',12,100,{raw:'12 x 100 Kick @ 2:10',cues:['Descend 1-3'],cycleSeconds:130});
 const phoneKickState={...baseState,adaptationProfiles:[{athlete_id:'cm',active:true,default_volume_ratio:7/12},{athlete_id:'md',active:true,default_volume_ratio:2/3}]};
 x=Modification.adaptItem(kick100,cm,phoneKickState,session);
-assert.equal(x.reps,7);
+// 30 Nov 2026 (Andy's Mon AM '16x100 kick fins desc 1to3' -- Charlotte read 'Desc 1-4 / 5-7 / 8-10'): a descend written
+// in groups of 3 stays in groups of 3, so 7 reps becomes 6 (two groups) and the send-off keeps the squad's window.
+assert.equal(x.reps,6);
 assert.equal(x.distance,100);
-assert.equal(x.cycleSeconds,225);
-assert.match([x.raw,...x.cues].join(' '),/Desc 1-4 \/ 5-7/i);
+assert.equal(x.cycleSeconds,260);
+assert.match([x.raw,...x.cues].join(' '),/Desc 1-3 \/ 4-6/i);
 assert.equal(x.kickTimingPlan?.groupWindowSeconds,1560);
 x=Modification.adaptItem(kick100,md,phoneKickState,session);
-assert.equal(x.reps,8);
+// 30 Nov 2026: groups of 3 kept -- 8 reps becomes 9 (three groups, 3/4 of the squad, inside McKenzie's 2/3-3/4)
+assert.equal(x.reps,9);
 assert.equal(x.distance,100);
-assert.equal(x.cycleSeconds,195);
-assert.match([x.raw,...x.cues].join(' '),/Desc 1-4 \/ 5-8/i);
+assert.equal(x.cycleSeconds,175);
+assert.match([x.raw,...x.cues].join(' '),/Desc 1-3 \/ 4-6 \/ 7-9/i);
 assert.equal(x.kickTimingPlan?.groupWindowSeconds,1560);
 
 const fins200=set('fins200',4,200,{raw:'4 x 200 Fins Kick @ 3:30',cues:['Descend 1-4'],cycleSeconds:210,equipment:['Fins']});
