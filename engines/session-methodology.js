@@ -210,7 +210,11 @@
     if(!matches&&named==='Speed / Max'&&['Skill / Technical','Development','Regeneration'].includes(dominantSystem)&&pctOf(basisRows,named)>=15)matches=true;
     let aerobicPhase=false;
     if(!matches&&!combo&&baseLike(b)&&['Threshold','Race pace','Speed / Max'].includes(named)&&['Development','Regeneration'].includes(dominantSystem)&&pctOf(basisRows,named)>=15){matches=true;aerobicPhase=true;}
-    let comboInfo=null;if(combo){const share=combo.map(k=>({k,pct:Math.round(pctOf(basisRows,k))}));const missing=share.filter(x=>x.pct<10).map(x=>x.k);matches=!missing.length;comboInfo={systems:combo,share,missing};}
+    let comboInfo=null;if(combo){/* 1 Dec 2026 (Andy: "why's this session off brief" -- Aerobic + Anaerobic Capacity day: speed in the pre-set
+      (20x50 with 15-20m max parts), aerobic capacity in the main set (5x400 dev)). A combination day is checked on the
+      working sets -- everything but warm-up and warm-down -- not the main set alone; and top-end speed, which counts
+      only its max metres, is there at 5% rather than 10%. */let workRows=basisRows;const work=(session.blocks||[]).filter(x=>!/warm[_\s-]*(?:up|down)|cool[_\s-]*down/i.test(String(x?.type||x?.title||'')));if(work.length&&work.length<(session.blocks||[]).length){try{const r=rankedSystems(D.session({...session,id:`${session.id||'session'}#work`,blocks:work},state,{delivered:false}));if(r.length)workRows=r;}catch{}}
+      const share=combo.map(k=>({k,pct:Math.round(pctOf(workRows,k))}));const missing=share.filter(x=>x.pct<(x.k==='Speed / Max'?5:10)).map(x=>x.k);matches=!missing.length;comboInfo={systems:combo,share,missing};}
     const planned=dose.systems?.[named]||{metres:0,pctMetres:0};
     return{checked:true,combo:comboInfo,aerobicPhase,plannedSystem:named,plannedFrom:from,dominantSystem,dominantPct:Math.round(top[1].pctMetres||top[1].pctDose||0),basis,matches,source:b.source,
       plannedMetres:Math.round(planned.metres||0),plannedPct:Math.round(planned.pctMetres||0),totalMetres:Math.round(dose.rawMetres||0),

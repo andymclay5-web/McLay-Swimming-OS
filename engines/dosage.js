@@ -305,6 +305,16 @@
     // (bad data) is dosed once at the item level instead of looping without limit on the main thread.
     if(!Number.isFinite(rawReps)||reps>MAX_PER_REP){const sys=repSystem(actual,1,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;add(out,sys,stroke,dist*mult*(Number.isFinite(rawReps)?reps:1),weight);out.repCountWarnings=(out.repCountWarnings||0)+1;return;}
     const part=partialMax(actual,dist);
+    // 1 Dec 2026 (Andy: "why's this session off brief" -- Aerobic + Anaerobic Capacity, pre-set "20x50 #1" with
+    // "1 15-20 max / 1 drill / 1 mid 20 max / 1 drill / 1 last 15-20 max" under it, dosed all Development). A rep pattern
+    // written under the set is what each rep is: each rep is dosed as its own part (max metres of a max part as speed,
+    // drill as skill), cycling through the pattern.
+    const pat=(actual?.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),cyc=pat.reduce((a,x)=>a+Number(x.count),0);
+    if(pat.length>1&&cyc>0&&!(actual?.repPattern||[]).length){const order=pat.flatMap(x=>Array(Number(x.count)).fill(x.text));
+      for(let rep=1;rep<=reps;rep++){const t=String(order[(rep-1)%cyc]),sub={...actual,raw:`${dist} ${t}`,text:t,cues:[],pattern:[],reps:1},sys=repSystem(sub,1,{athlete,state,session}),pm=partialMax(sub,dist),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
+        if(pm&&sys==='Speed / Max'){add(out,sys,stroke,pm.max*mult,weight);add(out,pm.rest,stroke,(dist-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);continue;}
+        add(out,sys,stroke,dist*mult,weight);}
+      return;}
     for(let rep=1;rep<=reps;rep++){const sys=repSystem(actual,rep,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
       if(part&&sys==='Speed / Max'){add(out,sys,stroke,part.max*mult,weight);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}
       add(out,sys,stroke,dist*mult,weight);}
