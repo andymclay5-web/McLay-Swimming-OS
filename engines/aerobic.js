@@ -31,6 +31,15 @@
       const timed=rows.some(r=>r.status==='ok');
       return{status:timed?'pattern':'pattern_fallback',rows,source:[...new Set(rows.map(r=>r.source).filter(Boolean))].join(' · '),stroke:'Mixed'};
     }
+    // 1 Dec 2026 (Andy: "should be more times showing up for the 400s free IM and #1" -- "5x400 dev" with "1 fr / 1 im /
+    // 1 #1 / 1 im / 1 fr" under it showed only Freestyle times). A stroke for each rep written under the set is timed
+    // from that stroke's T400; #1 is the swimmer's own #1 stroke. A coach stroke override still wins.
+    const SW=/^(?:fr|free|freestyle|bk|back|backstroke|br|breast|breaststroke|fly|butterfly|im|imo|#\s*1(?:\s*stroke)?)$/i,parts=(item?.pattern||[]).filter(p=>p?.text&&Number(p.count)>0);
+    if(!strokeOverride&&item?.zone&&parts.length>1&&parts.every(p=>SW.test(String(p.text).trim()))){
+      const RP=(typeof globalThis!=='undefined'?globalThis:{}).MSOSEngines?.RacePace,own=()=>{try{return E?.stroke?.(RP?.resolveStroke?.({...item,raw:'#1',text:'#1',stroke:''},ath,state,course,'')||'')||''}catch{return''}};
+      let rep=0;const rows=parts.map(p=>{const w=String(p.text).trim();rep+=Number(p.count);const rs=/^#/.test(w)?own():(E?.stroke?.(/^imo$/i.test(w)?'IM':w)||'');if(!rs||rs==='Auto')return{rep,zone:item.zone,stroke:'#1',status:'missing',message:'#1 stroke not known'};const a=t400(ath,state,rs,course);if(!a)return{rep,zone:item.zone,stroke:rs,...fallback(item.zone,rs),message:`No ${rs} T400 loaded · HR/SR guide`};const sec=E.seconds(a),r=target(sec,item.distance,item.zone,rest);return r?{rep,zone:item.zone,stroke:rs,status:'ok',...r,source:`${rs} T400 ${clock(sec)}`}:{rep,zone:item.zone,stroke:rs,status:'missing',message:'No valid T400 coefficient'}});
+      if(new Set(rows.map(r=>r.stroke)).size>1){const timed=rows.some(r=>r.status==='ok');return{status:timed?'pattern':'pattern_fallback',rows,source:[...new Set(rows.map(r=>r.source).filter(Boolean))].join(' · '),stroke:'Mixed'};}
+    }
     const a=t400(ath,state,st,course);
     if(!a){
       if(item?.repPattern?.length)return{status:'pattern_fallback',rows:item.repPattern.map(p=>({rep:p.rep,zone:p.zone,...fallback(p.zone,st)})),source:'Rushton Cone',stroke:st,message:`No ${st} T400 loaded · HR/SR guide`};
