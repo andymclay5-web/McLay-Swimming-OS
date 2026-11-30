@@ -165,3 +165,4 @@ jobs:
           node tests/edit-reconcile-unique-ids-20261128.cjs
           node tests/desc-groups-kept-20261130.cjs
           node tests/report-kick-pull-equipment-20261130.cjs
+          node tests/mike-shorthand-20261130.cjs

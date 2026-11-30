@@ -28,8 +28,22 @@
   const safeJson=(s,f=null)=>{try{return JSON.parse(s||'')||f}catch{return f}};
 
   function isHeading(s){return /^(?:warm\s*up|pre\s*set|main\s*set|post\s*set|warm\s*down|cool\s*down|test)\b/i.test(String(s||'').trim())}
+  // 30 Nov 2026 (Mike's National PM: "the parser had a bit of a meltdown"). Mike writes the send-off as "e" (every):
+  // "e65" = @ 1:05, "at e55" = @ 0:55, "e 1.10" = @ 1:10, "E30+5" = @ 0:30 (+5 kept as written). Only on a repeat line,
+  // so a word that happens to start with e is never touched.
+  const secs=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
+  function everyCycle(line){
+    const t=String(line||'');if(!/^\s*\d{1,3}\s*[x×]\s*\d/i.test(t))return t;
+    return t.replace(/(?:(?<!\bto\s)\bat\s+)?\be\s*(\d{1,2})[.:]([0-5]\d)\b/i,'@ $1:$2').replace(/(?:(?<!\bto\s)\bat\s+)?\be\s*(\d{2,3})\b(?![.:]\d)/i,(m,n)=>{n=Number(n);return n>=15&&n<=599?`@ ${secs(n)}`:m});
+  }
+  // "Pull 200 fr breathe 5 dev" -- the kind of work written before the distance -- is a set of its own, not a note on the
+  // line above (it went missing: 200 m short). Read as "200 Pull fr breathe 5 dev".
+  function leadingKind(line){
+    const m=String(line||'').match(/^\s*(pull|kick|drill|scull|swim|fins|paddles|choice|easy)\s+(\d{1,3}\s*[x×]\s*\d{1,4}|\d{2,4})\b\s*(.*)$/i);
+    return m?`${m[2]} ${m[1]}${m[3]?' '+m[3]:''}`:line;
+  }
   function normaliseCycle(line){
-    return String(line||'')
+    return everyCycle(leadingKind(String(line||'')))
       .replace(/\bon\s+(\d{2,3})\s*$/i,(_,n)=>{n=Number(n);return n>=20&&n<=599?`@ ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`:_})
       .replace(/\bon\s+(\d{1,2})[.:]([0-5]\d)\s*$/i,'@ $1:$2');
   }
