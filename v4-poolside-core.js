@@ -127,8 +127,25 @@
     let rest=body.slice(0,hits[0].start)+body.slice(hits.at(-1).end);rest=rest.replace(/\(\s*[,;\/]?\s*\)/g,' ').replace(/\(\s*\)/g,' ').replace(/\s+/g,' ').trim();
     if(/^\)/.test(rest))rest=rest.replace(/^\)\s*/,'');if(/\($/.test(rest))rest=rest.replace(/\s*\($/,'');
     return{head:`${m[1].trim()}${rest?' '+rest:''}`,parts:hits.map(h=>`${h.n} ${h.t}`)};}
+  // 1 Dec 2026 (Andy, Tue PM: "24x50 / 1 build on 60 / 2 @200p on 1:15 / 1 max on 3 00" became "24×50 @ 1:00 -- 1 build
+  // / 1 max on 3 00 · 2 @200p @ 1:15": one send-off for all 24, the 200-pace reps lost, Charlotte 14 x 50 @ 1:35). A set
+  // with a repeating cycle of reps, each part on its own send-off, is that cycle done R/C times: written here as
+  // "6 Rounds" of "1 x 50 build @ 1:00 / 2 x 50 @200p @ 1:15 / 1 x 50 max @ 3:00" -- the structure the parser already
+  // knows (each part keeps its send-off and race intent; a modified swimmer drops whole rounds). His text is unchanged.
+  const sendOff=t=>{const x=String(t);let m=x.match(/\b(?:on|@)\s*(\d{1,2})[:.\s]([0-5]\d)\b/i);if(m)return`@ ${m[1]}:${m[2]}`;m=x.match(/\b(?:on|@)\s*(\d{2,3})\b(?![:.]\d|\s*(?:pace|p\b|m\b))/i);if(m){const n=Number(m[1]);if(n>=15&&n<=599)return`@ ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}return'';};
+  const stripSendOff=t=>String(t).replace(/\b(?:on|@)\s*\d{1,2}[:.\s][0-5]\d\b/i,' ').replace(/\b(?:on|@)\s*\d{2,3}\b(?![:.]\d|\s*(?:pace|p\b|m\b))/i,' ').replace(/\s+/g,' ').trim();
+  function cycleRounds(lines){
+    const out=[];
+    for(let i=0;i<lines.length;i++){const head=lines[i],m=String(head).match(/^\s*(\d{1,3})\s*[x×]\s*(\d{1,4})\b(.*)$/i);
+      if(m&&!sendOff(m[3])&&!/[@#(]/.test(m[3])){const parts=[];let j=i+1;while(j<lines.length){const pm=String(lines[j]).match(/^\s*(\d{1,2})\s+(?!x\b)(\S.*)$/i);if(!pm)break;parts.push({n:Number(pm[1]),t:pm[2].trim()});j++;}
+        const reps=Number(m[1]),c=parts.reduce((a,p)=>a+p.n,0),timed=parts.filter(p=>sendOff(p.t));
+        if(parts.length>1&&c>0&&reps%c===0&&reps/c>=2&&timed.length>=2&&new Set(timed.map(p=>sendOff(p.t))).size>1){
+          out.push(`${reps/c} Rounds`);for(const p of parts){const so=sendOff(p.t),body=stripSendOff(p.t);out.push(`${p.n} x ${m[2]}${m[3].trim()?' '+m[3].trim():''}${body?' '+body:''}${so?' '+so:''}`);}out.push('');i=j-1;continue;}}
+      out.push(head);}
+    return out;
+  }
   function normaliseText(source){
-    const input=String(source??'').replace(/\r/g,'').split('\n');
+    const input=cycleRounds(String(source??'').replace(/\r/g,'').split('\n'));
     const stage=[];
     for(let line of input){
       line=line.replace(/\b(\d{1,2})\s*x\s*10p\s+i[’']?m\b/gi,'$1 x 100 IM');

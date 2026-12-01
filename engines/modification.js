@@ -273,8 +273,16 @@
   // sets inside a round set came back unchanged and nothing reduced her volume. When none of the sets inside the round
   // set were reduced, she does fewer ROUNDS instead (her volume ratio, at least one round) -- same work, same purpose,
   // less of it. If the sets themselves were reduced, the rounds stay as written (no double reduction).
-  function adaptGroup(node,ath,state,session){state=state||{};const items=(node?.items||[]).map(x=>x?.kind==='set'?adaptItem(x,ath,state,session):x?.kind==='group'?adaptGroup(x,ath,state,session):x);
+  function adaptGroup(node,ath,state,session){state=state||{};let items=(node?.items||[]).map(x=>x?.kind==='set'?adaptItem(x,ath,state,session):x?.kind==='group'?adaptGroup(x,ath,state,session):x);
     const base=Math.max(1,Number(node?.rounds)||1),ratio=Number(profile(ath,state)?.ratio);let rounds=base;
+    // 1 Dec 2026 (Andy's Tue PM "24x50 / 1 build on 60 / 2 @200p on 1:15 / 1 max on 3 00" -- six rounds of four 50s):
+    // rounds of short reps (50s and under) keep each round whole for a modified swimmer and drop whole rounds instead
+    // (Charlotte 4 rounds, not 6 rounds of 1 build / 1 @200p / 1 max). Her own send-off stays where a rep count wasn't
+    // cut; otherwise the squad's.
+    const sets=(node?.items||[]).filter(x=>x?.kind==='set');
+    if(Number.isFinite(ratio)&&ratio<0.98&&base>1&&sets.length&&sets.every(x=>Number(x.distance)>0&&Number(x.distance)<=50)&&(node?.items||[]).every(x=>x?.kind==='set')){
+      items=(node.items||[]).map((x,i)=>{const a=items[i];if(Number(a?.reps||1)===Number(x.reps||1)&&Number(a?.distance||0)===Number(x.distance||0))return a;const out={...a,reps:x.reps,distance:x.distance,cycleSeconds:x.cycleSeconds,restSeconds:x.restSeconds,raw:x.raw,text:x.text,cues:[...(x.cues||[])],adaptationReason:'Whole round kept · fewer rounds'};return out;});
+      rounds=Math.max(1,Math.round(base*ratio));return{...node,items,rounds,baseRounds:base,roundsAdapted:rounds!==base};}
     const sameVolume=(node?.items||[]).every((x,i)=>x?.kind!=='set'||(Number(x.reps||1)===Number(items[i]?.reps||1)&&Number(x.distance||0)===Number(items[i]?.distance||0)));
     if(Number.isFinite(ratio)&&ratio<0.98&&base>1&&sameVolume)rounds=Math.max(1,Math.round(base*ratio));
     return{...node,items,rounds,baseRounds:base,roundsAdapted:rounds!==base};}

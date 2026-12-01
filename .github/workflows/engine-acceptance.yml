@@ -168,3 +168,4 @@ jobs:
           node tests/mike-shorthand-20261130.cjs
           node tests/combo-brief-working-sets-20261201.cjs
           node tests/aerobic-per-rep-strokes-20261201.cjs
+          node tests/cycle-sendoffs-rounds-20261201.cjs
