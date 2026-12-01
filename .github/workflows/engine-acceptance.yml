@@ -169,3 +169,4 @@ jobs:
           node tests/combo-brief-working-sets-20261201.cjs
           node tests/aerobic-per-rep-strokes-20261201.cjs
           node tests/cycle-sendoffs-rounds-20261201.cjs
+          node tests/edit-keeps-coach-text-20261201.cjs
