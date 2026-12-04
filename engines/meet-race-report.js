@@ -1,0 +1,76 @@
+/* McLay Swimming OS — post-race report from a talked-through race.
+ *
+ * 4 Dec 2026 (Andy, at a meet, after talking Seth's 800 through): "we need that to be able to be generated within the
+ * app ... post-race feedback. All the shit I've talked about while they're swimming needs to be transcribed, black and
+ * white, time splits and notes of feedback."
+ *
+ * One owner for turning a race commentary transcript into a structured report: 50 splits, running totals, stroke
+ * rates and the coaching feedback, in the order it was said. Pure: text in, report out — no state, no DOM writes.
+ *
+ * Rules (CLAUDE.md 2.58/2.59, section 13):
+ *  - only what was said. A split worked out from a spoken total is marked calc, never shown as spoken.
+ *  - spoken times are kept as said; nothing is rounded, smoothed or invented. A gap that can't be worked out stays a gap.
+ *  - the transcriber writes 1:16.12 as "116.12", 11:22.38 as "11.22.38" and "the third 50, 42.53" as "350.42.53";
+ *    all three are read here.
+ *  - a time under a minute is a 50 split, in the order said. A time over a minute is a running total: it checks the
+ *    splits so far, or — when exactly one 50 was missed — gives that 50 (calc).
+ */
+(function(g){'use strict';
+  const M=g.MSOS4=g.MSOS4||{};
+  const BUILD='v4-meet-race-report-20261204';
+  const txt=v=>String(v??'').replace(/\s+/g,' ').trim();
+  const r2=n=>Math.round(n*100)/100;
+  function clock(s){if(!Number.isFinite(s))return'—';const m=Math.floor(s/60),r=r2(s-m*60);return m?`${m}:${r.toFixed(2).padStart(5,'0')}`:r.toFixed(2)}
+  // a spoken time token -> seconds, or null
+  function seconds(tok){const t=String(tok).replace(/,/g,'.');let m;
+    if((m=t.match(/^(\d{1,2})[:.]([0-5]\d)[.:](\d{1,2})$/)))return Number(m[1])*60+Number(m[2])+Number(`0.${m[3]}`);
+    if((m=t.match(/^(\d{1,2}):([0-5]\d)$/)))return Number(m[1])*60+Number(m[2]);
+    if((m=t.match(/^(\d{1,2})([0-5]\d)\.(\d{1,2})$/)))return Number(m[1])*60+Number(m[2])+Number(`0.${m[3]}`); // 116.12 -> 1:16.12
+    if((m=t.match(/^(\d{1,2})\.(\d{1,2})$/)))return Number(m[1])+Number(`0.${m[2]}`);
+    return null}
+  const RATE=/\b(?:stroke[\s-]?rates?|rates?|SR|tempo)\b(?:\s+(?:of|is|was|at|on|to|still|now|up\s+to|down\s+to|dropping\s+to|dropped\s+to|around|about|consistent))*\s*(\d{2}(?:\.\d)?)\b|\b(\d{2}(?:\.\d)?)\s+(?:stroke[\s-]?rate|SR)\b/gi;
+  const TIME=/(?<![\d:.])(\d{1,2}[:.][0-5]\d[.:]\d{1,2}|\d{1,2}:[0-5]\d|\d{3,4}\.\d{1,2}|\d{1,2}\.\d{1,2})(?!\d|[:.]\d)/g; // a sentence's full stop may follow
+  // "350.42.53" / "550 was 43.96" / "the third 50, 42.53" -> the label is dropped, the split kept
+  function unlabel(t){return t.replace(/(?<![\d:.])([1-9])50[.\s,:]+(?:was\s+|is\s+|in\s+)?(\d{2}\.\d{1,2})(?!\d|[:.]\d)/g,' $2 ')}
+  function events(text){const out=[];const t=` ${unlabel(String(text||'').replace(/[–—]/g,' '))} `;const taken=[];let m;
+    RATE.lastIndex=0;while((m=RATE.exec(t))){const v=Number(m[1]||m[2]);if(v>=15&&v<=80){out.push({at:m.index,kind:'rate',v});taken.push([m.index,m.index+m[0].length])}}
+    TIME.lastIndex=0;while((m=TIME.exec(t))){const at=m.index;if(taken.some(([a,b])=>at>=a&&at<b))continue;const s=seconds(m[1]);if(s==null||s<15)continue;out.push({at,kind:'time',v:s,said:m[1]})}
+    return out.sort((a,b)=>a.at-b.at)}
+  // the feedback: every sentence that says something about the swim, numbers taken out of it
+  function feedback(text){const sentences=String(text||'').replace(/🎙/g,' ').split(/(?<=[.!?])\s+|\n+/).map(txt).filter(Boolean);const out=[];
+    for(const s of sentences){const words=s.replace(RATE,' ').replace(TIME,' ').replace(/\b(?:split|splits|turns?|turning|at|in|was|is|the|and|our|that|on|it|time|first|second|last|length|50|100|200|400|600|800|1500|meters?|metres?)\b/gi,' ').replace(/[^A-Za-z' ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+      if(words.length>=3&&!out.includes(s))out.push(s)}
+    return out}
+  function build(text,{distance}={}){const D=Number(distance)||0,n=D>=100&&D%50===0?D/50:0,ev=events(text);
+    const laps=[];let pendingRates=[];const totals=[];const notes=[];
+    const sum=()=>laps.reduce((a,l)=>a+(Number.isFinite(l.split)?l.split:0),0);
+    const lapRange=s=>s>=18&&s<75;
+    for(const e of ev){
+      if(e.kind==='rate'){pendingRates.push(e.v);continue} // goes with the 50 being swum when it was said
+
+      if(e.kind!=='time')continue;
+      if(e.v<60&&lapRange(e.v)&&(!n||laps.length<n)){laps.push({split:r2(e.v),said:e.said,calc:false,rates:pendingRates});pendingRates=[];continue}
+      // a running total
+      const S=sum(),gap=e.v-S;
+      if(Math.abs(gap)<=1.5&&laps.length){totals.push({at:laps.length*50,t:e.v,said:e.said,check:r2(gap)});continue}
+      if(lapRange(gap)&&(!n||laps.length<n)){laps.push({split:r2(gap),said:'',calc:true,rates:pendingRates});pendingRates=[];totals.push({at:laps.length*50,t:e.v,said:e.said,check:0});continue}
+      notes.push(`Total ${e.said} said but it doesn't fit the splits before it — check it`)}
+    if(pendingRates.length&&laps.length)laps[laps.length-1].rates=[...laps[laps.length-1].rates,...pendingRates];
+    // running totals: from a spoken total where one was said, else from the splits
+    let run=0;const rows=laps.map((l,i)=>{run=r2(run+l.split);const said=totals.find(x=>x.at===(i+1)*50);if(said)run=r2(said.t);return{at:(i+1)*50,split:l.split,calc:l.calc,total:run,totalSaid:!!said,rates:l.rates}});
+    const final=n&&rows.length===n?rows[n-1].total:null;
+    const half=n&&rows.length===n&&n%2===0?[rows.slice(0,n/2).reduce((a,r)=>a+r.split,0),rows.slice(n/2).reduce((a,r)=>a+r.split,0)].map(r2):null;
+    if(n&&rows.length&&rows.length!==n)notes.push(`${rows.length} of ${n} 50s heard — the rest weren't said clearly enough to place`);
+    for(const t of totals)if(Math.abs(t.check)>=0.02&&Math.abs(t.check)<=1.5)notes.push(`Splits add to ${clock(t.t-t.check)} at the ${t.at}; you said ${clock(t.t)}`);
+    return{build:BUILD,distance:D,rows,final,halves:half,feedback:feedback(text),checks:notes}}
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function html(rep){if(!rep||(!rep.rows.length&&!rep.feedback.length))return'';
+    const rows=rep.rows.map(r=>`<tr${r.calc?' class="calc"':''}><td>${r.at}</td><td>${r.calc?`<i>${clock(r.split)}</i>`:clock(r.split)}</td><td>${clock(r.total)}</td><td>${r.rates.length?r.rates.join(' · '):''}</td></tr>`).join('');
+    return`<div class="rr"><div class="rr-head"><b>Race report</b>${rep.final!=null?`<strong>${clock(rep.final)}</strong>`:''}</div>
+      ${rep.rows.length?`<table class="rr-t"><thead><tr><th>50</th><th>Split</th><th>Total</th><th>SR</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+      ${rep.rows.some(r=>r.calc)?'<small class="muted"><i>Italic</i> = worked out from a total you said, not spoken</small>':''}
+      ${rep.halves?`<p class="rr-half">First half ${clock(rep.halves[0])} · second half ${clock(rep.halves[1])} (${rep.halves[1]>=rep.halves[0]?'+':'−'}${Math.abs(r2(rep.halves[1]-rep.halves[0])).toFixed(2)})</p>`:''}
+      ${rep.feedback.length?`<div class="rr-fb"><b>What you said</b><ul>${rep.feedback.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
+      ${rep.checks.length?`<div class="rr-check">${rep.checks.map(c=>`<small>⚠ ${esc(c)}</small>`).join('')}</div>`:''}</div>`}
+  M.raceReport={build:BUILD,make:build,html,clock,seconds,events};
+})(typeof window!=='undefined'?window:globalThis);
