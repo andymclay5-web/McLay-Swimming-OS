@@ -21,4 +21,11 @@ assert.ok(!rep.feedback.some(f=>/^\s*Stroke rate \d/.test(f)),'bare rate call-ou
 assert.equal(R.make('Great start, nice breakout, faded on the last wall.',{distance:200}).rows.length,0);
 // a missed total that cannot be placed is flagged, not forced in
 const odd=R.make('50 split 30.10. 100 at 2:40.00.',{distance:200});assert.equal(odd.rows.length,1);assert.ok(odd.checks.length);
+
+// 5 Dec 2026, E35 H3 (Zakhar + Conor in one recording): each swimmer's part, as split by name. Conor's second 50 was a
+// 1:00.40 -- over a minute but a split, not a total.
+{const z=R.make('Zakhar turns 43.82. Zakhar coming home strong. 49.61 and 1.33.43 for Zakhar.',{distance:100});
+ assert.deepEqual(z.rows.map(r=>R.clock(r.split)),['43.82','49.61']);assert.equal(R.clock(z.final),'1:33.43');assert.deepEqual(z.checks,[]);
+ const c=R.make('That was 57.42. Connor\'s good. That movement\'s still more up and down. And 1.00.40, 1.57.82.',{distance:100});
+ assert.deepEqual(c.rows.map(r=>R.clock(r.split)),['57.42','1:00.40']);assert.equal(R.clock(c.final),'1:57.82');assert.deepEqual(c.checks,[]);}
 console.log('MEET_RACE_REPORT_PASS');

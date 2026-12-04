@@ -142,7 +142,7 @@
       <div class="ba-sw-facts">${last?`Race history ${courseOf(r)}: ${esc(last)}`:p?'':`No ${courseOf(r)} race history in MSOS yet — seed time is the guide`}${bs[0]?`${last?' · ':''}Next: ${esc(bs[0].label)} ${clock(bs[0].seconds)}`:''}</div>
       <div class="ba-sw-facts">${esc(loadText(trainingLoad(a,r)))}</div>
       <div class="ba-sw-eye"><textarea data-ba-eye="notes" data-ba-race="${esc(rk)}" rows="${noteRows(x.notes)}" placeholder="What you saw">${esc(x.notes||'')}</textarea><input data-ba-eye="stroke_rate_notes" data-ba-race="${esc(rk)}" inputmode="decimal" placeholder="SR" value="${esc(x.stroke_rate_notes||'')}"><button type="button" class="ba-sw-cap" data-ba-capture="${esc(rk)}" aria-label="Capture photo, video or note">📷</button></div>
-      ${/🎙/.test(x.notes||'')?`<button type="button" class="ba-pull" data-ba-pull="${esc(rk)}">🎙 ${x.race_report?'Rebuild':'Build'} race report from what I said</button>`:''}
+      ${(/🎙/.test(x.notes||'')||(state().commentaries||[]).some(c=>c.text&&c.heat_key===heatKey(h)))?`<button type="button" class="ba-pull" data-ba-pull="${esc(rk)}">🎙 ${x.race_report?'Rebuild':'Build'} race report from what I said</button>`:''}
       ${x.race_report&&M.raceReport?.html?M.raceReport.html(x.race_report):''}
       ${splitGrid(r,x,rk)}
       ${others.length?`<div class="ba-sw-others">${others.map(m=>`<span><b>${esc(m.coach||'Coach')}:</b> ${esc([m.notes,m.stroke_rate&&`SR ${m.stroke_rate}`,m.splits&&`Splits ${m.splits}`].filter(Boolean).join(' · '))}</span>`).join('')}</div>`:''}</div>`}
@@ -209,8 +209,14 @@
     const form=new FormData();form.append('action','transcribe_direct');form.append('source_type','voice');form.append('purpose','quick_note');form.append('file',blob,'meet-commentary.webm');
     const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),180000):0;let r;try{r=await fetch(url,{method:'POST',headers:M.intake.headers(),body:form,signal:ac?.signal})}catch(e){throw new Error(e?.name==='AbortError'?'no reply after 3 minutes':'no signal')}finally{clearTimeout(tm)}const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||`transcription failed (${r.status})`);return txt(data.raw_text);}
   function swimmerKeys(r){const a=athleteById(r.athlete_id)||matchAthleteName(r.athlete_name),full=norm(firstLast(a?.full_name||r.athlete_name)).split(' ').filter(Boolean),pref=norm(a?.preferred_name||a?.nickname||'');return [...new Set([full[0],full.at(-1),pref].filter(w=>w&&w.length>=3))];}
+  // 5 Dec 2026: the transcriber wrote "Connor" for Conor Fischer, so his half of a two-swimmer heat all went to Zakhar.
+  // A spoken word counts as a swimmer's name when it is the name, the name with a doubled letter (Connor/Conor), or one
+  // letter off for names of 5+ letters (Zakhar/Zachar). Shorter names must match exactly, so common words don't.
+  const squash=w=>w.replace(/(.)\1+/g,'$1');
+  function oneOff(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1}
+  function nameLike(t,w){if(t===w||t===`${w}s`)return true;if(w.length<4)return false;if(squash(t)===squash(w)||squash(t)===`${squash(w)}s`)return true;return w.length>=5&&t.length>=5&&oneOff(t,w)}
   function splitBySwimmer(races,text){const out=new Map(races.map(r=>[raceKey(r),[]]));const sentences=txt(text).split(/(?<=[.!?])\s+/).filter(Boolean);let last=null;
-    for(const sen of sentences){const n=` ${norm(sen)} `,hits=races.filter(r=>swimmerKeys(r).some(w=>n.includes(` ${w} `)));if(hits.length){for(const r of hits)out.get(raceKey(r)).push(sen);last=hits.at(-1);}else if(last)out.get(raceKey(last)).push(sen);else for(const r of races)out.get(raceKey(r)).push(sen);}
+    for(const sen of sentences){const words=norm(sen).split(' ').filter(Boolean),hits=races.filter(r=>swimmerKeys(r).some(w=>words.some(t=>nameLike(t,w))));if(hits.length){for(const r of hits)out.get(raceKey(r)).push(sen);last=hits.at(-1);}else if(last)out.get(raceKey(last)).push(sen);else for(const r of races)out.get(raceKey(r)).push(sen);}
     return out;}
   // 4 Dec 2026 (Andy, after talking Seth's 800 through): "my aim was that the stroke rates and splits that I spoke
   // through would actually get extracted and put in the right columns ... post-race feedback ... time splits and notes
@@ -221,9 +227,14 @@
   // flattening lines, left the 🎙 mid-line and the report found nothing)
   // 5 Dec 2026: on the meet phone the report said "Nothing in what you said" with a transcript plainly in the notes --
   // the report engine was not there to call. If it is missing, load it once (same file index.html loads) before giving up.
-  function loadRaceReport(){if(M.raceReport?.make)return Promise.resolve(true);return new Promise(res=>{const s=document.createElement('script');s.src='engines/meet-race-report.js?v=20261205-sat';s.onload=()=>res(!!M.raceReport?.make);s.onerror=()=>res(false);document.head.appendChild(s);setTimeout(()=>res(!!M.raceReport?.make),8000)})}
+  function loadRaceReport(){if(M.raceReport?.make)return Promise.resolve(true);return new Promise(res=>{const s=document.createElement('script');s.src='engines/meet-race-report.js?v=20261205-sat3';s.onload=()=>res(!!M.raceReport?.make);s.onerror=()=>res(false);document.head.appendChild(s);setTimeout(()=>res(!!M.raceReport?.make),8000)})}
   const spokenFor=x=>String(x?.notes||'').split('🎙').slice(1).map(t=>t.trim()).filter(Boolean).join(' ');
-  function applySpoken(r,x){if(!r||r.relay||!x||!M.raceReport?.make)return false;const said=spokenFor(x);if(!said)return false;
+  // what was said about this swimmer: the heat's own recordings, re-split by name (so a fix to name matching reaches a
+  // heat already talked through), else the 🎙 text in their notes
+  function saidAbout(r,x){const h=allHeats().find(h=>String(h.event_number)===String(r.event_number)&&String(h.heat)===String(r.heat))||null;
+    const texts=(state().commentaries||[]).filter(c=>c.text&&h&&c.heat_key===heatKey(h)).map(c=>c.text);if(!texts.length)return spokenFor(x);
+    const races=commentaryRaces(h);if(!races.some(o=>raceKey(o)===raceKey(r)))return spokenFor(x);return texts.map(t=>(splitBySwimmer(races,t).get(raceKey(r))||[]).join(' ')).join(' ').trim()||spokenFor(x)}
+  function applySpoken(r,x){if(!r||r.relay||!x||!M.raceReport?.make)return false;const said=saidAbout(r,x);if(!said)return false;
     const rep=M.raceReport.make(said,{distance:r.distance});x.race_report=rep;const n=splitCount(r);
     if(n){const arr=Array.isArray(x.coach_splits)?x.coach_splits.slice():[];for(const row of rep.rows){const i=row.at/50-1;if(i<n&&!row.calc&&!txt(arr[i]))arr[i]=M.raceReport.clock(row.split)}
       for(let i=0;i<arr.length;i++)if(arr[i]==null)arr[i]='';x.coach_splits=arr;x.coach_splits_text=splitsText(r,arr)}
