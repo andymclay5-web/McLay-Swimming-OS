@@ -31,7 +31,8 @@
       if(!sessionLabel){const sm=line.match(/Meet Program\s*-\s*(.+)$/i);if(sm)sessionLabel=txt(sm[1]);}
       if(!dateRange){const dm=line.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s+to\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);if(dm)dateRange=`${dm[1]} to ${dm[2]}`;}
       const em=line.match(/^Event\s+(\d+)\s+(.+)$/i);if(em){const info=eventInfo(em[2]);current={event_number:Number(em[1]),event:txt(em[2]),...info,heats:[]};events.push(current);heat=null;lastRelay=null;continue}
-      const hm=line.match(/^Heat\s+(\d+)(?:\s+of\s+\d+)?\s+(?:Finals?|Prelims?|Heats?|Semi(?:-?Finals?)?|Timed Finals?)(?:\s+\(#\d+[^)]*\))?(?:\s+Starts at\s+(.+))?/i)||line.match(/^Heat\s+(\d+)(?:\s+of\s+\d+)?(?:\s+Starts at\s+(.+))?/i);if(hm){heat=pushHeat(Number(hm[1]),hm[2]||'');lastRelay=null;continue}
+      const hm=line.match(/^Heat\s+(\d+)(?:\s+of\s+\d+)?\s+(?:Finals?|Prelims?|Heats?|Semi(?:-?Finals?)?|Timed Finals?)(?:\s+\(#\d+[^)]*\))?(?:\s+Starts at\s+(.+))?/i)||line.match(/^Heat\s+(\d+)(?:\s+of\s+\d+)?(?:.*?\s+Starts at\s+(.+))?/i);if(hm){heat=pushHeat(Number(hm[1]),hm[2]||'');lastRelay=null;continue}
+      if(/^Alternates?\b/i.test(line)){heat=null;continue} // 5 Dec 2026: alternates listed under a final are not in a lane
       if(!current||!heat)continue;
       if(current.relay){
         const tm=line.match(/^(\d+)\s+(.+?)\s+([A-Z])\s+(NT|SCR|NS|DNS|X?\d+(?::\d+)?\.\d+)$/i);if(tm){lastRelay={kind:'relay',lane:Number(tm[1]),team:txt(tm[2]),team_code:tm[3],club:txt(tm[2]),seed_time:txt(tm[4]).replace(/^X/i,''),seed_seconds:parseSeconds(tm[4]),legs:[],is_aquagym:/\bAquagym\b/i.test(tm[2])};heat.rows.push(lastRelay);continue}
@@ -39,14 +40,23 @@
       }
       const im=line.match(/^(\d+)\s+(.+?)\s+((?:S\d+\/Sb\d+\/Sm\d+)?)([MW])(\d{1,2})\s+(.+?)\s+(NT|SCR|NS|DNS|X?\d+(?::\d+)?\.\d+)$/i);
       if(im){const club=txt(im[6]),seed=txt(im[7]).replace(/^X/i,'');heat.rows.push({kind:'individual',lane:Number(im[1]),name:txt(im[2]),classification:txt(im[3]),sex:im[4].toUpperCase(),age:Number(im[5]),club,seed_time:seed,seed_seconds:parseSeconds(seed),is_aquagym:/\bAquagym\b/i.test(club)});continue}
+      // 5 Dec 2026 (Andy photographed the finals pages; every lane was dropped): finals sheets print just the age, with no
+      // M/W letter -- the sex comes from the event ("Women 12 & Under ...").
+      const pm=line.match(/^(\d{1,2})\s+(.+?)\s+(\d{1,2})\s+(.+?)\s+(NT|SCR|NS|DNS|X?\d+(?::\d+)?\.\d+)$/i);
+      if(pm&&/[A-Za-z]/.test(pm[2])){const club=txt(pm[4]),seed=txt(pm[5]).replace(/^X/i,''),sex=/\b(?:women|girls)\b/i.test(current.event)?'W':/\b(?:men|boys)\b/i.test(current.event)?'M':'';heat.rows.push({kind:'individual',lane:Number(pm[1]),name:txt(pm[2]),classification:'',sex,age:Number(pm[3]),club,seed_time:seed,seed_seconds:parseSeconds(seed),is_aquagym:/\bAqua\s?gym\b/i.test(club)});continue}
     }
     const heats=[];for(const ev of events)for(const h of ev.heats)heats.push({session_id:id,event_number:ev.event_number,event:ev.event,distance:ev.distance,stroke:ev.stroke,relay:ev.relay,heat:h.heat,start_time:h.start_time,rows:h.rows});
-    return{id,title:title||'Meet programme',session:sessionLabel||id,date_range:dateRange,events,heats,raw:String(raw||'')};
+    const evNums=events.map(e=>e.event_number).filter(Boolean),fallbackLabel=evNums.length?`Events ${Math.min(...evNums)}–${Math.max(...evNums)}${heats.some(h=>h.start_time)?` · ${heats.find(h=>h.start_time).start_time}`:''}`:id;
+    return{id,title:title||'Meet programme',session:sessionLabel||fallbackLabel,date_range:dateRange,events,heats,raw:String(raw||'')};
   }
   const heatKey=h=>[h.session_id,h.event_number,h.heat].join('|');
   function fullRowKey(h,row){return[heatKey(h),row.lane||0,row.kind==='relay'?'relay':norm(row.name||row.team||'')].join('|')}
   function currentSourceText(){const d=deck(),imports=M.state?.meetImports||[];return imports.find(x=>x.id===d?.source_id)?.text||imports.find(x=>x.meet_id&&x.meet_id===d?.meet_id&&x.text)?.text||''}
-  function ensureSources(){const s=state(),d=deck();if(!d?.races?.length)return s.sources;const raw=currentSourceText();if(raw&&!s.sources.some(x=>x.source_id===d.source_id)){const parsed=parseProgramme(raw,d.source_id||`session-${s.sources.length+1}`);s.sources.push({source_id:d.source_id||parsed.id,added_at:now(),raw,parsed});save()}for(const src of s.sources)if(!src.parsed&&src.raw)src.parsed=parseProgramme(src.raw,src.source_id||`session-${s.sources.indexOf(src)+1}`);return s.sources}
+  function ensureSources(){const s=state(),d=deck();if(!d?.races?.length)return s.sources;const raw=currentSourceText();if(raw&&!s.sources.some(x=>x.source_id===d.source_id)){const parsed=parseProgramme(raw,d.source_id||`session-${s.sources.length+1}`);s.sources.push({source_id:d.source_id||parsed.id,added_at:now(),raw,parsed});save()}for(const src of s.sources)if(!src.parsed&&src.raw)src.parsed=parseProgramme(src.raw,src.source_id||`session-${s.sources.indexOf(src)+1}`);
+    // 5 Dec 2026: a session added before finals-sheet lanes were read has heats with no swimmers in them -- read its own
+    // kept text again (once; nothing else about the session changes), so the lanes appear without adding it again
+    let reread=false;for(const src of s.sources){if(!src.raw||src.reparsed_20261205)continue;const rows=(src.parsed?.heats||[]).reduce((n,h)=>n+(h.rows?.length||0),0);if(src.parsed?.heats?.length&&!rows){const p=parseProgramme(src.raw,src.source_id);src.reparsed_20261205=true;if(p.heats.reduce((n,h)=>n+h.rows.length,0)){src.parsed=p;mergeAquaProgramme(p);reread=true}}}if(reread)save();
+    return s.sources}
   function allHeats(){return ensureSources().flatMap(x=>x.parsed?.heats||[])}
   function athleteById(id){return(M.state?.athletes||[]).find(a=>a.id===id)||null}
   const firstLast=v=>{const m=String(v??'').match(/^\s*([^,]+?)\s*,\s*(.+?)\s*$/);return m?`${m[2]} ${m[1]}`:String(v??'');};/* 30 Oct 2026: meet programmes list swimmers as 'Cave, Thomas' -- read as Thomas Cave so the card finds his PBs and history */
