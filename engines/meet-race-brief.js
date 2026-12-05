@@ -1,0 +1,45 @@
+/* McLay Swimming OS — the pre-race brief for one of our swimmers in one race.
+ *
+ * 5 Dec 2026 (Andy, at the Jasi Christmas Cracker): "We need to see race details last 3 to 5 swims, what we have been
+ * working on, evidence from data, notes, sessions, captures etc. Info has to add value to race discussion ... set info
+ * helps for confidence, we did this set, you have done 5 sessions with specific focus points for this event."
+ *
+ * One owner for gathering that evidence from what MSOS already holds on this phone — nothing modelled, nothing invented:
+ *  - swims: the last 5 swims of this event (passed in from the meet screen's own event history, already course-matched)
+ *  - sets: sets from sessions this swimmer was on the Roll for (last 6 weeks) that work this stroke, quality/race-pace
+ *    sets first, with their date
+ *  - focus: the technical focus written on those sessions, and how many sessions carried it
+ *  - notes: what coaches recorded about this swimmer lately (training captures and earlier race summaries), newest first
+ * Pure over the state it is given.
+ */
+(function(g){'use strict';
+  const M=g.MSOS4=g.MSOS4||{};
+  const BUILD='v4-meet-race-brief-20261205';
+  const t=v=>String(v??'').replace(/\s+/g,' ').trim();
+  const STROKE={Butterfly:/\b(?:fly|butterfly|bf)\b/i,Backstroke:/\b(?:back|backstroke|bk)\b/i,Breaststroke:/\b(?:breast|breaststroke|br)\b/i,Freestyle:/\b(?:free|freestyle|fr)\b/i,IM:/\bIM\b/};
+  const QUALITY=/race\s?pace|\bRP\b|@\s?\d{2,3}\s?p\b|\b\d{2,3}\s?pace|goal pace|PB pace|\bmax\b|sprint|speed|\bdive\b|broken|\bfast\b|quality/i;
+  const DAY=864e5;
+  function dateOf(s){return t(s?.identity?.date||s?.date||'')}
+  function short(d){const x=new Date(`${d}T12:00:00`);return Number.isFinite(x.getTime())?x.toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'}):d}
+  function items(s){const out=[];for(const b of s?.blocks||[])for(const it of b?.items||[]){const raw=t(it?.raw||it?.text||'');if(raw)out.push({raw,block:t(b?.title||b?.type||''),stroke:t(it?.stroke||'')})}return out}
+  function make(a,r,state,{history=[],now=Date.now(),excludeCaptureId=''}={}){
+    if(!a||!r)return null;const st=t(r.stroke),re=STROKE[st]||null,d=Number(r.distance)||0,since=now-42*DAY;
+    const attended=new Set((state?.attendance||[]).filter(x=>x.athlete_id===a.id&&x.status!=='absent').map(x=>x.session_id));
+    const sessions=Object.values(state?.canonicalSessions||{}).filter(s=>s&&attended.has(s.id)&&Date.parse(`${dateOf(s)}T12:00:00`)>=since).sort((x,y)=>dateOf(y).localeCompare(dateOf(x)));
+    const sets=[],focus=new Map();let strokeSessions=0;
+    for(const s of sessions){let hit=false;
+      for(const it of items(s)){const strokeHit=re?(re.test(it.raw)||re.test(it.stroke)):false;if(!strokeHit)continue;hit=true;const q=QUALITY.test(it.raw),dist=d&&new RegExp(`(?:@\\s?${d}\\s?p|\\b${d}\\s?pace|\\b${d}\\b)`,'i').test(it.raw);
+        sets.push({date:dateOf(s),when:short(dateOf(s)),text:it.raw,score:(q?2:0)+(dist?1:0)})}
+      if(hit)strokeSessions++;const f=t(s?.metadata?.technicalFocus||s?.identity?.technicalFocus||'');if(f)focus.set(f,(focus.get(f)||0)+1)}
+    sets.sort((x,y)=>y.score-x.score||y.date.localeCompare(x.date));
+    const seen=new Set(),topSets=[];for(const x of sets){const k=x.text.toLowerCase();if(seen.has(k))continue;seen.add(k);topSets.push(x);if(topSets.length===3)break}
+    const notes=(state?.captures||[]).filter(c=>c&&c.id!==excludeCaptureId&&(c.athlete_id===a.id||(c.athlete_ids||[]).includes(a.id))&&Date.parse(c.created_at||c.updated_at||'')>=since)
+      .map(c=>{const m=c.meet_race||null,sm=m?.race_summary;const text=sm?.summary?[sm.summary,sm.pacing,...(sm.technique||[]),...(sm.focus||[]).map(f=>`Work on: ${f}`)].filter(Boolean).join(' '):t(c.text_content||c.title||'');
+        // a race of this same event (e.g. this morning's heat before tonight's final) comes first
+        const same=!!m&&Number(m.distance)===d&&t(m.stroke)===st;return{date:t(c.created_at||c.updated_at||'').slice(0,10),text,kind:m?'race':'training',same,where:m?[t(m.meet),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):''}})
+      .filter(n=>n.text.split(' ').length>=3).sort((x,y)=>(y.same-x.same)||y.date.localeCompare(x.date)).slice(0,5).map(n=>({...n,when:short(n.date),text:n.text.length>260?`${n.text.slice(0,257)}…`:n.text}));
+    const swims=(history||[]).slice(0,5);
+    return{build:BUILD,swims,sets:topSets,focus:[...focus.entries()].sort((x,y)=>y[1]-x[1]).slice(0,2).map(([text,count])=>({text,count})),notes,sessions:sessions.length,strokeSessions,stroke:st,distance:d};
+  }
+  M.meetRaceBrief={build:BUILD,make,STROKE,QUALITY};
+})(typeof window!=='undefined'?window:globalThis);

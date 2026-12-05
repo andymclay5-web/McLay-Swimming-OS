@@ -1,0 +1,30 @@
+'use strict';
+// 5 Dec 2026: the pre-race brief gathers only what MSOS holds -- sets this swimmer was on the Roll for that work the
+// event's stroke (quality first), the sessions' written focus, and recent coach notes. Nothing modelled.
+const assert=require('node:assert/strict');
+require('../engines/meet-race-brief.js');const B=globalThis.MSOS4.meetRaceBrief;
+const now=Date.parse('2026-12-05T09:00:00Z'),day=n=>new Date(now-n*864e5).toISOString().slice(0,10);
+const sess=(id,d,raws,focus='')=>({id,identity:{date:day(d)},metadata:{technicalFocus:focus},blocks:[{title:'Main',items:raws.map(raw=>({raw}))}]});
+const state={
+  attendance:[{athlete_id:'a1',session_id:'s1',status:'present'},{athlete_id:'a1',session_id:'s2',status:'present'},{athlete_id:'a1',session_id:'s3',status:'present'},{athlete_id:'a1',session_id:'s4',status:'absent'},{athlete_id:'a1',session_id:'old',status:'present'}],
+  canonicalSessions:{
+    s1:sess('s1',2,['8 x 50 Fly @100p @1:30','400 Free easy'],'Breakouts'),
+    s2:sess('s2',5,['6 x 25 Fly MAX dive','200 Back drill'],'Breakouts'),
+    s3:sess('s3',9,['4 x 100 Free Threshold']),
+    s4:sess('s4',3,['10 x 50 Fly race pace']),          // absent -> not counted
+    old:sess('old',60,['12 x 50 Fly @100p']),             // older than 6 weeks
+  },
+  captures:[{id:'c1',athlete_id:'a1',created_at:day(4)+'T08:00:00Z',text_content:'Breathing every stroke on the second 25, head lifting'},
+            {id:'c2',athlete_id:'a1',created_at:day(4)+'T08:00:00Z',text_content:'Fly'},
+            {id:'c3',athlete_id:'zz',created_at:day(1)+'T08:00:00Z',text_content:'someone else entirely here'}],
+};
+const out=B.make({id:'a1'},{stroke:'Butterfly',distance:50},state,{now,history:[{t:1},{t:2},{t:3},{t:4},{t:5},{t:6}]});
+assert.equal(out.sessions,3,'only sessions on the Roll in the last 6 weeks');
+assert.equal(out.strokeSessions,2);
+assert.deepEqual(out.sets.map(s=>s.text),['8 x 50 Fly @100p @1:30','6 x 25 Fly MAX dive'],'quality sets for this event first (race pace at this distance, then max work)');
+assert.ok(out.sets.every(s=>/Fly/.test(s.text)),'only this stroke');
+assert.ok(!out.sets.some(s=>/10 x 50 Fly race pace|12 x 50/.test(s.text)),'absent and old sessions left out');
+assert.deepEqual(out.focus,[{text:'Breakouts',count:2}]);
+assert.deepEqual(out.notes.map(n=>n.text),['Breathing every stroke on the second 25, head lifting'],'one-word captures and other swimmers left out');
+assert.equal(out.swims.length,5,'last five swims');
+console.log('MEET_RACE_BRIEF_PASS');
