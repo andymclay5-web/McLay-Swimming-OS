@@ -54,6 +54,8 @@
       const S=sum(),gap=e.v-S;
       if(Math.abs(gap)<=1.5&&laps.length){totals.push({at:laps.length*50,t:e.v,said:e.said,check:r2(gap)});continue}
       if(lapRange(gap)&&(!n||laps.length<n)){laps.push({split:r2(gap),said:'',calc:true,rates:pendingRates});pendingRates=[];totals.push({at:laps.length*50,t:e.v,said:e.said,check:0});continue}
+      // a slow 50 over a minute ("1:00.40") that isn't a running total is a split, not a total
+      if(lapRange(e.v)&&(!n||laps.length<n)){laps.push({split:r2(e.v),said:e.said,calc:false,rates:pendingRates});pendingRates=[];continue}
       notes.push(`Total ${e.said} said but it doesn't fit the splits before it — check it`)}
     if(pendingRates.length&&laps.length)laps[laps.length-1].rates=[...laps[laps.length-1].rates,...pendingRates];
     // running totals: from a spoken total where one was said, else from the splits
