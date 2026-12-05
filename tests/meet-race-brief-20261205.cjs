@@ -27,4 +27,12 @@ assert.ok(!out.sets.some(s=>/10 x 50 Fly race pace|12 x 50/.test(s.text)),'absen
 assert.deepEqual(out.focus,[{text:'Breakouts',count:2}]);
 assert.deepEqual(out.notes.map(n=>n.text),['Breathing every stroke on the second 25, head lifting'],'one-word captures and other swimmers left out');
 assert.equal(out.swims.length,5,'last five swims');
+
+// 6 Dec 2026 (Yana, 50 breast): older race notes are the raw shared line -- header, mic mark and split lists dropped;
+// a race of another stroke is left out; same stroke kept.
+{const st2={attendance:[],canonicalSessions:{},captures:[
+  {id:'r1',athlete_id:'y',created_at:day(1)+'T09:00:00Z',meet_race:{distance:100,stroke:'Breaststroke',heat:1},text_content:"2026 Jasi Christmas Cracker · E34 · 100 Breaststroke · H1 L9 — 🎙 Still seeing a little head bob that I'd like to lock out. · SR 40 · Splits 50 42.31"},
+  {id:'r2',athlete_id:'y',created_at:day(1)+'T10:00:00Z',meet_race:{distance:200,stroke:'IM',heat:2},text_content:'2026 Jasi · E46 · 200 IM · H2 L4 — Splits 50 38.01 · 100 46.96'}]};
+ const o=B.make({id:'y'},{stroke:'Breaststroke',distance:50},st2,{now});
+ assert.deepEqual(o.notes.map(n=>n.text),["Still seeing a little head bob that I'd like to lock out."]);assert.equal(o.notes[0].label,'100 Breast H1');}
 console.log('MEET_RACE_BRIEF_PASS');

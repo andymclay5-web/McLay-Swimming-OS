@@ -34,10 +34,13 @@
     sets.sort((x,y)=>y.score-x.score||y.date.localeCompare(x.date));
     const seen=new Set(),topSets=[];for(const x of sets){const k=x.text.toLowerCase();if(seen.has(k))continue;seen.add(k);topSets.push(x);if(topSets.length===3)break}
     const notes=(state?.captures||[]).filter(c=>c&&c.id!==excludeCaptureId&&(c.athlete_id===a.id||(c.athlete_ids||[]).includes(a.id))&&Date.parse(c.created_at||c.updated_at||'')>=since)
-      .map(c=>{const m=c.meet_race||null,sm=m?.race_summary;const text=sm?.summary?[sm.summary,sm.pacing,...(sm.technique||[]),...(sm.focus||[]).map(f=>`Work on: ${f}`)].filter(Boolean).join(' '):t(c.text_content||c.title||'');
+      .map(c=>{const m=c.meet_race||null,sm=m?.race_summary;let text=sm?.summary?[sm.summary,sm.pacing,...(sm.technique||[]),...(sm.focus||[]).map(f=>`Work on: ${f}`)].filter(Boolean).join(' '):t(c.text_content||c.title||'');
+        // 6 Dec 2026: older race notes are the raw shared line ("2026 Jasi ... · E34 · 100 Breaststroke · H1 L9 — 🎙 ...") --
+        // keep what was said, drop the header, the mic mark and split/SR lists (the race history has the times)
+        text=t(text.replace(/^.*?\s—\s/,'').replace(/🎙/g,'').replace(/(?:^|·)\s*(?:Splits|SR)\b[^·]*/g,' ').replace(/\s*·\s*$/,''));
         // a race of this same event (e.g. this morning's heat before tonight's final) comes first
-        const same=!!m&&Number(m.distance)===d&&t(m.stroke)===st;return{date:t(c.created_at||c.updated_at||'').slice(0,10),text,kind:m?'race':'training',same,where:m?[t(m.meet),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):''}})
-      .filter(n=>n.text.split(' ').length>=3).sort((x,y)=>(y.same-x.same)||y.date.localeCompare(x.date)).slice(0,5).map(n=>({...n,when:short(n.date),text:n.text.length>260?`${n.text.slice(0,257)}…`:n.text}));
+        const same=!!m&&Number(m.distance)===d&&t(m.stroke)===st,sameStroke=!!m&&(t(m.stroke)===st||(st&&new RegExp(st.slice(0,5),'i').test(t(m.event||m.stroke||''))));return{date:t(c.created_at||c.updated_at||'').slice(0,10),text,kind:m?'race':'training',same,sameStroke,label:m?[`${m.distance||''} ${t(m.stroke||'').replace('stroke','')}`.trim(),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):'',where:m?[t(m.meet),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):''}})
+      .filter(n=>n.text.split(' ').length>=3&&(n.kind!=='race'||n.sameStroke)).sort((x,y)=>(y.same-x.same)||y.date.localeCompare(x.date)).slice(0,5).map(n=>({...n,when:short(n.date),text:n.text.length>260?`${n.text.slice(0,257)}…`:n.text}));
     const swims=(history||[]).slice(0,5);
     return{build:BUILD,swims,sets:topSets,focus:[...focus.entries()].sort((x,y)=>y[1]-x[1]).slice(0,2).map(([text,count])=>({text,count})),notes,sessions:sessions.length,strokeSessions,stroke:st,distance:d};
   }
