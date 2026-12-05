@@ -22,6 +22,15 @@
   function dateOf(s){return t(s?.identity?.date||s?.date||'')}
   function short(d){const x=new Date(`${d}T12:00:00`);return Number.isFinite(x.getTime())?x.toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'}):d}
   function items(s){const out=[];for(const b of s?.blocks||[])for(const it of b?.items||[]){const raw=t(it?.raw||it?.text||'');if(raw)out.push({raw,block:t(b?.title||b?.type||''),stroke:t(it?.stroke||'')})}return out}
+  // 6 Dec 2026 (Andy: "I'm just seeing the whole transcription ... I just need to see the notes from the transcription
+  // there. Brief summary, bullet points, what am I working on, boom, boom, boom"). A race note becomes up to 3 short
+  // points: the summary's "seen"/"work on" points when the race has been written up, otherwise the sentences that are
+  // about the swim (stroke, kick, breathing, walls ...), cut to about a dozen words. Nothing reworded beyond cutting.
+  const COACHING=/\b(head|kick|legs?|breath|breathing|stroke|turn|turns|wall|walls|underwater|breakout|pull|catch|rate|length|body|line|hands?|arms?|finish|start|dive|rhythm|tempo|connection|rotation|hips?|core|recovery|timing|glide|pace|fade|lift)\b/i;
+  function points(sm,text){if(sm&&((sm.technique||[]).length||(sm.focus||[]).length))return[...(sm.focus||[]).map(f=>`Work on: ${t(f)}`),...(sm.technique||[]).map(t)].slice(0,3);
+    const sentences=String(text||'').split(/(?<=[.!?])\s+/).map(t).filter(x=>x.split(' ').length>=4&&COACHING.test(x)&&!/\d+\.\d{2}/.test(x));
+    const out=[];for(const x of sentences){const w=x.replace(/^(?:and|so|but|just|still|now|okay|ok|all right)[, ]+/i,'').split(' ');const p=w.length>14?`${w.slice(0,13).join(' ')}…`:w.join(' ');if(!out.some(o=>o.toLowerCase()===p.toLowerCase()))out.push(p.charAt(0).toUpperCase()+p.slice(1));if(out.length===3)break}
+    return out}
   function make(a,r,state,{history=[],now=Date.now(),excludeCaptureId=''}={}){
     if(!a||!r)return null;const st=t(r.stroke),re=STROKE[st]||null,d=Number(r.distance)||0,since=now-42*DAY;
     const attended=new Set((state?.attendance||[]).filter(x=>x.athlete_id===a.id&&x.status!=='absent').map(x=>x.session_id));
@@ -39,10 +48,10 @@
         // keep what was said, drop the header, the mic mark and split/SR lists (the race history has the times)
         text=t(text.replace(/^.*?\s—\s/,'').replace(/🎙/g,'').replace(/(?:^|·)\s*(?:Splits|SR)\b[^·]*/g,' ').replace(/\s*·\s*$/,''));
         // a race of this same event (e.g. this morning's heat before tonight's final) comes first
-        const same=!!m&&Number(m.distance)===d&&t(m.stroke)===st,sameStroke=!!m&&(t(m.stroke)===st||(st&&new RegExp(st.slice(0,5),'i').test(t(m.event||m.stroke||''))));return{date:t(c.created_at||c.updated_at||'').slice(0,10),text,kind:m?'race':'training',same,sameStroke,label:m?[`${m.distance||''} ${t(m.stroke||'').replace('stroke','')}`.trim(),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):'',where:m?[t(m.meet),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):''}})
+        const same=!!m&&Number(m.distance)===d&&t(m.stroke)===st,sameStroke=!!m&&(t(m.stroke)===st||(st&&new RegExp(st.slice(0,5),'i').test(t(m.event||m.stroke||''))));return{date:t(c.created_at||c.updated_at||'').slice(0,10),text,points:m?points(sm,text):[],kind:m?'race':'training',same,sameStroke,label:m?[`${m.distance||''} ${t(m.stroke||'').replace('stroke','')}`.trim(),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):'',where:m?[t(m.meet),m.heat?`H${m.heat}`:''].filter(Boolean).join(' '):''}})
       .filter(n=>n.text.split(' ').length>=3&&(n.kind!=='race'||n.sameStroke)).sort((x,y)=>(y.same-x.same)||y.date.localeCompare(x.date)).slice(0,5).map(n=>({...n,when:short(n.date),text:n.text.length>260?`${n.text.slice(0,257)}…`:n.text}));
     const swims=(history||[]).slice(0,5);
     return{build:BUILD,swims,sets:topSets,focus:[...focus.entries()].sort((x,y)=>y[1]-x[1]).slice(0,2).map(([text,count])=>({text,count})),notes,sessions:sessions.length,strokeSessions,stroke:st,distance:d};
   }
-  M.meetRaceBrief={build:BUILD,make,STROKE,QUALITY};
+  M.meetRaceBrief={build:BUILD,make,points,STROKE,QUALITY};
 })(typeof window!=='undefined'?window:globalThis);
