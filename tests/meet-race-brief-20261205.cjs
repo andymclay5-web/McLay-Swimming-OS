@@ -35,4 +35,8 @@ assert.equal(out.swims.length,5,'last five swims');
   {id:'r2',athlete_id:'y',created_at:day(1)+'T10:00:00Z',meet_race:{distance:200,stroke:'IM',heat:2},text_content:'2026 Jasi · E46 · 200 IM · H2 L4 — Splits 50 38.01 · 100 46.96'}]};
  const o=B.make({id:'y'},{stroke:'Breaststroke',distance:50},st2,{now});
  assert.deepEqual(o.notes.map(n=>n.text),["Still seeing a little head bob that I'd like to lock out."]);assert.equal(o.notes[0].label,'100 Breast H1');}
+
+// 6 Dec 2026: race notes show as short points -- the written summary's points when there are some
+assert.deepEqual(B.points({technique:['Head bob on breath'],focus:['Faster hands forward']},'long transcript'),['Work on: Faster hands forward','Head bob on breath']);
+{const p=B.points(null,'First 50, 42.31. Still seeing a little bit of head bob that I would like to lock out. Good swim.');assert.equal(p.length,1);assert.match(p[0],/^Seeing a little bit of head bob/);}
 console.log('MEET_RACE_BRIEF_PASS');
