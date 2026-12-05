@@ -28,4 +28,12 @@ const odd=R.make('50 split 30.10. 100 at 2:40.00.',{distance:200});assert.equal(
  assert.deepEqual(z.rows.map(r=>R.clock(r.split)),['43.82','49.61']);assert.equal(R.clock(z.final),'1:33.43');assert.deepEqual(z.checks,[]);
  const c=R.make('That was 57.42. Connor\'s good. That movement\'s still more up and down. And 1.00.40, 1.57.82.',{distance:100});
  assert.deepEqual(c.rows.map(r=>R.clock(r.split)),['57.42','1:00.40']);assert.equal(R.clock(c.final),'1:57.82');assert.deepEqual(c.checks,[]);}
+
+// 5 Dec 2026: the transcriber looped on Seth's second recording ("Stroke rate 38.5. Turns 41." ~100 times) -- kept once.
+{const c=R.collapseLoops('Turns 44.7. '+'Stroke rate 38.5. Turns 41. '.repeat(50)+'Good finish.');assert.equal(c.text,'Turns 44.7. Stroke rate 38.5. Turns 41. Good finish.');assert.equal(c.removed,98);
+ assert.equal(R.collapseLoops('Rate 37. Rate 37. Kick well.').removed,0,'twice is left alone');}
+// a written summary is only used when every number in it is one the race has
+assert.equal(R.numbersOk({summary:'Seth went 11:22.38, out in 5:37.22',pacing:'dropped to 44.71 at 550',technique:[],focus:[]},{rep}),true);
+assert.equal(R.numbersOk({summary:'Seth went 11:20.00',pacing:'',technique:[],focus:[]},{rep}),false);
+{const pl=R.plain(rep,{name:'Seth Knights',event:'800 Freestyle'});assert.equal(pl.summary,'Seth Knights · 800 Freestyle — 11:22.38.');assert.match(pl.pacing,/First half 5:37.22, second 5:45.16/);}
 console.log('MEET_RACE_REPORT_PASS');

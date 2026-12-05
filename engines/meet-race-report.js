@@ -74,5 +74,26 @@
       ${rep.halves?`<p class="rr-half">First half ${clock(rep.halves[0])} · second half ${clock(rep.halves[1])} (${rep.halves[1]>=rep.halves[0]?'+':'−'}${Math.abs(r2(rep.halves[1]-rep.halves[0])).toFixed(2)})</p>`:''}
       ${rep.feedback.length?`<div class="rr-fb"><b>What you said</b><ul>${rep.feedback.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
       ${rep.checks.length?`<div class="rr-check">${rep.checks.map(c=>`<small>⚠ ${esc(c)}</small>`).join('')}</div>`:''}</div>`}
-  M.raceReport={build:BUILD,make:build,html,clock,seconds,events};
+  // 5 Dec 2026: on a long recording the transcriber can get stuck and write the same line or two over and over ("Stroke
+  // rate 38.5. Turns 41." ~100 times on Seth's 800). Any run of 1-4 sentences that repeats back to back 3+ times is kept
+  // once. Nothing else is touched.
+  function collapseLoops(text){const parts=String(text||'').split(/(?<=[.!?])\s+/).filter(Boolean),out=[];let removed=0;
+    const norm=x=>x.toLowerCase().replace(/[^a-z0-9.]+/g,' ').trim();
+    for(let i=0;i<parts.length;){let jumped=false;
+      for(let k=1;k<=4&&!jumped;k++){const unit=parts.slice(i,i+k).map(norm).join('|');if(!unit)continue;let reps=1;
+        while(i+(reps+1)*k<=parts.length&&parts.slice(i+reps*k,i+(reps+1)*k).map(norm).join('|')===unit)reps++;
+        if(reps>=3){out.push(...parts.slice(i,i+k));i+=reps*k;removed+=(reps-1)*k;jumped=true}}
+      if(!jumped){out.push(parts[i]);i++}}
+    return{text:out.join(' '),removed}}
+  // the plain summary, from the report alone -- always available, offline too
+  function plain(rep,{name='',event=''}={}){if(!rep)return null;const rows=rep.rows||[],who=[name,event].filter(Boolean).join(' · ');
+    const lines=[];lines.push(`${who||'Race'}${rep.final!=null?` — ${clock(rep.final)}`:''}.`);
+    let pacing='';if(rows.length>1){const body=rows.length>2?rows.slice(1):rows,sp=body.map(r=>r.split),fast=Math.min(...sp),slow=Math.max(...sp),f=body.find(r=>r.split===fast),sl=body.find(r=>r.split===slow);
+      pacing=`${rep.halves?`First half ${clock(rep.halves[0])}, second ${clock(rep.halves[1])}. `:''}${rows.length>2?'After the start, f':'F'}astest 50 ${clock(fast)} (${f.at}m), slowest ${clock(slow)} (${sl.at}m).`}
+    const rates=rows.flatMap(r=>r.rates);const rateLine=rates.length?`Stroke rate ${Math.min(...rates)}–${Math.max(...rates)}.`:'';
+    return{summary:lines.join(' '),pacing:[pacing,rateLine].filter(Boolean).join(' '),technique:(rep.feedback||[]).slice(0,4),focus:[],source:'plain'}}
+  // every number in a written summary has to be one the race actually has
+  function numbersOk(sum,input){const hay=JSON.stringify(input).replace(/\s+/g,' ');const nums=[sum.summary,sum.pacing,...(sum.technique||[]),...(sum.focus||[])].join(' ').match(/\d+(?::\d{2})?(?:\.\d+)?/g)||[];
+    return nums.every(n=>hay.includes(n)||hay.includes(String(seconds(n)??'x'))||(/^\d{2,4}$/.test(n)&&Number(n)%25===0)||Number(n)<=10)}
+  M.raceReport={build:BUILD,make:build,html,clock,seconds,events,collapseLoops,plain,numbersOk};
 })(typeof window!=='undefined'?window:globalThis);
