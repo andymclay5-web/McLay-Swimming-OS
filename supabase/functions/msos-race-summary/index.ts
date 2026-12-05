@@ -57,21 +57,19 @@ const PREP_SCHEMA = {
     evidence: { type: "array", items: { type: "string" } },
   },
 };
-const PREP_RULES = `You write a short pre-race note a swim coach can talk through with a swimmer before a race.
-Plain, direct, NZ English, coach to swimmer-and-coach. No fluff.
+const PREP_RULES = `You write the note a coach glances at when a swimmer walks up before their race. It must be readable in
+5 seconds. Plain NZ English, coach voice. 6 Dec 2026 (Andy): the first version was too long.
 
-- last_time: 1-2 sentences. What was noticed the last time they raced THIS event (race notes marked same_event first,
-  e.g. this morning's heat before tonight's final), with the time if given. If there are no race notes for this event,
-  use the last swims (times only) and say there are no notes. Never invent an observation.
-- in_training: 1-2 sentences tying training to that: the sets done for this stroke/event (with their day), the
-  sessions' focus and how many sessions carried it, and training notes. Only what is in the input.
-- try_this: up to 3 short race cues, ONLY taken from the coach's own "work on"/focus points or what they said needs
-  fixing. If there is nothing like that, [].
-- evidence: up to 4 short lines a swimmer would find confidence in, each a concrete fact from the input
-  (e.g. "Tue 1 Dec · 8 x 50 Fly @100p @1:30", "Breakouts focus in 3 sessions", "Best 33.11 Oct 26").
+- last_time: ONE short sentence, max 15 words: what was noticed last time they swam this stroke/event (race notes
+  marked same_event first), with the time if given. No race notes: the latest time only, e.g. "Last swam 38.79 (PB)."
+- in_training: ONE short sentence, max 15 words: the most relevant set or focus from training, with its day.
+  Nothing relevant: "".
+- try_this: up to 2 race cues, max 6 words each, ONLY from the coach's own work-on/focus points or what they said needs
+  fixing. Otherwise [].
+- evidence: up to 3 very short confidence facts from the input (e.g. "8 x 50 Fly @100p · Tue", "PB 38.79").
 
 Hard rules: every number must appear in the input exactly; never calculate, never round; never add a cause,
-judgement or prediction the coach didn't make; leave out anything about other swimmers.`;
+judgement or prediction the coach didn't make; nothing about other swimmers.`;
 
 const PLAN_RULE = `
 - If the input has plan (the cues set before the race), add one short sentence to summary on how the race went against
