@@ -261,8 +261,19 @@
   const squash=w=>w.replace(/(.)\1+/g,'$1');
   function oneOff(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1}
   function nameLike(t,w){if(t===w||t===`${w}s`)return true;if(w.length<4)return false;if(squash(t)===squash(w)||squash(t)===`${squash(w)}s`)return true;return w.length>=5&&t.length>=5&&oneOff(t,w)}
+  // 6 Dec 2026 (Andy: "What happened to Zakhar and Matthew's splits, I called them but don't see them"): with two of ours
+  // in one heat, a line like "Zakhar 37.20, Matthew 41.50" names both, so both got the whole line and both times. When
+  // a sentence names two or more of ours AND has two or more times in it, each time goes to the name it sits with:
+  // after the name ("Zakhar 37.20, Matthew 41.50"), or before it when the sentence opens with a time ("37.20 for
+  // Zakhar, 41.50 Matthew"). A sentence naming both with no times stays with both.
+  const TIME_TOKEN=/\b\d{1,2}[:.]\d{2}(?:[.:]\d{1,2})?\b|\b\d{3,4}\.\d{1,2}\b/g;
+  function splitByNames(sen,hits){const words=sen.split(/\s+/),at=[];words.forEach((w,i)=>{const t=norm(w);const r=hits.find(r=>swimmerKeys(r).some(k=>nameLike(t,k)));if(r&&!at.some(x=>x.i===i-1&&x.r===r))at.push({i,r})});
+    if(at.length<2)return hits.map(r=>[r,sen]);const before=/\d/.test(words.slice(0,at[0].i).join(' '))&&TIME_TOKEN.test(words.slice(0,at[0].i).join(' '));TIME_TOKEN.lastIndex=0;const parts=new Map();
+    at.forEach((x,k)=>{const from=before?(k?at[k-1].i+1:0):x.i,to=before?x.i+1:(k+1<at.length?at[k+1].i:words.length);parts.set(x.r,[parts.get(x.r)||'',words.slice(from,to).join(' ')].filter(Boolean).join(' '))});
+    if(!before&&at[0].i>0){const lead=words.slice(0,at[0].i).join(' ');for(const r of parts.keys())parts.set(r,`${lead} ${parts.get(r)}`)}
+    return[...parts.entries()].map(([r,p])=>{const q=p.replace(/(?:[,;]|\s+and|\s+then)+\s*$/i,'').trim();return[r,/[.!?]$/.test(q)?q:`${q}.`]})}
   function splitBySwimmer(races,text){const out=new Map(races.map(r=>[raceKey(r),[]]));const sentences=txt(text).split(/(?<=[.!?])\s+/).filter(Boolean);let last=null;
-    for(const sen of sentences){const words=norm(sen).split(' ').filter(Boolean),hits=races.filter(r=>swimmerKeys(r).some(w=>words.some(t=>nameLike(t,w))));if(hits.length){for(const r of hits)out.get(raceKey(r)).push(sen);last=hits.at(-1);}else if(last)out.get(raceKey(last)).push(sen);else for(const r of races)out.get(raceKey(r)).push(sen);}
+    for(const sen of sentences){const words=norm(sen).split(' ').filter(Boolean),hits=races.filter(r=>swimmerKeys(r).some(w=>words.some(t=>nameLike(t,w))));if(hits.length>1&&(sen.match(TIME_TOKEN)||[]).length>=2){for(const [r,part] of splitByNames(sen,hits))out.get(raceKey(r)).push(part);last=hits.at(-1);}else if(hits.length){for(const r of hits)out.get(raceKey(r)).push(sen);last=hits.at(-1);}else if(last)out.get(raceKey(last)).push(sen);else for(const r of races)out.get(raceKey(r)).push(sen);}
     return out;}
   // 4 Dec 2026 (Andy, after talking Seth's 800 through): "my aim was that the stroke rates and splits that I spoke
   // through would actually get extracted and put in the right columns ... post-race feedback ... time splits and notes
