@@ -44,6 +44,39 @@ Hard rules:
   (e.g. rate went up but connection was lost), only do it when the coach said both.
 - Leave out filler, repeats, garbled bits and anything about other swimmers.`;
 
+// 5 Dec 2026 (Andy): "notes from last swims, esp heats preparing for finals or improvement that can be tied to
+// training. Last time you raced we noticed this, in training we've worked on this, let's try this, the results were".
+// prep: written before the race from the race notes, training sets/focus and notes the app already gathered.
+const PREP_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: ["last_time", "in_training", "try_this", "evidence"],
+  properties: {
+    last_time: { type: "string" },
+    in_training: { type: "string" },
+    try_this: { type: "array", items: { type: "string" } },
+    evidence: { type: "array", items: { type: "string" } },
+  },
+};
+const PREP_RULES = `You write a short pre-race note a swim coach can talk through with a swimmer before a race.
+Plain, direct, NZ English, coach to swimmer-and-coach. No fluff.
+
+- last_time: 1-2 sentences. What was noticed the last time they raced THIS event (race notes marked same_event first,
+  e.g. this morning's heat before tonight's final), with the time if given. If there are no race notes for this event,
+  use the last swims (times only) and say there are no notes. Never invent an observation.
+- in_training: 1-2 sentences tying training to that: the sets done for this stroke/event (with their day), the
+  sessions' focus and how many sessions carried it, and training notes. Only what is in the input.
+- try_this: up to 3 short race cues, ONLY taken from the coach's own "work on"/focus points or what they said needs
+  fixing. If there is nothing like that, [].
+- evidence: up to 4 short lines a swimmer would find confidence in, each a concrete fact from the input
+  (e.g. "Tue 1 Dec · 8 x 50 Fly @100p @1:30", "Breakouts focus in 3 sessions", "Best 33.11 Oct 26").
+
+Hard rules: every number must appear in the input exactly; never calculate, never round; never add a cause,
+judgement or prediction the coach didn't make; leave out anything about other swimmers.`;
+
+const PLAN_RULE = `
+- If the input has plan (the cues set before the race), add one short sentence to summary on how the race went against
+  that plan, ONLY from what the coach said during the race. If the coach said nothing about it, don't mention the plan.`;
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
 }
@@ -62,6 +95,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const race = body?.race;
     if (!race || typeof race !== "object") throw new Error("No race supplied.");
+    const prep = body?.mode === "prep";
     const r = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
@@ -69,16 +103,16 @@ Deno.serve(async (req) => {
         model: MODEL,
         temperature: 0.2,
         input: [
-          { role: "developer", content: [{ type: "input_text", text: RULES }] },
+          { role: "developer", content: [{ type: "input_text", text: prep ? PREP_RULES : RULES + PLAN_RULE }] },
           { role: "user", content: [{ type: "input_text", text: `RACE (JSON):\n${JSON.stringify(race).slice(0, 20000)}` }] },
         ],
-        text: { format: { type: "json_schema", name: "race_summary", strict: true, schema: SCHEMA } },
+        text: { format: { type: "json_schema", name: prep ? "race_prep" : "race_summary", strict: true, schema: prep ? PREP_SCHEMA : SCHEMA } },
       }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data?.error?.message || `Summary failed (${r.status})`);
     const t = outputText(data);
-    if (!t) throw new Error("No summary returned");
+    if (!t) throw new Error("No reply returned");
     return json({ ...JSON.parse(t), model: data.model || MODEL });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 400);
