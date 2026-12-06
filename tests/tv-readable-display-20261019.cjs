@@ -49,9 +49,10 @@ async function tvPage(browser,{w,h,mode,blocks,display}){const p=await browser.n
     // ---- 2: WHOLE turns through the blocks; the short warm-up is drawn bigger than the long main set ----
     const whole=await tvPage(browser,{w:1920,h:1080,mode:'whole',blocks:[shortWu,{...longMain,active:false,rows:longMain.rows.slice(0,9).map(r=>({...r,targets:undefined}))}],display:{theme:'dark',size:0}});
     const wp=await whole.evaluate(()=>window.MSOS_TV.pages());assert.deepEqual(wp.map(p=>p.block),['wu','main']);assert.ok(wp[0].px>wp[1].px,`short block bigger: ${wp.map(p=>p.px)}`);
-    // ---- 4: dark look, and a bigger text step ----
-    const look=await whole.evaluate(()=>({dark:document.body.classList.contains('tv-dark'),bg:getComputedStyle(document.body).backgroundColor,fg:getComputedStyle(document.body).color}));
-    assert.ok(look.dark&&look.bg==='rgb(0, 0, 0)'&&look.fg==='rgb(255, 255, 255)',`white on black: ${JSON.stringify(look)}`);
+    // ---- 4: the old 'dark' setting now shows Deep Water (7 Dec 2026, Andy: "make the tv board look like the swimmer
+    // facing"), and a bigger text step ----
+    const look=await whole.evaluate(()=>({deep:document.body.classList.contains('tv-deep'),bg:getComputedStyle(document.body).backgroundColor,fg:getComputedStyle(document.body).color}));
+    assert.ok(look.deep&&look.bg==='rgb(10, 22, 38)'&&look.fg==='rgb(234, 242, 248)',`Deep Water: ${JSON.stringify(look)}`);
     const before=wp[1].px;await whole.evaluate(()=>{window.MSOS_TV.applyDisplay({theme:'light',size:2});window.MSOS_TV.fit();});
     const after=await whole.evaluate(()=>({px:window.MSOS_TV.pages()[1].px,light:document.body.classList.contains('tv-light'),bg:getComputedStyle(document.body).backgroundColor}));
     assert.ok(after.light&&after.bg==='rgb(255, 255, 255)','back to black on white');assert.ok(after.px>before,`A+ makes the type bigger (${before} -> ${after.px})`);
@@ -74,9 +75,9 @@ async function tvPage(browser,{w,h,mode,blocks,display}){const p=await browser.n
       M.tvLink.takeControl({id:'tv-a',label:'Pool TV'});},ORG);
     await phone.evaluate(()=>{const host=document.createElement('div');host.id='panelTest';document.body.appendChild(host);return window.MSOS4.tvLink.fillPanel(host,()=>window.MSOS4.tvLink.fillPanel(host));});
     await phone.waitForSelector('#panelTest [data-tv-theme="tv-a"]');
-    assert.match(await phone.textContent('#panelTest [data-tv-theme="tv-a"]'),/Black on white/);
-    await phone.click('#panelTest [data-tv-theme="tv-a"]');await phone.waitForFunction(()=>/White on black/.test(document.querySelector('#panelTest [data-tv-theme="tv-a"]')?.textContent||''));
-    assert.deepEqual(calls.filter(c=>c.name==='msos_tv_set').at(-1).b,{p_screen:'tv-a',p_patch:{theme:'dark'}});
+    assert.match(await phone.textContent('#panelTest [data-tv-theme="tv-a"]'),/Deep Water/,'a TV with no look set shows Deep Water');
+    await phone.click('#panelTest [data-tv-theme="tv-a"]');await phone.waitForFunction(()=>/Black on white/.test(document.querySelector('#panelTest [data-tv-theme="tv-a"]')?.textContent||''));
+    assert.deepEqual(calls.filter(c=>c.name==='msos_tv_set').at(-1).b,{p_screen:'tv-a',p_patch:{theme:'light'}});
     await phone.click('#panelTest [data-tv-size="tv-a"][aria-label="Bigger text"]');await phone.waitForFunction(()=>/Text \+1/.test(document.querySelector('#panelTest .tv-size')?.textContent||''));
     assert.deepEqual(calls.filter(c=>c.name==='msos_tv_set').at(-1).b.p_patch,{size:1});
     // a second TV: it follows the first; this phone keeps driving the first

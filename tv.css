@@ -103,3 +103,43 @@ body.tv-light .tv-t b{color:#000}
 /* 23 Nov 2026: a tall phone clip in the corner plays as a panel down the right; the Board moves left */
 .tv-overlay.tvo-corner.tvo-tall{top:2vh;bottom:2vh;right:1.5vw;height:96vh;width:54vh;max-width:46vw}
 .tv-has-tall .tv-root{width:calc(100vw - 54vh - 4vw);min-width:52vw}
+
+/* 7 Dec 2026 -- "Deep Water", the swimmer app's look, on the pool TV (Andy: "we need to make the tv board look like the
+   swimmer facing"). The default look, and what the old "White on black" setting now shows; "Black on white" stays for
+   bright pool halls. Same layout and sizes as above (still written for the TV's older browser); only colour and type
+   change: navy ground, near-white writing, aqua for times and totals, warm orange for cues and modified swimmers. */
+body.tv-deep{--bg:#0A1626;--fg:#EAF2F8;--line:#2A5577;--soft:#12304A;--chip:#0F2033;--modbg:#12304A;--accent:#3DD6D0}
+body.tv-deep,body.tv-deep .tv-root{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body.tv-deep h1,body.tv-deep h2,body.tv-deep h3,body.tv-deep .tv-total,body.tv-deep .tv-code,body.tv-deep .tv-t b,body.tv-deep .tv-work b{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em}
+body.tv-deep .tv-eyebrow,body.tv-deep .tv-top small{color:#9FB3C8}
+body.tv-deep .tv-code{background:#3DD6D0;color:#06101C;border-radius:.25em}
+body.tv-deep .tv-top{border-bottom:.08em solid #2A5577}
+body.tv-deep .tv-top nav span{border:.1em solid #2A5577;color:#9FB3C8;border-radius:999px;padding:.08em .55em}
+body.tv-deep .tv-top nav span.on{background:#3DD6D0;border-color:#3DD6D0;color:#06101C}
+body.tv-deep .tv-total{color:#3DD6D0}
+body.tv-deep .tv-block-head{border-radius:.35em;padding:.15em .5em;background:#12304A;border-left:.3em solid #3DD6D0}
+body.tv-deep .tv-k-wu .tv-block-head{border-left-color:#5BD08A}body.tv-deep .tv-k-pre .tv-block-head{border-left-color:#5AA9F5}body.tv-deep .tv-k-main .tv-block-head{border-left-color:#FF8A7A}body.tv-deep .tv-k-post .tv-block-head{border-left-color:#B593F0}body.tv-deep .tv-k-wd .tv-block-head{border-left-color:#3DD6D0}
+body.tv-deep .tv-block-head small{border-color:#9FB3C8;color:#9FB3C8;border-radius:999px;padding:0 .45em}
+body.tv-deep .tv-block-head b{color:#3DD6D0}
+body.tv-deep .tv-row{border-top:0;background:#0F2033;border-radius:.3em;padding:.2em .45em;margin:.18em 0}
+body.tv-deep .tv-work small,body.tv-deep .tv-round-label{color:#BFD3E4}
+body.tv-deep .tv-rounds{border-left-color:#3DD6D0}
+body.tv-deep .tv-cue{color:#FFB37A}
+body.tv-deep .tv-t{background:#12304A;border:.06em solid #2A5577;border-radius:.4em;padding:.04em .4em}
+body.tv-deep .tv-t i{color:#BFD3E4}
+body.tv-deep .tv-t b{color:#3DD6D0}
+body.tv-deep .tv-mod{border-left:.25em solid #FFB37A;background:#12304A;border-radius:.3em;padding:.12em .4em}
+body.tv-deep .tv-mod .tv-t{background:#0A1626}
+body.tv-deep .tv-cols .tv-colheads span{color:#9FB3C8}
+body.tv-deep .tv-live{border-color:#2A5577;background:#0F2033}
+body.tv-deep .tv-overlay{box-shadow:0 0 0 4px #2A5577,0 10px 40px rgba(0,0,0,.5)}
+body.tv-deep .tv-overlay.tvo-corner{border-color:#2A5577}
+body.tv-deep .tvo-text,body.tv-deep .tvo-card{background:#0F2033;color:#EAF2F8}
+body.tv-deep .tvo-card-sec label{color:#3DD6D0;border-bottom-color:#2A5577}
+body.tv-deep .sb-head{border-bottom-color:#2A5577}
+body.tv-deep .sb-head small{background:#3DD6D0;color:#06101C;border-radius:999px}
+body.tv-deep .tvo-card.sb h4{color:#9FB3C8;border-bottom-color:#2A5577}
+body.tv-deep .sb-table td{border-bottom-color:#1F3A57}
+body.tv-deep .sb-goal{border-color:#3DD6D0;background:#12304A}
+body.tv-deep .sb-goal>b{color:#3DD6D0}
+body.tv-deep .sb-bar{background:#3DD6D0}
