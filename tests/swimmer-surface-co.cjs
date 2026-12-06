@@ -29,8 +29,10 @@ assert.ok(portal.includes('sessionPicker(list,s)')||portal.includes('function se
 // engines/swimmer-invite-bn.js. Same data flow, different literal shape.
 assert.ok(invite.includes('const tests=safeTests(a)')&&invite.includes('const meet=safeMeet(a)'),'portal must receive swimmer-only tests and meet data');
 assert.ok(!invite.includes('new MutationObserver'),'swimmer access must not add a mutation-observer render loop');
-assert.ok(portal.includes("TAB='session'"),'swimmer portal must open on Session');
+assert.ok(portal.includes("TAB='today'")&&portal.includes('workingOn(p,{latestOnly:true})+sessionView(p)'),'swimmer portal must open on Today: the latest focus, then the session');
 assert.ok(portal.includes('Strongest performance first.')&&portal.includes('Tap an event for the full pathway, PB race and splits.'),'Performance must stay event-led, not a giant expanded ladder');
-assert.ok(portal.includes('data-tab="session"')&&portal.includes('data-tab="performance"')&&portal.includes('data-tab="training"')&&portal.includes('data-tab="tests"')&&portal.includes('data-tab="meet"'),'portal session/performance/training/tests/meet shell missing');
+// 6 Dec 2026 revamp (Andy approved the Deep Water mock-up): four bottom tabs; session, performance, training, tests
+// and meet content all still drawn, under Today / Progress / Racing / Coach.
+assert.ok(["['today'","['progress'","['racing'","['coach'"].every(k=>portal.includes(k))&&['sessionView(p)','performance(p)','training(p)','tests(p)','meet(p)'].every(f=>portal.includes(f)),'portal Today/Progress/Racing/Coach shell (session, performance, training, tests, meet) missing');
 assert.ok(portal.includes('Challenge this set')&&portal.includes('Edit your version')&&portal.includes('Finish session'),'interactive session contract missing');
 console.log('SWIMMER_SURFACE_CO_PASS');

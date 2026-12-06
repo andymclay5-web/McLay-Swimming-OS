@@ -1,0 +1,120 @@
+/* 6 Dec 2026 -- swimmer app revamp ("Deep Water"). Andy: "If we're selling it it needs to look as sharp as any top
+   performing app". Approved from the design mock-up the same night ("It looks bloody good I love it").
+   One owner of the look: every rule is scoped to body.sp-deep so it sits over swimmer-portal.css and the portal's
+   injected #sp-style without changing what either renders. Colours: ground #0A1626, cards #0F2033, hero #12304A,
+   lines #1F3A57/#2A5577, text #EAF2F8, quiet text #9FB3C8, aqua #3DD6D0 (the swimmer's numbers), warm #FFB37A
+   (goals, "your job"). Body text contrast >= 7:1 on the ground, quiet text >= 4.5:1. */
+html:has(body.sp-deep){background:#0A1626}
+body.sp-deep{background:#0A1626;color:#EAF2F8;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body.sp-deep .portal-shell{max-width:560px;padding:0 16px calc(112px + env(safe-area-inset-bottom))}
+body.sp-deep h1,body.sp-deep h2,body.sp-deep h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#EAF2F8}
+body.sp-deep .muted,body.sp-deep .portal-foot{color:#9FB3C8}
+body.sp-deep .eyebrow{color:#9FB3C8;font-weight:700;letter-spacing:.06em}
+body.sp-deep .portal-card{background:#0F2033;border:1px solid #1F3A57;border-radius:22px;box-shadow:none;color:#EAF2F8}
+body.sp-deep b,body.sp-deep strong{color:inherit}
+body.sp-deep button{font-family:inherit}
+
+/* header */
+body.sp-deep .sp-top{display:flex;align-items:center;gap:12px;padding:calc(22px + env(safe-area-inset-top)) 4px 14px}
+body.sp-deep .sp-avatar{width:46px;height:46px;flex:0 0 46px;border-radius:50%;background:#12304A;color:#3DD6D0;display:flex;align-items:center;justify-content:center;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:16px}
+body.sp-deep .sp-top h1{margin:0;font-size:26px;line-height:1.1}
+body.sp-deep .sp-top p{margin:0}
+body.sp-deep .sp-date{font-size:13px;color:#9FB3C8}
+body.sp-deep .sp-squad{font-size:13px;color:#BFD3E4;font-weight:600;margin-top:2px!important}
+
+/* bottom tab bar */
+body.sp-deep .sp-bottom{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;max-width:536px;margin:0 auto;height:66px;border-radius:22px;background:#12233A;border:1px solid #1F3A57;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+body.sp-deep .sp-bottom button{appearance:none;border:0;background:none;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#9FB3C8;font-size:11px;font-weight:600}
+body.sp-deep .sp-bottom button svg{width:22px;height:22px}
+body.sp-deep .sp-bottom button.active{color:#3DD6D0;font-weight:700}
+
+/* session */
+body.sp-deep .sp-session{background:#0F2033;padding:0}
+body.sp-deep .sp-session>.eyebrow{color:#06101C;background:#3DD6D0;display:inline-block;margin:16px 16px 0;padding:5px 10px;border-radius:999px;font-size:12px}
+body.sp-deep .sp-session-title{border-bottom:1px solid #1F3A57}
+body.sp-deep .sp-session-title h2{font-size:24px;color:#EAF2F8}
+body.sp-deep .sp-session-title p{color:#9FB3C8}
+body.sp-deep .sp-session-title>strong{color:#3DD6D0;font-family:"Space Grotesk",Inter,sans-serif;font-size:24px;font-variant-numeric:tabular-nums}
+body.sp-deep .sp-chip-row span{background:#12304A;border-color:#2A5577;color:#BFD3E4}
+body.sp-deep .sp-chip-row b{color:#EAF2F8}
+body.sp-deep .sp-modification{background:#2A2418;border-color:#5C4A2A;color:#F4DEC2}
+body.sp-deep .sp-modification>b{color:#FFB37A}
+body.sp-deep .sp-modification>small{color:#D9C3A3}
+body.sp-deep .sp-help{background:#12304A;color:#D6E4EF}
+body.sp-deep .sp-session-block{background:#0F2033;border-color:#1F3A57}
+body.sp-deep .sp-session-block>header{background:#12304A;border-color:#1F3A57}
+body.sp-deep .sp-session-block>header small{color:#9FB3C8}
+body.sp-deep .sp-session-block>header b{color:#EAF2F8;font-variant-numeric:tabular-nums}
+body.sp-deep .sp-session-item{border-color:#1F3A57}
+body.sp-deep .sp-item-main>b{color:#EAF2F8;font-size:1.05rem}
+body.sp-deep .sp-item-main>small{color:#9FB3C8}
+body.sp-deep .sp-item-main>strong{color:#3DD6D0;font-variant-numeric:tabular-nums}
+body.sp-deep .sp-item-actions button{background:#0A1626;border-color:#2A5577;color:#EAF2F8;min-height:44px;border-radius:12px}
+body.sp-deep .sp-item-actions button:first-child{background:#12304A}
+body.sp-deep .sp-stroke-pill{background:#12304A;border-color:#2A5577;color:#BFD3E4}
+body.sp-deep .sp-sent{color:#7BE7B0!important}
+body.sp-deep .sp-finish{background:#EAF2F8;color:#06101C;border-radius:16px;min-height:52px;box-shadow:none;font-weight:700}
+body.sp-deep .sp-finish-done{background:#10302A;border-color:#1E5C4B;color:#D6F2E6}
+body.sp-deep .sp-finish-done>b{color:#7BE7B0}
+body.sp-deep .sp-session-picker button{background:#0F2033;border-color:#2A5577}
+body.sp-deep .sp-session-picker button b{color:#EAF2F8}
+body.sp-deep .sp-session-picker button small{color:#9FB3C8}
+body.sp-deep .sp-session-picker button.active{background:#3DD6D0;border-color:#3DD6D0}
+body.sp-deep .sp-session-picker button.active b,body.sp-deep .sp-session-picker button.active small{color:#06101C}
+body.sp-deep .sp-purpose{background:#12304A;border-color:#2A5577}
+body.sp-deep .sp-purpose>b{color:#3DD6D0}
+body.sp-deep .sp-purpose p{color:#EAF2F8}
+body.sp-deep .sp-purpose p small{color:#9FB3C8}
+body.sp-deep .sp-block-notes{background:#0A1626;border-left-color:#FFB37A}
+body.sp-deep .sp-block-notes p{color:#D6E4EF}
+body.sp-deep .sp-how span{color:#D6E4EF}
+body.sp-deep .sp-how .sp-how-zone{color:#3DD6D0}
+body.sp-deep .sp-how .sp-how-cue::before{color:#FFB37A}
+body.sp-deep .sp-how-squad{color:#9FB3C8}
+body.sp-deep .sp-whole{background:#0A1626;border-color:#2A5577}
+body.sp-deep .sp-whole summary{color:#3DD6D0}
+body.sp-deep .sp-whole pre{color:#D6E4EF}
+
+/* working on (Today shows the latest, Coach shows all) */
+body.sp-deep .sp-wo{background:#12304A;border-color:#2A5577}
+body.sp-deep .sp-wo-latest{background:#0F2033;border:1px solid #3DD6D0;border-radius:16px;padding:12px}
+body.sp-deep .sp-wo-latest>b{font-family:"Space Grotesk",Inter,sans-serif;font-size:20px}
+body.sp-deep .sp-wo-tag{background:#3DD6D0;color:#06101C}
+body.sp-deep .sp-wo li small{color:#9FB3C8}
+body.sp-deep .sp-wo-clips summary{border-color:#2A5577;color:#EAF2F8;min-height:36px;display:inline-flex;align-items:center}
+body.sp-deep .sp-wo-mine{background:#10302A;color:#D6F2E6}
+body.sp-deep .sp-wo-reply{background:#3DD6D0;border-color:#3DD6D0;color:#06101C;min-height:44px;padding:10px 14px;border-radius:12px}
+body.sp-deep .sp-wo-more{appearance:none;width:100%;margin-top:10px;min-height:44px;border-radius:12px;border:1px solid #2A5577;background:none;color:#EAF2F8;font-weight:600}
+
+/* progress */
+body.sp-deep .sp-event{background:#0F2033;border-color:#1F3A57}
+body.sp-deep .sp-event>summary>strong{color:#3DD6D0;font-family:"Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+body.sp-deep .sp-event>summary>em,body.sp-deep .sp-main small{color:#9FB3C8}
+body.sp-deep .sp-detail{border-color:#1F3A57}
+body.sp-deep .sp-splits span{border-color:#2A5577;background:#0A1626;color:#EAF2F8}
+body.sp-deep .sp-step{border-color:#1F3A57}
+body.sp-deep .sp-step em{color:#9FB3C8}
+body.sp-deep .sp-outlook{border-color:#1F3A57}
+body.sp-deep .sp-outlook summary{color:#3DD6D0}
+body.sp-deep .sp-kpis>div{background:#12304A;border-color:#2A5577}
+body.sp-deep .sp-kpis b{color:#3DD6D0;font-family:"Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+body.sp-deep .sp-kpis small,body.sp-deep .sp-kpis span{color:#BFD3E4}
+body.sp-deep .sp-row,body.sp-deep .sp-note{border-color:#1F3A57;background:#0A1626}
+body.sp-deep .sp-row strong{color:#3DD6D0}
+body.sp-deep .sp-row small,body.sp-deep .sp-note span{color:#9FB3C8}
+
+/* sheets, sign-in, errors */
+body.sp-deep .sp-modal{background:rgba(2,8,15,.72)}
+body.sp-deep .sp-modal-card{background:#0F2033;color:#EAF2F8;border:1px solid #2A5577}
+body.sp-deep .sp-modal-card label{color:#BFD3E4}
+body.sp-deep .sp-modal-card textarea,body.sp-deep .sp-modal-card select,body.sp-deep .sp-account input{background:#0A1626;border-color:#2A5577;color:#EAF2F8}
+body.sp-deep .sp-modal-actions button{background:#0A1626;border-color:#2A5577;color:#EAF2F8;min-height:48px}
+body.sp-deep .sp-modal-actions .primary{background:#3DD6D0;border-color:#3DD6D0;color:#06101C}
+body.sp-deep .sp-verdict-yes{color:#7BE7B0}
+body.sp-deep .sp-verdict-check{color:#FFB37A}
+body.sp-deep .sp-account-error{background:#3A1A1A;color:#FFC9C2}
+body.sp-deep .sp-account-link{color:#3DD6D0}
+body.sp-deep .sp-join-pick{background:#0A1626;border-color:#2A5577;color:#EAF2F8}
+body.sp-deep .error{background:#2A1416;border-color:#7A2E32}
+body.sp-deep .button{background:#3DD6D0;color:#06101C}
+body.sp-deep a{color:#3DD6D0}

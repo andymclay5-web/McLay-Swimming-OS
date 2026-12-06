@@ -13,7 +13,7 @@ assert.ok(!html.includes('v4-poolside-core.js'),'swimmer portal must not load co
 assert.ok(portal.includes('msos_claim_swimmer_invite'),'one-time invite claim missing');
 assert.ok(portal.includes('msos_swimmer_portal_snapshot'),'device-token snapshot missing');
 assert.ok(portal.includes("history.replaceState({},'',location.pathname)"),'invite token is not removed from URL after claim');
-assert.ok(portal.includes("TAB='session'"),'swimmer portal must open on the swimmer session');
+assert.ok(portal.includes("TAB='today'"),'swimmer portal must open on the swimmer session'); // 6 Dec 2026 revamp: Today = latest focus, then the session
 assert.ok(portal.includes('function pathwayDetail')&&portal.includes("kind=k=>({qualifying:'QT',finalist:'Final',medal:'Medal',winner:'Win'"),'swimmer portal lost QT-to-final-to-medal-to-win pathway semantics');
 assert.ok(portal.includes("otherC=c==='SCM'?'LCM':'SCM'")&&portal.includes('sp-outlook'),'swimmer portal lost the second-course outlook');
 assert.ok(portal.includes('Strongest performance first.')&&portal.includes('Tap an event for the full pathway, PB race and splits.'),'Performance must remain compact and event-led behind the Session home');
