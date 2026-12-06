@@ -127,7 +127,7 @@
   const obsId=r=>`meetobs-${U.hash?U.hash(`${raceKey(r)}|${myId()}`):String(Math.abs([...`${raceKey(r)}|${myId()}`].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)))}`;
   function obsMeta(c){if(c?.meet_race)return c.meet_race;try{const m=JSON.parse(c?.capture_note||'');return m?.kind==='meet_race'?m:null}catch{return null}}
   function publishObs(r){const x=rec(r);if(!x||r.relay)return;const aid=r.athlete_id||(athleteById(r.athlete_id)||matchAthleteName(r.athlete_name))?.id||null;const id=obsId(r),sm=x.race_summary,typed=String(x.notes||'').split('\n').filter(l=>l.trim()&&!l.startsWith('🎙')).join(' '),parts=sm?[sm.summary,sm.pacing,(sm.technique||[]).join('; '),(sm.focus||[]).length?`Work on: ${sm.focus.join('; ')}`:'',txt(typed)].filter(Boolean):[txt(x.notes),x.stroke_rate_notes?`SR ${txt(x.stroke_rate_notes)}`:'',x.coach_splits_text?`Splits ${txt(x.coach_splits_text)}`:''].filter(Boolean);M.state.captures=M.state.captures||[];let cap=M.state.captures.find(c=>c.id===id);if(!parts.length&&!cap)return;
-    const meta={kind:'meet_race',meet:deck()?.title||'',meet_source:deck()?.source_id||'',event_number:r.event_number,event:txt(r.event||r.event_name||''),distance:Number(r.distance)||null,stroke:r.stroke||'',heat:r.heat||null,lane:r.lane||null,race_key:raceKey(r),notes:x.notes||'',stroke_rate:x.stroke_rate_notes||'',splits:x.coach_splits_text||'',race_report:x.race_report||null,race_summary:x.race_summary||null,race_prep:x.race_prep||null,coach:coachName()};
+    const meta={kind:'meet_race',meet:deck()?.title||'',meet_source:deck()?.source_id||'',event_number:r.event_number,event:txt(r.event||r.event_name||''),distance:Number(r.distance)||null,stroke:r.stroke||'',heat:r.heat||null,lane:r.lane||null,race_key:raceKey(r),notes:x.notes||'',stroke_rate:x.stroke_rate_notes||'',splits:x.coach_splits_text||'',race_report:x.race_report||null,race_summary:x.race_summary||null,race_prep:x.race_prep||null,result:x.result_line||'',coach:coachName()};
     const text=`${[meta.meet,`E${r.event_number}`,`${meta.distance||''} ${meta.stroke||''}`.trim(),`H${r.heat||'—'} L${r.lane||'—'}`].filter(Boolean).join(' · ')} — ${parts.join(' · ')}`;
     if(!cap){cap={id,session_id:null,athlete_id:aid,athlete_ids:aid?[aid]:[],capture_type:'text',created_at:now(),audience:'coach',block_id:null};M.state.captures.push(cap);}
     Object.assign(cap,{text_content:text,title:text,capture_note:JSON.stringify(meta),meet_race:meta,context_label:'Meet',updated_at:now()});
@@ -336,11 +336,45 @@
     st.settings.raceNotesResent='20261206';save();if(n){M.cloud?.sendSoon?.();M.toast?.(`${n} race note${n===1?'':'s'} sending to the cloud`)}}
   function requeueRaceNotes(){if(requeued)return;requeued=true;try{resendRaceNotes()}catch{}try{const parked=M.state.pendingParked||[],back=parked.filter(p=>p.table==='captures'&&/session_id/i.test(`${p.lastError||''} ${p.reason||''}`));if(!back.length)return;
     M.state.pendingParked=parked.filter(p=>!back.includes(p));M.state.pending=(M.state.pending||[]).concat(back.map(({parkedAt,reason,refusals,nextTryAt,lastError,...j})=>j));save();M.cloud?.sendSoon?.();M.toast?.(`${back.length} race note${back.length===1?'':'s'} sending to the cloud`)}catch{}}
+  // ---- 6 Dec 2026 (Andy: "Do 1 and 3 ... results ... need to update things automatically when they come in") ----
+  // 1. Race details travel with the notes. A race note in the cloud is only its text; the details (meet, event, stroke,
+  //    summary, prep, result) go up as one shared list from the head coach's phone and are put back onto the same notes
+  //    on every other phone, so their race briefs, squad themes and swimmer cards use them too.
+  const liteMeta=m=>({kind:'meet_race',meet:m.meet||'',event_number:m.event_number||null,event:m.event||'',distance:m.distance||null,stroke:m.stroke||'',heat:m.heat||null,lane:m.lane||null,race_key:m.race_key||'',race_summary:m.race_summary||null,race_prep:m.race_prep||null,result:m.result||'',coach:m.coach||''});
+  let notesShareFp='',notesPulledAt=0;
+  async function shareRaceNotes(){const C=M.cloud;if(!isOwner()||!C?.ready?.()||!C?.fetch)return;const keep=Date.now()-90*864e5,list={};
+    for(const c of M.state.captures||[])if(c?.meet_race&&Date.parse(c.updated_at||c.created_at||'')>=keep)list[c.id]={athlete_id:c.athlete_id||null,meta:liteMeta(c.meet_race)};
+    const fp=JSON.stringify(list).length+':'+Object.keys(list).length+':'+Object.values(list).map(x=>x.meta.result+(x.meta.race_summary?.summary||'').length).join('');if(!Object.keys(list).length||fp===notesShareFp)return;
+    try{const at=now();await C.fetch('/rest/v1/msos_shared_datasets?on_conflict=organisation_id,dataset_type',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({organisation_id:C.org(),dataset_type:'meet_race_notes',dataset_id:'all',imported_at:at,dataset:{notes:list},updated_at:at})});notesShareFp=fp}catch{}}
+  async function pullRaceNotes(){const C=M.cloud;if(!C?.ready?.()||!C?.fetch||Date.now()-notesPulledAt<5*60000)return;notesPulledAt=Date.now();
+    try{const rows=await C.fetch(`/rest/v1/msos_shared_datasets?select=dataset&organisation_id=eq.${encodeURIComponent(C.org())}&dataset_type=eq.meet_race_notes`),list=(Array.isArray(rows)?rows[0]:null)?.dataset?.notes||{};let n=0;
+      for(const c of M.state.captures||[]){const x=list[c?.id];if(!x)continue;const had=JSON.stringify(c.meet_race?{s:c.meet_race.race_summary,r:c.meet_race.result}:null),next=JSON.stringify({s:x.meta.race_summary,r:x.meta.result});if(!c.meet_race||had!==next){c.meet_race={...(c.meet_race||{}),...x.meta};n++}}
+      if(n)save()}catch{}}
+  // 3. Official results, when they arrive (the results sweep puts them in coach results), are matched to our races at this
+  //    meet: same swimmer, distance, stroke and course, dated inside the meet. The race gets its official time and place,
+  //    the race summary gets a result line (PB or the gap), and race history / PBs already read the results themselves.
+  //    Only a single clear match is used; two possible swims (heat and final) are told apart by the round, else left alone.
+  function meetDates(){const out=[];for(const src of state().sources||[]){const m=String(src?.parsed?.date_range||src?.raw?.slice(0,4000)||'').match(/(\d{1,2})\/(\d{1,2})\/(20\d{2})(?:\s*(?:to|-)\s*(\d{1,2})\/(\d{1,2})\/(20\d{2}))?/);if(m){const a=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`,b=m[4]?`${m[6]}-${m[5].padStart(2,'0')}-${m[4].padStart(2,'0')}`:a;out.push([a,b])}}
+    if(!out.length)return null;return[out.map(x=>x[0]).sort()[0],out.map(x=>x[1]).sort().at(-1)]}
+  let resultsFp='';
+  function linkResults(){const dates=meetDates(),rows=M.state.coachResults||[];if(!dates||!rows.length)return;const fp=`${rows.length}:${dates}`;if(fp===resultsFp)return;resultsFp=fp;let n=0;
+    for(const r of deck()?.races||[]){if(r?.relay||(!r?.is_aquagym&&!/aqua\s?gym/i.test(r?.club||'')))continue;const x=M.meetOpsEngine?.recordFor?.(r,false);if(x?.official_result_seconds&&x.result_from!=='results')continue;
+      const a=athleteById(r.athlete_id)||matchAthleteName(r.athlete_name);if(!a)continue;const d=Number(r.distance),st=normStroke(r.stroke),crs=courseOf(r);
+      let hits=rows.filter(y=>y.athlete_id===a.id&&Number(y.distance)===d&&normStroke(y.stroke)===st&&(!y.course||String(y.course).toUpperCase()===crs)&&String(y.result_date||'')>=dates[0]&&String(y.result_date||'')<=dates[1]&&Number(y.result_seconds)>0);
+      if(hits.length>1){const final=/final/i.test(`${r.session||''} ${r.round||''} ${r.heat_label||''}`);hits=hits.filter(y=>final?/final/i.test(y.round||''):!/final/i.test(y.round||''))}
+      if(hits.length!==1)continue;const y=hits[0],rec2=x||M.meetOpsEngine?.recordFor?.(r,true);if(!rec2||rec2.official_result_seconds===Number(y.result_seconds))continue;
+      rec2.official_result_seconds=Number(y.result_seconds);rec2.official_place=Number(y.official_place)||null;rec2.result_from='results';rec2.official_at=now();
+      const before=(eventHistory(a,r)||[]).map(E.seconds).filter(v=>Number.isFinite(v)&&Math.abs(v-rec2.official_result_seconds)>.005),prevBest=before.length?Math.min(...before):null;
+      const line=`${clock(rec2.official_result_seconds)}${rec2.official_place?` · ${rec2.official_place}${['th','st','nd','rd'][rec2.official_place%10>3||[11,12,13].includes(rec2.official_place%100)?0:rec2.official_place%10]}`:''}${prevBest!=null?(rec2.official_result_seconds<prevBest?` · PB −${(prevBest-rec2.official_result_seconds).toFixed(2)}`:` · +${(rec2.official_result_seconds-prevBest).toFixed(2)} on best`):''}`;
+      rec2.result_line=line;if(rec2.race_summary)rec2.race_summary={...rec2.race_summary,result:line};rec2.updated_at=now();publishObs(r);n++}
+    if(n){save();try{shareRaceNotes()}catch{}M.toast?.(`Official results added to ${n} race${n===1?'':'s'}`);if(M.state?.settings?.view==='meet')render()}}
+  // run on their own: shortly after the app opens and every 10 minutes, whatever screen is open
+  if(typeof window!=='undefined'){const tick=()=>{try{pullRaceNotes();linkResults();shareRaceNotes()}catch{}};setTimeout(tick,9000);setInterval(tick,600000)}
   let backfilled=false;
   async function backfillSummaries(){if(backfilled||(typeof navigator!=='undefined'&&navigator.onLine===false)||!M.store?.config?.()?.supabaseUrl)return;backfilled=true;let n=0;
     for(const r of deck()?.races||[]){if(n>=12)break;if(!r?.is_aquagym&&!/aqua\s?gym/i.test(r?.club||''))continue;const x=M.meetOpsEngine?.recordFor?.(r,false);if(!x||!/🎙/.test(x.notes||'')||x.race_summary?.source==='written')continue;
       n++;try{applySpoken(r,x);save();await new Promise(res=>setTimeout(res,4000))}catch{}}}
-  function summaryHtml(x){const s=x?.race_summary;if(!s)return'';return`<div class="rs"><p class="rs-head">${esc(s.summary)}</p>${s.pacing?`<p>${esc(s.pacing)}</p>`:''}${(s.technique||[]).length?`<b>Seen</b><ul>${s.technique.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${(s.focus||[]).length?`<b>Work on</b><ul>${s.focus.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`}
+  function summaryHtml(x){const s=x?.race_summary;if(!s)return'';return`<div class="rs"><p class="rs-head">${esc(s.summary)}</p>${s.result||x.result_line?`<p><b>Result:</b> ${esc(s.result||x.result_line)}</p>`:''}${s.pacing?`<p>${esc(s.pacing)}</p>`:''}${(s.technique||[]).length?`<b>Seen</b><ul>${s.technique.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${(s.focus||[]).length?`<b>Work on</b><ul>${s.focus.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`}
   function applySpoken(r,x){if(!r||r.relay||!x||!M.raceReport?.make)return false;const said=saidAbout(r,x);if(!said)return false;
     const heard=M.raceReport.collapseLoops?M.raceReport.collapseLoops(said).text:said,rep=M.raceReport.make(heard,{distance:r.distance}),prev=x.race_report;x.race_report=rep;const n=splitCount(r);
     if(n){const arr=Array.isArray(x.coach_splits)?x.coach_splits.slice():[];
