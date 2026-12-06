@@ -39,4 +39,9 @@ assert.equal(out.swims.length,5,'last five swims');
 // 6 Dec 2026: race notes show as short points -- the written summary's points when there are some
 assert.deepEqual(B.points({technique:['Head bob on breath'],focus:['Faster hands forward']},'long transcript'),['Work on: Faster hands forward','Head bob on breath']);
 {const p=B.points(null,'First 50, 42.31. Still seeing a little bit of head bob that I would like to lock out. Good swim.');assert.equal(p.length,1);assert.match(p[0],/^Seeing a little bit of head bob/);}
+
+// 6 Dec 2026: the swimmer card's "From racing" line -- latest meet's work-on points first, results once linked
+{const st3={captures:[{id:'a',athlete_id:'s',updated_at:day(1)+'T09:00:00Z',meet_race:{meet:'Jasi Christmas Cracker',distance:800,stroke:'Freestyle',result:'11:22.38 · 3rd',race_summary:{summary:'x',technique:['Crossover in the pull'],focus:['Hold the line','Core control']}}},
+  {id:'b',athlete_id:'s',updated_at:day(20)+'T09:00:00Z',meet_race:{meet:'Older',stroke:'Freestyle',race_summary:{focus:['Old point']}}}]};
+ const r=B.racingFor({id:'s'},st3,{now});assert.equal(r.meet,'Jasi Christmas Cracker');assert.deepEqual(r.work,['Hold the line','Core control']);assert.deepEqual(r.results,['800 Freestyle 11:22.38 · 3rd']);}
 console.log('MEET_RACE_BRIEF_PASS');

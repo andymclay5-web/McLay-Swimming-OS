@@ -53,5 +53,15 @@
     const swims=(history||[]).slice(0,5);
     return{build:BUILD,swims,sets:topSets,focus:[...focus.entries()].sort((x,y)=>y[1]-x[1]).slice(0,2).map(([text,count])=>({text,count})),notes,sessions:sessions.length,strokeSessions,stroke:st,distance:d};
   }
-  M.meetRaceBrief={build:BUILD,make,points,STROKE,QUALITY};
+  // 6 Dec 2026 (Andy: racing has to carry back into training): the swimmer's latest meet in a few words -- what to work
+  // on (the race summaries' "work on" points first), what was seen, and each race's result once official results are in.
+  function racingFor(a,state,{now=Date.now()}={}){if(!a)return null;const mine=(state?.captures||[]).filter(c=>c?.meet_race&&(c.athlete_id===a.id||(c.athlete_ids||[]).includes(a.id))&&Date.parse(c.updated_at||c.created_at||'')>=now-60*DAY);
+    if(!mine.length)return null;const meet=t(mine.map(c=>[c.meet_race.meet,c.updated_at||c.created_at||'']).sort((x,y)=>String(y[1]).localeCompare(String(x[1])))[0][0]);
+    const races=mine.filter(c=>t(c.meet_race.meet)===meet),work=[],seen=[],results=[];
+    for(const c of races){const m=c.meet_race,sm=m.race_summary||{},ev=`${m.distance||''} ${String(m.stroke||'').replace('stroke','')}`.trim();
+      for(const f of sm.focus||[])if(!work.some(w=>w.toLowerCase()===t(f).toLowerCase()))work.push(t(f));
+      for(const x of sm.technique||[])if(seen.length<2&&!seen.includes(t(x)))seen.push(t(x));
+      if(m.result)results.push(`${ev} ${m.result}`)}
+    return{meet,work:work.slice(0,3),seen,results:results.slice(0,4),races:races.length}}
+  M.meetRaceBrief={build:BUILD,make,points,racingFor,STROKE,QUALITY};
 })(typeof window!=='undefined'?window:globalThis);

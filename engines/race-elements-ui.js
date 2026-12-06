@@ -162,7 +162,9 @@
     return`<section class="page-card re-working" data-re-working="${esc(a.id)}"><div class="eyebrow">WHAT ${esc(t.first.toUpperCase())} IS WORKING ON</div>
       ${t.lines.length?`<ol class="re-work-list">${t.lines.map(item).join('')}</ol>`:`<p class="muted">Nothing noted yet — take a capture with a note on ${esc(t.first)} and it shows here.</p>`}
       <p><b>Training lately:</b> ${esc(t.lately)}</p>
-      ${t.developing?`<p><b>Developing:</b> ${esc(t.developing)}</p>`:''}</section>`;}catch(err){return'';}};
+      ${t.developing?`<p><b>Developing:</b> ${esc(t.developing)}</p>`:''}${(r=>r&&(r.work.length||r.seen.length||r.results.length)?`<p><b>From racing · ${esc(r.meet)}:</b> ${r.work.length?`work on ${esc(r.work.join('; '))}`:esc(r.seen.join('; '))}${r.results.length?` <span class="re-note">(${esc(r.results.join(' · '))})</span>`:''}</p>`:'')((()=>{try{return M.meetRaceBrief?.racingFor?.(a,M.state)}catch{return null}})())}</section>`;}catch(err){return'';}};
+  /* 6 Dec 2026 (Andy: racing has to carry back into training): the latest meet's "work on" points from the race summaries sit
+     on this card, owned by engines/meet-race-brief.js racingFor */
 
   // Swimmer page, one event: what this race needs, and the training behind it.
   UI.behindHtml=(a,e,course)=>{try{css();const R=RE();if(!R||!a||!e)return'';const event={distance:Number(e.distance),stroke:e.stroke,course};const needs=R.needs(event).filter(n=>n.weight>=2);
