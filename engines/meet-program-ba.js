@@ -300,6 +300,11 @@
   // flattening lines, left the 🎙 mid-line and the report found nothing)
   // 5 Dec 2026: on the meet phone the report said "Nothing in what you said" with a transcript plainly in the notes --
   // the report engine was not there to call. If it is missing, load it once (same file index.html loads) before giving up.
+  // a part of the app that should already be loaded but isn't (a script that failed on poor signal): load it once more,
+  // up to three tries, before giving up and saying so
+  function loadEngine(key,file){if(M[key])return Promise.resolve(true);const tag=document.querySelector(`script[src*="${file.split('/').pop()}"]`)?.getAttribute('src')||file;
+    const once=n=>new Promise(res=>{const s=document.createElement('script');s.src=`${tag}${tag.includes('?')?'&':'?'}retry=${Date.now()}-${n}`;s.onload=()=>res(!!M[key]);s.onerror=()=>res(false);document.head.appendChild(s)});
+    return(async()=>{for(let n=0;n<3;n++){if(await once(n))return true;await new Promise(r=>setTimeout(r,1500))}return!!M[key]})()}
   function loadRaceReport(){if(M.raceReport?.make)return Promise.resolve(true);return new Promise(res=>{const s=document.createElement('script');s.src='engines/meet-race-report.js?v=20261205-sat7';s.onload=()=>res(!!M.raceReport?.make);s.onerror=()=>res(false);document.head.appendChild(s);setTimeout(()=>res(!!M.raceReport?.make),8000)})}
   const spokenFor=x=>String(x?.notes||'').split('🎙').slice(1).map(t=>t.trim()).filter(Boolean).join(' ');
   // what was said about this swimmer: the heat's own recordings, re-split by name (so a fix to name matching reaches a
@@ -412,12 +417,25 @@
     // status, pages read two at a time but stay in page order, and Add session waits until every page is read. What the
     // pages produce goes in the box with every check that didn't hold up listed above it.
     const pages=[],st=h.querySelector('[data-ba-prog-status]'),ta=h.querySelector('[data-ba-session]'),addBtn=h.querySelector('[data-ba-add]');let running=0;const queue=[];
+    // read pages are kept (12 h) so closing the box or reloading the app doesn't lose them
+    const saveBatch=()=>{state().programmePhotoBatch={at:now(),pages:pages.map(p=>({n:p.n,status:p.status==='done'?'done':'failed',result:p.status==='done'?p.result:null,media_id:p.media_id||null}))};save()};
+    {const b=state().programmePhotoBatch;if(b?.pages?.length&&Date.now()-Date.parse(b.at||0)<12*36e5){for(const q of b.pages)pages.push({...q,status:q.status==='done'?'done':'failed'});setTimeout(()=>{paint();st.insertAdjacentHTML('afterbegin','<div class="ba-pg-sum"><small>Pages from earlier are back. </small><button type="button" data-pg-clear>Start again</button></div>');st.querySelector('[data-pg-clear]').onclick=()=>{pages.length=0;state().programmePhotoBatch=null;save();ta.value='';paint()}},0)}
+      else setTimeout(()=>offerTakenPages(),0)}
+    // pages photographed before this build kept their photos on the phone -- offer them so they needn't be retaken
+    async function offerTakenPages(){if(!M.media?.db)return;try{const db=await M.media.db();const rows=await new Promise((res,rej)=>{const q=db.transaction(M.media.STORE,'readonly').objectStore(M.media.STORE).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)});db.close();
+      const recent=rows.filter(r=>r?.meta?.type==='meet_programme_page'&&Date.now()-Date.parse(r.createdAt||0)<12*36e5).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));if(!recent.length)return;
+      const when=new Date(recent.at(-1).createdAt).toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});st.insertAdjacentHTML('afterbegin',`<div class="ba-pg-sum"><button type="button" data-pg-reuse>Use the ${recent.length} page${recent.length===1?'':'s'} photographed earlier (last at ${esc(when)})</button></div>`);
+      st.querySelector('[data-pg-reuse]').onclick=()=>{for(const r of recent){const p={n:pages.length+1,file:new File([r.blob],`programme-page-${pages.length+1}.jpg`,{type:r.blob?.type||'image/jpeg'}),media_id:r.id,status:'waiting'};pages.push(p);queue.push(p)}paint();pump()}}catch{}}
     const pageUrl=()=>{const c=M.store?.config?.();return c?.supabaseUrl?`${c.supabaseUrl.replace(/\/$/,'')}/functions/v1/msos-meet-photo`:''};
     const paint=()=>{const busy=pages.filter(p=>p.status==='reading'||p.status==='waiting').length,failed=pages.filter(p=>p.status==='failed').length;
       st.innerHTML=pages.length?`<span class="ba-pg-list">${pages.map(p=>`<span class="ba-pg ${p.status}">${p.status==='done'?`✓ P${p.n} · ${p.result?.events?.length||0} event${(p.result?.events?.length||0)===1?'':'s'}`:p.status==='failed'?`<button type="button" data-pg-retry="${p.n}">✗ P${p.n} · retry</button>`:`⏳ P${p.n}`}</span>`).join('')}</span>`:'';
       st.querySelectorAll('[data-pg-retry]').forEach(b=>b.onclick=()=>{const p=pages.find(x=>x.n===Number(b.dataset.pgRetry));if(p){p.status='waiting';queue.push(p);pump();paint()}});
       addBtn.disabled=busy>0;addBtn.textContent=busy?`Reading ${busy} page${busy===1?'':'s'}…`:failed?`Add session (${failed} page${failed===1?'':'s'} not read)`:'Add session';
-      const done=pages.filter(p=>p.status==='done');if(!busy&&done.length&&M.meetProgrammePhoto?.make){const out=M.meetProgrammePhoto.make(pages.filter(p=>p.status==='done').sort((a,b)=>a.n-b.n).map(p=>p.result));ta.value=out.text;
+      const done=pages.filter(p=>p.status==='done');saveBatch();
+      // 6 Dec 2026: all six pages showed ✓ but the box stayed empty -- the part that joins the pages hadn't loaded on the
+      // phone (poor signal while the app updated), and nothing said so. Now it is loaded on demand, and any failure shows.
+      if(!busy&&done.length&&!M.meetProgrammePhoto?.make){st.insertAdjacentHTML('beforeend','<div class="ba-pg-sum"><small>Joining the pages…</small></div>');loadEngine('meetProgrammePhoto','engines/meet-programme-photo.js').then(ok=>{if(ok)paint();else st.insertAdjacentHTML('beforeend','<div class="ba-pg-sum"><b>⚠ The page-joining part of the app didn\'t load — check signal, then tap Retry.</b> <button type="button" data-pg-join>Retry</button></div>'),st.querySelector('[data-pg-join]')&&(st.querySelector('[data-pg-join]').onclick=paint)});return}
+      if(!busy&&done.length&&M.meetProgrammePhoto?.make){let out;try{out=M.meetProgrammePhoto.make(pages.filter(p=>p.status==='done').sort((a,b)=>a.n-b.n).map(p=>p.result))}catch(e){st.insertAdjacentHTML('beforeend',`<div class="ba-pg-sum"><b>⚠ Couldn't join the pages: ${esc(e.message||e)}</b></div>`);return}ta.value=out.text;
         const sum=out.summary;st.insertAdjacentHTML('beforeend',`<div class="ba-pg-sum"><b>${sum.events} events · ${sum.lanes} swimmers${sum.first!=null?` · E${sum.first}–E${sum.last}`:''} · ${sum.ours} AquaGym</b>${out.checks.length?`<ul class="ba-pg-checks">${out.checks.map(c=>`<li>⚠ ${esc(c)}</li>`).join('')}</ul>`:'<small>Nothing flagged — still glance over it</small>'}</div>`)}};
     const pump=()=>{while(running<2&&queue.length){const p=queue.shift();running++;p.status='reading';paint();readOne(p).finally(()=>{running--;paint();pump()})}};
     async function readOne(p){const url=pageUrl();if(!url){p.status='failed';p.error='Sign in to read photos';return}
