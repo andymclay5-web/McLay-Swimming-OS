@@ -55,7 +55,7 @@ async function tvPage(browser,{w,h,mode,blocks,display}){const p=await browser.n
     assert.ok(look.deep&&look.bg==='rgb(10, 22, 38)'&&look.fg==='rgb(234, 242, 248)',`Deep Water: ${JSON.stringify(look)}`);
     const before=wp[1].px;await whole.evaluate(()=>{window.MSOS_TV.applyDisplay({theme:'light',size:2});window.MSOS_TV.fit();});
     const after=await whole.evaluate(()=>({px:window.MSOS_TV.pages()[1].px,light:document.body.classList.contains('tv-light'),bg:getComputedStyle(document.body).backgroundColor}));
-    assert.ok(after.light&&after.bg==='rgb(255, 255, 255)','back to black on white');assert.ok(after.px>before,`A+ makes the type bigger (${before} -> ${after.px})`);
+    assert.ok(after.light&&after.bg==='rgb(255, 255, 255)','back to white with black writing');assert.ok(after.px>before,`A+ makes the type bigger (${before} -> ${after.px})`);
     const errs=[...whole.errors];await whole.close();assert.deepEqual(errs,[]);
     // ---- 5 & 6: the phone ----
     const phone=await browser.newPage({viewport:{width:390,height:844}});const perr=[];phone.on('pageerror',e=>perr.push(e.message));
@@ -75,9 +75,9 @@ async function tvPage(browser,{w,h,mode,blocks,display}){const p=await browser.n
       M.tvLink.takeControl({id:'tv-a',label:'Pool TV'});},ORG);
     await phone.evaluate(()=>{const host=document.createElement('div');host.id='panelTest';document.body.appendChild(host);return window.MSOS4.tvLink.fillPanel(host,()=>window.MSOS4.tvLink.fillPanel(host));});
     await phone.waitForSelector('#panelTest [data-tv-theme="tv-a"]');
-    assert.match(await phone.textContent('#panelTest [data-tv-theme="tv-a"]'),/Deep Water/,'a TV with no look set shows Deep Water');
-    await phone.click('#panelTest [data-tv-theme="tv-a"]');await phone.waitForFunction(()=>/Black on white/.test(document.querySelector('#panelTest [data-tv-theme="tv-a"]')?.textContent||''));
-    assert.deepEqual(calls.filter(c=>c.name==='msos_tv_set').at(-1).b,{p_screen:'tv-a',p_patch:{theme:'light'}});
+    assert.match(await phone.textContent('#panelTest [data-tv-theme="tv-a"]'),/White, black writing/,'a TV with no look set is white with black writing (the swimmers prefer it)');
+    await phone.click('#panelTest [data-tv-theme="tv-a"]');await phone.waitForFunction(()=>/Deep Water/.test(document.querySelector('#panelTest [data-tv-theme="tv-a"]')?.textContent||''));
+    assert.deepEqual(calls.filter(c=>c.name==='msos_tv_set').at(-1).b,{p_screen:'tv-a',p_patch:{theme:'deep'}});
     await phone.click('#panelTest [data-tv-size="tv-a"][aria-label="Bigger text"]');await phone.waitForFunction(()=>/Text \+1/.test(document.querySelector('#panelTest .tv-size')?.textContent||''));
     assert.deepEqual(calls.filter(c=>c.name==='msos_tv_set').at(-1).b.p_patch,{size:1});
     // a second TV: it follows the first; this phone keeps driving the first
