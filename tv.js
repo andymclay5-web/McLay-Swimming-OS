@@ -34,9 +34,10 @@
   // into pages that turn by themselves. WHOLE session turns through the blocks one at a time. In landscape, modified
   // swimmers sit in their own column on the right. Light (black on white) or dark (white on black) and a text-size step
   // are set per TV from the coach's phone (msos_tv_set).
-  const DISPLAY={theme:'light',size:0};
-  function applyDisplay(d){const theme=d&&d.theme==='dark'?'dark':'light',size=Math.max(-2,Math.min(3,Number(d&&d.size)||0)),key=`${theme}|${size}`;if(key===TV.displayKey)return false;
-    TV.displayKey=key;DISPLAY.theme=theme;DISPLAY.size=size;document.body.classList.toggle('tv-dark',theme==='dark');document.body.classList.toggle('tv-light',theme!=='dark');TV.display={...DISPLAY};layoutCache.clear();return true;}
+  // 7 Dec 2026: Deep Water (the swimmer app's look) is the default and what the old 'dark' setting shows; 'light' stays.
+  const DISPLAY={theme:'deep',size:0};
+  function applyDisplay(d){const theme=d&&d.theme==='light'?'light':'deep',size=Math.max(-2,Math.min(3,Number(d&&d.size)||0)),key=`${theme}|${size}`;if(key===TV.displayKey)return false;
+    TV.displayKey=key;DISPLAY.theme=theme;DISPLAY.size=size;document.body.classList.toggle('tv-dark',false);document.body.classList.toggle('tv-deep',theme==='deep');document.body.classList.toggle('tv-light',theme==='light');TV.display={...DISPLAY};layoutCache.clear();return true;}
   TV.applyDisplay=applyDisplay;
   const KIND={WU:'wu',PRE:'pre',MAIN:'main',POST:'post',WD:'wd'};
   function targets(list){return list&&list.length?`<div class="tv-targets">${list.map(t=>`<span class="tv-t"><i>${esc(t.n)}</i><b>${esc(t.t)}</b></span>`).join('')}</div>`:'';}
