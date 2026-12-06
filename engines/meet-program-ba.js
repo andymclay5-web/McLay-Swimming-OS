@@ -328,7 +328,13 @@
   // three refusals, set aside on the phone. The cloud now accepts them (Andy ran the fix), so on app open any set-aside
   // note refused for that reason -- and only those -- goes back into the upload queue.
   let requeued=false;
-  function requeueRaceNotes(){if(requeued)return;requeued=true;try{const parked=M.state.pendingParked||[],back=parked.filter(p=>p.table==='captures'&&/session_id/i.test(`${p.lastError||''} ${p.reason||''}`));if(!back.length)return;
+  // 6 Dec 2026, second pass: the phone showed "All saved · live" with nothing waiting and nothing set aside, yet the
+  // cloud had none of the race notes (256 notes on the phone, 203 in the cloud). So every race note on this phone is
+  // simply sent again, once: the cloud keeps one copy per note, so a note already there is just updated.
+  function resendRaceNotes(){const st=M.state;st.settings=st.settings||{};if(st.settings.raceNotesResent==='20261206'||!M.cloud?.queue||!M.cloud?.projectCapture)return;
+    let n=0;for(const c of st.captures||[]){if(!c?.meet_race&&!String(c?.id||'').startsWith('meetobs'))continue;try{M.cloud.queue('captures',M.cloud.projectCapture(c));n++}catch{}}
+    st.settings.raceNotesResent='20261206';save();if(n){M.cloud?.sendSoon?.();M.toast?.(`${n} race note${n===1?'':'s'} sending to the cloud`)}}
+  function requeueRaceNotes(){if(requeued)return;requeued=true;try{resendRaceNotes()}catch{}try{const parked=M.state.pendingParked||[],back=parked.filter(p=>p.table==='captures'&&/session_id/i.test(`${p.lastError||''} ${p.reason||''}`));if(!back.length)return;
     M.state.pendingParked=parked.filter(p=>!back.includes(p));M.state.pending=(M.state.pending||[]).concat(back.map(({parkedAt,reason,refusals,nextTryAt,lastError,...j})=>j));save();M.cloud?.sendSoon?.();M.toast?.(`${back.length} race note${back.length===1?'':'s'} sending to the cloud`)}catch{}}
   let backfilled=false;
   async function backfillSummaries(){if(backfilled||(typeof navigator!=='undefined'&&navigator.onLine===false)||!M.store?.config?.()?.supabaseUrl)return;backfilled=true;let n=0;
