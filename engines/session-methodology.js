@@ -320,8 +320,8 @@
     // Board stays a whiteboard (CLAUDE.md 2.52): one collapsed line naming the brief and whether the
     // session is on it; tap to open the full brief.
     let bf=null,bc=null;try{bf=brief(s);bc=bf&&bf.source!=='none'?planTargetCheck(s,M.state,bf):null;}catch{}
-    const briefLine=!bf||bf.source==='none'?'No plan covers this session yet':`${esc(bf.sessionFocus||bf.system||'Session focus')}${bc?.checked?(bc.matches?' · ✓ on brief':' · ⚠ off brief'):''}`;
-    section.innerHTML=`<details class="msos-brief-board"><summary><span class="eyebrow">TODAY'S BRIEF</span> ${briefLine}</summary>${briefHtml(s,M.state,{compact:true})}<p class="muted">${esc(sum.dosageLine)}</p></details>${pending?`<div class="context-note msos-pending-methodology"><b>⚑ Flagged for review:</b> ${esc(pending.reasons.join('; '))}${owner?'':' Only Andy can mark this reviewed.'}</div>${owner?'<div class="hub-actions"><button type="button" data-methodology-reviewed>Mark reviewed</button></div>':''}`:(s.methodologyVerdict?.approved?'<div class="context-note ok">✓ Evidence check: this session\'s individual modifications preserve the intended stimulus.</div>':'')}`;
+    const briefLine=!bf||bf.source==='none'?'No plan covers this session yet':`${esc(bf.sessionFocus||bf.system||'Session focus')}${bc?.checked?(bc.matches?' · ✓ on brief':' · ⚠ off brief'):''}`;let themeLine='';try{themeLine=M.squadThemes?.line?.()||''}catch{}
+    section.innerHTML=`<details class="msos-brief-board"><summary><span class="eyebrow">TODAY'S BRIEF</span> ${briefLine}${themeLine?` · ${esc(themeLine)}`:''}</summary>${briefHtml(s,M.state,{compact:true})}<p class="muted">${esc(sum.dosageLine)}</p></details>${pending?`<div class="context-note msos-pending-methodology"><b>⚑ Flagged for review:</b> ${esc(pending.reasons.join('; '))}${owner?'':' Only Andy can mark this reviewed.'}</div>${owner?'<div class="hub-actions"><button type="button" data-methodology-reviewed>Mark reviewed</button></div>':''}`:(s.methodologyVerdict?.approved?'<div class="context-note ok">✓ Evidence check: this session\'s individual modifications preserve the intended stimulus.</div>':'')}`;
     // Two renders in quick succession both awaited fetchOpenReview above, then both inserted a banner (Andy's
     // Board showed TODAY'S BRIEF twice, 11 Oct). Clear again right before inserting so only the latest stays.
     host.querySelectorAll('[data-methodology-banner]').forEach(x=>x.remove());if(currentSession()?.id!==s.id)return;
@@ -797,10 +797,12 @@
   SM.assess=assess;
   function checkRowsHtml(session,state,b,chk){let rows=[];try{rows=assess(session,state,b,chk);}catch{}if(!rows.length)return'';
     return`<div class="msos-check" data-msos-check><div class="msos-check-title">SESSION CHECK</div>${rows.map(r=>`<div class="msos-check-row ${r.ok===true?'ok':r.ok===false?'warn':'idea'}" data-check="${esc(r.kind)}"><span aria-hidden="true">${r.ok===true?'✓':r.ok===false?'⚠':'→'}</span><span>${esc(r.text)}</span></div>`).join('')}</div>`;}
+  // 6 Dec 2026 (Andy): squad themes from the latest meet sit beside the season/weekly plan prompts -- engines/squad-themes.js owns them
+  function squadThemesHtml(session,state,compact){try{return M.squadThemes?.html?.(session,state,{compact})||''}catch{return''}}
   function briefHtml(session,state=M.state,{compact=false,noIdeas=false}={}){
     const b=brief(session,state),owner=(M.access?.role?.()||'owner')==='owner';
     if(!b||b.source==='none'){
-      return`<section class="msos-brief msos-brief-none" data-msos-brief><div class="eyebrow">TODAY'S BRIEF</div><p>No plan covers this session yet${b?.staleWeek?' (last season has finished)':''}. Pick a focus above to get suggestions, or just write or paste the session.${seasonNote()}</p>${owner?seasonButton():''}${compact?'':checkRowsHtml(session,state,b,null)}${compact||noIdeas?'':suggestionsHtml(session,state,b,null)}</section>`;
+      return`<section class="msos-brief msos-brief-none" data-msos-brief><div class="eyebrow">TODAY'S BRIEF</div><p>No plan covers this session yet${b?.staleWeek?' (last season has finished)':''}. Pick a focus above to get suggestions, or just write or paste the session.${seasonNote()}</p>${squadThemesHtml(session,state,compact)}${owner?seasonButton():''}${compact?'':checkRowsHtml(session,state,b,null)}${compact||noIdeas?'':suggestionsHtml(session,state,b,null)}</section>`;
     }
     const chk=planTargetCheck(session,state,b);
     const head=[b.slot,b.source==='standard'?b.squad:''].filter(Boolean).join(' · ');
@@ -829,6 +831,7 @@
       <h3>${esc(b.source==='coach'?sysLabel(b.coachFocus):(b.sessionFocus||b.system||'Session focus'))}</h3>
       ${b.technical?`<p><b>Technical:</b> ${esc(b.technical)}</p>`:''}
       ${!compact&&(b.phase||b.weekFocus)?`<p class="muted"><b>This week:</b> ${esc(b.weekFocus||b.phase)}${b.mental?` · ${esc(b.mental)}`:''}</p>`:''}
+      ${squadThemesHtml(session,state,compact)}
       ${chosen}${verdict}${compact?'':checkRowsHtml(session,state,b,chk)}${compact||noIdeas?'':suggestionsHtml(session,state,b,chk)}${src}</section>`;
   }
   SM.briefHtml=briefHtml;
