@@ -91,6 +91,7 @@ jobs:
           trap 'kill $SERVER_PID || true' EXIT
           sleep 1
           node tests/jordan-assistant-role-persistence-20260904.cjs
+          node tests/sync-refused-visible-20261206.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js
