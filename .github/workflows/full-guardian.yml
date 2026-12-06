@@ -93,6 +93,7 @@ jobs:
           node tests/jordan-assistant-role-persistence-20260904.cjs
           node tests/sync-refused-visible-20261206.cjs
           node tests/working-on-meet-race-clean-20261207.cjs
+          node tests/roll-delivered-and-swimmer-report-20261207.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js

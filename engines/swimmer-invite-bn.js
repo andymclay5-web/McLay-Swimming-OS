@@ -133,7 +133,10 @@
     step('tests');const tests=safeTests(a);
     step('meet');const meet=safeMeet(a);
     step('shared_evidence');const sharedEvidence=(M.state.captures||[]).filter(c=>ownCapture(c,a)).slice(-12).reverse().map(sharedRow);
-    return{schema:'msos-swimmer-portal-v6',publishedAt:new Date().toISOString(),athlete:athleteShapeFor(a),session,sessions,performance,training,tests,meet,sharedEvidence};
+    // 7 Dec 2026: last week's and last month's development report (engines/swimmer-report.js; measured numbers, plus the
+    // coach's notes only where shared with the swimmer).
+    step('reports');const reports=M.swimmerReport?.forSwimmer?.(a,M.state)||null;
+    return{schema:'msos-swimmer-portal-v6',publishedAt:new Date().toISOString(),athlete:athleteShapeFor(a),session,sessions,performance,training,tests,meet,sharedEvidence,reports};
   }
   // Real coaching failure this fixes (Andy, live, 20 Sept 2026: "we need to get them to be able to see all
   // of the information I have for them" -- the full performance/training/test/meet history, disabled the
