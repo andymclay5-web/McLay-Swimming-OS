@@ -246,17 +246,35 @@
   // one session read as a sequence ("after instruction ..." marks the after). Recurring words across notes become themes. ----
   const THEMES=[['knees?|knee bend\\w*','Kick from the hips, not the knees'],['hands?|hand position','Hand position'],['streamline|body ?line|line','Streamline / body line'],['rhythm|tempo|rate','Rhythm / tempo'],['breath|breathing|head','Breathing / head position'],['turns?|walls?|tumble','Turns'],['breakouts?','Breakouts'],['underwater|uw|dolphin|fob','Underwater kick'],['catch|pull|elbow','Catch / pull'],['finish|touch','Finishes'],['start|dive|reaction','Starts'],['hips?|rotation','Hips / rotation']];
   const wordsOf=t=>low(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!/^(the|and|with|for|set|kick|fins|free|swim|easy|from)$/.test(w));
+  const raceClock=s=>{s=Number(s);if(!(s>0))return'';const m=Math.floor(s/60),r=(s-m*60).toFixed(2);return m?`${m}:${r.padStart(5,'0')}`:r;};
+  const meetMetaOf=c=>{if(c?.meet_race&&typeof c.meet_race==='object')return c.meet_race;if(c?.metadata?.kind==='meet_race')return c.metadata;
+    const raw=String(c?.capture_note||'');if(raw[0]!=='{')return null;try{const m=JSON.parse(raw);return m?.kind==='meet_race'?m:null}catch{return null}};
+  const meetRace=c=>{const m=meetMetaOf(c);if(!m)return null;const rep=m.race_report||{},sum=m.race_summary||{};
+    const ev=[m.distance,m.stroke].filter(Boolean).join(' ')||String(m.event||'Race');
+    const rows=(rep.rows||[]).filter(r=>Number(r.split)>0);
+    const final=Number(m.official_result_seconds)||Number(rep.final)||(rows.length===1?Number(rows[0].split):0)||(rows.length?Number(rows[rows.length-1].total):0);
+    const splits=rows.length>1?rows.map(r=>raceClock(r.split)).join(' / '):'';
+    const focus=(sum.focus||[]).map(x=>text(x).replace(/\.$/,'')).filter(Boolean);
+    const note=[raceClock(final),splits&&`splits ${splits}`,m.stroke_rate&&`SR ${m.stroke_rate}`,focus.length&&`Work on: ${focus.join('; ')}`].filter(Boolean).join(' · ');
+    const meet=String(m.meet||'').replace(/^\d{4}\s+/,'');
+    return{title:`${ev} race${meet?` · ${meet}`:''}`,note:note||text(sum.summary||'')};};
+  RE.meetRace=meetRace;
   RE.captureStory=(ath,{weeks=8,state=M.state,events=[]}={})=>{const from=minusDays(iso(new Date(Date.now()+864e5)),weeks*7);const out=[];
     for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);const mine=who.includes(ath.id);if(who.length&&!mine)continue;
       const session=state?.canonicalSessions?.[c.session_id];const d=dateOf(session)||String(c.created_at||'').slice(0,10);if(!d||d<from)continue;
       if(!who.length){const a=(state?.attendance||[]).find(x=>x.session_id===c.session_id&&x.athlete_id===ath.id);if(!a||!['present','modified'].includes(a.status))continue;}
-      const block=(session?.blocks||[]).find(b=>b.id===c.block_id||b.id===c.session_block_id);const title=text(c.title||c.text_content||'');
+      // 7 Dec 2026: a meet race note keeps its whole race record (JSON) in capture_note and a long summary in its title
+      // (engines/meet-program-ba.js publishObs). Read raw, that dumped the JSON and the full transcript into "What X is
+      // working on" (Andy: "long garbled data, just the notes splits and relevant info"). A race is shown as the race:
+      // event, time, splits and what to work on.
+      const race=meetRace(c);
+      const block=(session?.blocks||[]).find(b=>b.id===c.block_id||b.id===c.session_block_id);const title=race?race.title:text(c.title||c.text_content||'');
       const sets=RE.sessionSets(session).filter(r=>!block||r.block===block.type);let set=c.item_id?sets.find(r=>r.id===c.item_id):null;
       if(!set&&title){const tw=wordsOf(title).concat(/\bfob\b/i.test(title)?['fob']:[]),score=r=>{const lw=new Set(wordsOf(r.text).concat(/\bfob\b/i.test(r.text)?['fob']:[]));return tw.filter(w=>lw.has(w)).length+(RE.strokeOf(title)&&RE.strokeOf(title)===r.stroke?1:0)+(/\bkick\b/i.test(title)&&/\bkick\b/i.test(r.text)?1:0)};
         const best=[...sets].map(r=>[score(r),r]).sort((x,y)=>y[0]-x[0])[0];if(best&&best[0]>0)set=best[1];}
-      const note=text(c.capture_note||c.note||'');const tags=[...new Set([...(set?.tags||[]),...RE.tagText(`${title} ${note}`)])];
+      const note=race?race.note:text(c.capture_note||c.note||'');const tags=[...new Set([...(set?.tags||[]),...RE.tagText(`${title} ${note}`)])];
       const themes=THEMES.filter(([re])=>new RegExp(`\\b(?:${re})\\b`,'i').test(`${note} ${title}`)).map(t=>t[1]).filter((t,_,all)=>!(t==='Hips / rotation'&&all.includes('Kick from the hips, not the knees')));
-      out.push({capture:c,date:d,time:String(c.created_at||''),session,block:block?.type||'',blockLabel:block?.title||block?.label||'',set:set?{label:set.label,id:set.id,zone:set.zone||''}:null,stroke:RE.strokeOf(`${title} ${note}`)||set?.stroke||'',title,note,tags,themes,type:String(c.capture_type||'text').toLowerCase(),group:!who.length,after:/\bafter\b|\bthen\b|\bnow\b|\bbetter\b|\bimproved\b/i.test(note),
+      out.push({capture:c,date:d,time:String(c.created_at||''),session,block:block?.type||'',blockLabel:block?.title||block?.label||'',set:set?{label:set.label,id:set.id,zone:set.zone||''}:null,stroke:RE.strokeOf(`${title} ${note}`)||set?.stroke||'',title,note,tags,themes,type:String(c.capture_type||'text').toLowerCase(),group:!who.length,after:!race&&/\bafter\b|\bthen\b|\bnow\b|\bbetter\b|\bimproved\b/i.test(note),
         feeds:events.filter(ev=>tags.some(t=>RE.weight(t,ev)>=2))});}
     out.sort((a,b)=>String(b.time).localeCompare(String(a.time)));
     // group by session + set, oldest first inside a group so the coaching sequence reads in order
