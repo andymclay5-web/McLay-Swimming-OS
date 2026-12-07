@@ -64,3 +64,16 @@ assert.match(fn,/const name = audioFilename\(blob, filename\);/);
 assert.match(fn,/if \(purpose === "coach_voice_note" && sourceType !== "photo"\)/);
 assert.match(fn,/Never invent or correct a name, time or number\./);assert.match(fn,/up to 2 points starting "Work on: "/);
 console.log('meet names and voice notes: ok');
+// coaches speak frankly; swimmers and the TV see the positive version of the same points
+{const app=fs.readFileSync('app.js','utf8'),v4=fs.readFileSync('v4-correct.js','utf8'),fn=fs.readFileSync('supabase/functions/transcribe-capture/index.ts','utf8');
+ const fsrc=app.slice(app.indexOf('M.forSwimmer='),app.indexOf(';/* 7 Dec 2026: an iPhone records'));const M={};vm.runInNewContext(fsrc,{M,String});
+ const frank={id:'c',text_content:'• Luke poor turn, no push off wall',title:'x',swimmer_text:'• Push hard off every wall'};
+ assert.equal(M.forSwimmer(frank).text_content,'• Push hard off every wall');assert.equal(M.forSwimmer(frank).title,'• Push hard off every wall');
+ assert.equal(frank.text_content,'• Luke poor turn, no push off wall','coach wording untouched');
+ assert.equal(M.forSwimmer({text_content:'typed',swimmer_text:''}).text_content,'typed');
+ assert.match(app,/'audience','note','swimmer_text'\]/,'synced to the cloud');assert.match(app,/swimmer_text:r\.swimmer_text\|\|''/,'pulled back down');
+ assert.match(v4,/cap\.swimmer_text=tr\.swimmerText\|\|'';/);
+ for(const f of['engines/swimmer-invite-bn.js','engines/race-elements-ui.js','engines/tv-display.js'])assert.match(fs.readFileSync(f,'utf8'),/M\.forSwimmer\?M\.forSwimmer\(/,f+' uses the swimmer wording');
+ assert.match(fn,/swimmer\.length !== notes\.length \|\| nums\(swimmer\) !== nums\(notes\)/,'swimmer version thrown away unless it is the same points and numbers');
+ assert.match(fn,/never use "bad", "poor", "wrong", "shit"/);}
+console.log('frank coach notes, positive swimmer wording: ok');

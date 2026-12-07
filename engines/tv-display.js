@@ -25,7 +25,7 @@
   T.youtubeId=youtubeId;T.linkKind=linkKind;
 
   // ---------- coach side ----------
-  function captureSummary(cap){const type=String(cap.capture_type||'note').toLowerCase();const names=(cap.athlete_ids||(cap.athlete_id?[cap.athlete_id]:[])).map(id=>(M.state.athletes||[]).find(a=>a.id===id)?.full_name).filter(Boolean);
+  function captureSummary(cap0){const cap=M.forSwimmer?M.forSwimmer(cap0):cap0;/* the squad sees the swimmer wording */const type=String(cap.capture_type||'note').toLowerCase();const names=(cap.athlete_ids||(cap.athlete_id?[cap.athlete_id]:[])).map(id=>(M.state.athletes||[]).find(a=>a.id===id)?.full_name).filter(Boolean);
     return{id:cap.id,type,text:text(cap.text_content).slice(0,600),media_id:cap.media_id||'',media_path:cap.media_path||'',who:names.join(' + '),context:text(cap.context_label||'')};}
   function set(next){M.state.settings=M.state.settings||{};M.state.settings.tvOverlay=next;M.store?.save?.(M.state);paintControl();return next;}
   T.showCapture=(captureId,mode='corner')=>{const cap=(M.state.captures||[]).find(c=>c.id===captureId);if(!cap)throw new Error('Capture not found');const c=captureSummary(cap);
