@@ -3,6 +3,10 @@
   const MSOS4=g.MSOS4=g.MSOS4||{};
   MSOS4.VERSION='4.0.1-shadow-tv-foundation';
   MSOS4.BUILD='4.0.1-shadow-tv-individual-foundation-20260816';
+  /* 8 Dec 2026 (Andy's phone, 5am on 4G: "VERSION 4 BASE MISMATCH -- DO NOT COACH"): the base identity is recorded once, here,
+     by its owner. M.BUILD is later replaced by the release build; a file the self-repair loads late (healScripts) must
+     still see the base this app.js is, not the release label. */
+  if(!MSOS4.BASE_BUILD)MSOS4.BASE_BUILD=MSOS4.BUILD;
   MSOS4.CORE='20260816-core401';
   MSOS4.STORAGE_KEY='mclay_swimming_os_v4';
   MSOS4.LEGACY_STORAGE_KEY='mclay_swimming_os_v1';

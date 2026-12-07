@@ -10,7 +10,7 @@
   if(!M) throw new Error('MSOS v4 base app must load before v4-correct.js');
   const U=M.util;
   const C=M.correct=M.correct||{};
-  const BASE_BUILD=M.BUILD;
+  const BASE_BUILD=M.BASE_BUILD||M.BUILD;/* 8 Dec 2026: read the base app.js recorded, so a late self-repair load of this file does not mistake the release build for a wrong base */
   const EXPECTED_BASE_BUILD='4.0.1-shadow-tv-individual-foundation-20260816';
   C.baseBuild={expected:EXPECTED_BASE_BUILD,loaded:BASE_BUILD,match:BASE_BUILD===EXPECTED_BASE_BUILD};
   if(!C.baseBuild.match)console.warn('[MSOS v4] Base build differs from validated baseline',C.baseBuild);
