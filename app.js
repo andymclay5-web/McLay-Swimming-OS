@@ -1155,12 +1155,16 @@ C.enableProduction=()=>{const gate=M.release?.unlockCutover?.();if(!gate?.ready)
     were the camera's own 4-7 MB files, under the old 20 MB line, so none had been made smaller): every clip over 1.5 MB
     now gets the 720p copy, as MP4/H.264 when this phone can make it -- the format TV browsers play most reliably. */
  Media.SHRINK_OVER=1.5*1024*1024;
- Media.shrinkWith=(blob,{short=720,bps=2000000,type:want=''}={})=>new Promise(resolve=>{let done=false,url='',timer=0,rec=null;const v=document.createElement('video');
+ /* 8 Dec 2026 (Andy at the pool: clips "grainy, frame by frame"): the copy was drawn from a 2-pixel, invisible, off-screen
+    player on each screen refresh -- phones skip decoding frames for a player nobody can see, so frames were repeated and
+    the copy stuttered. The player now sits on screen (one pixel, almost transparent), every decoded frame is drawn
+    as it arrives (requestVideoFrameCallback where the phone has it), and the copy gets more bits (3.5 Mbit/s). */
+ Media.shrinkWith=(blob,{short=720,bps=3500000,type:want=''}={})=>new Promise(resolve=>{let done=false,url='',timer=0,rec=null;const v=document.createElement('video');
   const finish=(out,why)=>{if(done)return;done=true;Media.lastShrink={why:why||(out?'ok':'not smaller'),from:blob?.size,to:out?.size||0};clearTimeout(timer);try{rec&&rec.state!=='inactive'&&rec.stop();}catch{}try{v.pause();v.removeAttribute('src');v.load();v.remove();}catch{}if(url)URL.revokeObjectURL(url);document.removeEventListener('visibilitychange',hidden);resolve(out);};
   const hidden=()=>{if(document.visibilityState==='hidden')finish(null,'app went to the background');};
   try{if(!blob||!/^video\//.test(blob.type||'video/')||typeof MediaRecorder!=='function'||!HTMLCanvasElement.prototype.captureStream)return resolve(null);
    const type=want&&(()=>{try{return MediaRecorder.isTypeSupported(want)}catch{return false}})()?want:'';if(!type)return resolve(null);
-   document.addEventListener('visibilitychange',hidden);url=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.style.cssText='position:fixed;left:-4000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';try{document.body.appendChild(v);}catch{}
+   document.addEventListener('visibilitychange',hidden);url=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1';try{document.body.appendChild(v);}catch{}
    timer=setTimeout(()=>finish(null,'clip did not open'),15000);
    v.onerror=()=>finish(null,'clip did not open');
    v.onloadedmetadata=()=>{const W=v.videoWidth,H=v.videoHeight;if(!W||!H)return finish(null);const k=Math.min(1,short/Math.min(W,H)),w=Math.round(W*k/2)*2,h=Math.round(H*k/2)*2;
@@ -1168,10 +1172,11 @@ C.enableProduction=()=>{const gate=M.release?.unlockCutover?.();if(!gate?.ready)
     try{rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:bps});}catch{return finish(null,'recorder refused '+type);}
     rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};rec.onerror=e=>finish(null,'recorder error: '+(e&&e.error&&e.error.message||''));
     rec.onstop=()=>{const out=new Blob(chunks,{type:type.split(';')[0]});finish(out.size>0&&out.size<blob.size*0.7?out:null);};
-    const draw=()=>{if(done)return;try{ctx.drawImage(v,0,0,w,h);}catch{}if(!v.ended)requestAnimationFrame(draw);};
+    const perFrame=typeof v.requestVideoFrameCallback==='function';
+    const draw=()=>{if(done)return;try{ctx.drawImage(v,0,0,w,h);}catch{}if(!v.ended){if(perFrame)v.requestVideoFrameCallback(draw);else requestAnimationFrame(draw);}};
     v.onended=()=>{try{ctx.drawImage(v,0,0,w,h);}catch{}setTimeout(()=>{try{rec.state!=='inactive'&&rec.stop();}catch{finish(null);}},120);};
     clearTimeout(timer);const secs=Number.isFinite(v.duration)&&v.duration>0?v.duration:120;timer=setTimeout(()=>finish(null,'took too long'),Math.min(600000,Math.max(20000,secs*1500+15000)));
-    rec.start(1000);v.play().then(()=>requestAnimationFrame(draw)).catch(e=>finish(null,'could not play: '+(e&&e.message)));};
+    rec.start(1000);v.play().then(()=>{if(perFrame)v.requestVideoFrameCallback(draw);else requestAnimationFrame(draw);}).catch(e=>finish(null,'could not play: '+(e&&e.message)));};
    v.src=url;}catch{finish(null);}});
  // MP4/H.264 first (what TV browsers play best); a phone that says it can but writes nothing gets the WebM copy instead.
  Media.shrinkVideo=async(blob,opts={})=>{for(const type of['video/mp4;codecs=avc1','video/webm;codecs=vp8','video/webm']){let ok=false;try{ok=MediaRecorder.isTypeSupported(type)}catch{}if(!ok)continue;
