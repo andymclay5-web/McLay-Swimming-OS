@@ -71,8 +71,8 @@ console.log('meet names and voice notes: ok');
  assert.equal(M.forSwimmer(frank).text_content,'• Push hard off every wall');assert.equal(M.forSwimmer(frank).title,'• Push hard off every wall');
  assert.equal(frank.text_content,'• Luke poor turn, no push off wall','coach wording untouched');
  assert.equal(M.forSwimmer({text_content:'typed',swimmer_text:''}).text_content,'typed');
- assert.match(app,/'audience','note','swimmer_text','original_text'\]/,'synced to the cloud');assert.match(app,/swimmer_text:r\.swimmer_text\|\|''/,'pulled back down');
- assert.match(v4,/C\.cleanNotesSweep=async/,'typed notes tidied too');assert.match(v4,/cap\.original_text=cap\.text_content;cap\.text_content=M\.intake\.bulletText\(sw\)/,'coach words kept as original_text');assert.match(v4,/!c\.from_cloud&&!c\.capture_note&&!c\.meet_race/,'only own training notes');assert.match(app,/'swimmer_text','original_text'\]/);
+ assert.match(app,/'audience','note','swimmer_text','original_text','tv_media_path'\]/,'synced to the cloud');assert.match(app,/swimmer_text:r\.swimmer_text\|\|''/,'pulled back down');
+ assert.match(v4,/C\.cleanNotesSweep=async/,'typed notes tidied too');assert.match(v4,/cap\.original_text=cap\.text_content;cap\.text_content=M\.intake\.bulletText\(sw\)/,'coach words kept as original_text');assert.match(v4,/!c\.from_cloud&&!c\.capture_note&&!c\.meet_race/,'only own training notes');assert.match(app,/'swimmer_text','original_text','tv_media_path'\]/);
  for(const f of['engines/swimmer-invite-bn.js','engines/race-elements-ui.js','engines/tv-display.js'])assert.match(fs.readFileSync(f,'utf8'),/M\.forSwimmer\?M\.forSwimmer\(/,f+' uses the swimmer wording');
  assert.match(fn,/swimmer\.length !== notes\.length \|\| nums\(swimmer\) !== nums\(notes\)/,'swimmer version thrown away unless it is the same points and numbers');
  assert.match(fn,/never use "bad", "poor", "wrong", "shit"/);assert.match(fn,/if \(body\.action === "clean_note"\)/);}

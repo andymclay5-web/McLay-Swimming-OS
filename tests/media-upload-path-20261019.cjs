@@ -24,23 +24,26 @@ const ORG='9d40beff-e632-414d-9daa-7ee78104ad2a';
     M.state.pending=[{id:'media:cap-j1',table:'media',action:'upload',record:{capture_id:'cap-j1',media_id:mediaId,path:badPath,mime_type:'video/webm'},at:new Date().toISOString()}];
     // 2. no club yet -> waits
     await C.flushOnce();const noOrg={sent:sent.length,pending:M.state.pending.length,parked:(M.state.pendingParked||[]).length,waiting:M.state.pending[0]?.waiting,refusals:M.state.pending[0]?.refusals||0};
-    // 1 + 3. club known; big clip -> made smaller first, then sent to the club folder
+    // 1 + 3. club known. 8 Dec 2026 (Andy: clips should look as good as they were filmed): the full-quality clip goes
+    // up first, into the club folder; then the smaller upright copy is made for the TV and sent to its own place.
     M.state.settings.organisationId=ORG;M.media.SHRINK_OVER=1000;
-    await C.flushOnce();const firstPass={sent:sent.length,shrinking:C.mediaStatus('cap-j1')?.shrinking};
-    for(let i=0;i<80&&!M.state.pending[0]?.record?.shrink_done;i++)await new Promise(r=>setTimeout(r,250));
+    await C.flushOnce();const firstPass={sent:sent.length,size:sent[0]?.size||0};
+    const tvJob=()=>M.state.pending.find(x=>x.record?.tv);
+    await C.flushOnce();for(let i=0;i<80&&tvJob()&&!tvJob().record.tv_media_id&&!tvJob().record.tv_failed;i++)await new Promise(r=>setTimeout(r,250));
     await C.flushOnce();
     const orig=await M.media.get(mediaId);
     // 4. priority
     M.state.pending=[{id:'x1',table:'media',action:'upload',record:{capture_id:'other'},at:'2026-10-19T06:00:00Z'},{id:'media:cap-j2',table:'media',action:'upload',record:{capture_id:'cap-j2'},at:'2026-10-19T06:05:00Z',nextTryAt:Date.now()+60000}];
     const prio=C.prioritiseMedia('cap-j2');const order=[...M.state.pending].sort((a,b)=>String(a.at).localeCompare(String(b.at))).map(x=>x.id);
-    return{badPath,noOrg,firstPass,sent,origSize:clip.size,origKept:orig?.blob?.size,capPath:cap.media_path,shrunk:cap.media_shrunk_from,prio,order,next:M.state.pending.find(x=>x.id==='media:cap-j2').nextTryAt};},ORG);
+    return{badPath,noOrg,firstPass,sent,origSize:clip.size,origKept:orig?.blob?.size,capPath:cap.media_path,tvPath:cap.tv_media_path,shrunk:cap.media_shrunk_from,prio,order,next:M.state.pending.find(x=>x.id==='media:cap-j2').nextTryAt};},ORG);
   assert.match(r.badPath,/^v4\/\/sess-1/,'the old path had no club');
   assert.deepEqual([r.noOrg.sent,r.noOrg.pending,r.noOrg.parked,r.noOrg.refusals],[0,1,0,0],`no club: waits, nothing sent or refused ${JSON.stringify(r.noOrg)}`);assert.match(r.noOrg.waiting,/join the club/);
-  assert.equal(r.firstPass.sent,0,'a big clip is made smaller before anything is sent');
-  assert.equal(r.sent.length,1,'then sent once');
+  assert.equal(r.firstPass.sent,1,'the full-quality clip is sent first');assert.equal(r.firstPass.size,r.origSize,'at full quality');
   assert.equal(r.sent[0].path,`/storage/v1/object/swimming-media/v4/${ORG}/sess-1/cap-j1/media.webm`,'sent into the club folder');
-  assert.ok(r.sent[0].size>0&&r.sent[0].size<r.origSize*0.7,`the smaller copy is sent (${r.sent[0].size} vs ${r.origSize})`);
-  assert.equal(r.origKept,r.origSize,'the original stays on the phone');assert.equal(r.capPath,`v4/${ORG}/sess-1/cap-j1/media.webm`);assert.equal(r.shrunk,r.origSize);
+  const files=r.sent.filter(x=>x.path.startsWith("/storage/"));assert.equal(files.length,2,"then the TV copy, once");
+  assert.equal(files[1].path,`/storage/v1/object/swimming-media/v4/${ORG}/sess-1/cap-j1/tv-copy.mp4`,'the TV copy goes to its own place');
+  assert.ok(files[1].size>0&&files[1].size<r.origSize*0.7,`the TV copy is smaller (${files[1].size} vs ${r.origSize})`);
+  assert.equal(r.origKept,r.origSize,'the original stays on the phone');assert.equal(r.capPath,`v4/${ORG}/sess-1/cap-j1/media.webm`);assert.equal(r.tvPath,`v4/${ORG}/sess-1/cap-j1/tv-copy.mp4`);assert.equal(r.shrunk,undefined,'the clip itself is not replaced by the smaller copy');
   assert.equal(r.prio,true);assert.deepEqual(r.order,['media:cap-j2','x1'],'the TV clip goes first');assert.equal(r.next,0);
   assert.deepEqual(errors,[],errors.join('\n'));console.log('MEDIA_UPLOAD_PATH_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
