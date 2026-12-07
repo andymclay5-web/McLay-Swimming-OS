@@ -119,7 +119,7 @@
 // results from the last 26 weeks, one per event per day, PBs marked (raceElements.recentRaces).
 function safeRaces(a){const R=M.raceElements,out={notes:[],results:[]};if(!R)return out;const id=String(a.id);
   for(const c of M.state.captures||[]){const who=[...(c?.athlete_ids||[]),c?.athlete_id].filter(Boolean).map(String);if(!who.includes(id))continue;
-    let m=null;try{m=R.meetMeta?.(c)}catch{}if(!m)continue;const shared=['shared','swimmer'].includes(String(c.audience||''));const rep=m.race_report||{},sum=m.race_summary||{};
+    let m=null;try{m=R.meetMeta?.(c)}catch{}if(!m)continue;const shared=['shared','swimmer'].includes(String(c.audience||''));const rep=m.race_report||{},sum0=m.race_summary||{},sum=sum0.swimmer?{...sum0,...sum0.swimmer}:sum0;/* 7 Dec 2026: the swimmer reads the positive rewording when there is one */
     const rows=(rep.rows||[]).filter(r=>Number(r.split)>0).map(r=>({at:Number(r.at)||null,split:Number(r.split),calc:!!r.calc}));
     const said=Number(rep.final)||(rows.length===1?rows[0].split:0)||(rows.length?Number((rep.rows||[]).filter(r=>Number(r.split)>0).at(-1)?.total)||0:0);
     const tx=v=>(Array.isArray(v)?v:[]).map(x=>text(x)).filter(Boolean).slice(0,6);

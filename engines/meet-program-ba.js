@@ -320,7 +320,20 @@
       splits:rep.rows.map(row=>({at:row.at,split:M.raceReport.clock(row.split),total:M.raceReport.clock(row.total),calc:row.calc,rates:row.rates})),coach_said:rep.feedback,checks:rep.checks,plan:x.race_prep?.try_this?.length?x.race_prep.try_this:undefined};
     try{const res=await fetch(`${c.supabaseUrl.replace(/\/$/,'')}/functions/v1/msos-race-summary`,{method:'POST',headers:{...(M.intake?.headers?.()||{}),'Content-Type':'application/json'},body:JSON.stringify({race})}),data=await res.json().catch(()=>({}));
       if(!res.ok||data.error||!data.summary)return;if(!M.raceReport.numbersOk({summary:data.summary,pacing:data.pacing,technique:data.technique,focus:data.focus},race))return;
-      x.race_summary={summary:data.summary,pacing:data.pacing,technique:(data.technique||[]).slice(0,4),focus:(data.focus||[]).slice(0,3),source:'written',at:now()};x.updated_at=now();publishObs(r);save();render()}catch{}}
+      x.race_summary={summary:data.summary,pacing:data.pacing,technique:(data.technique||[]).slice(0,4),focus:(data.focus||[]).slice(0,3),source:'written',at:now()};x.updated_at=now();publishObs(r);save();render();swimmerWords(r,x)}catch{}}
+  // 7 Dec 2026 (Andy: "can we make it change wording to be more positive like can accelerate more through breakout").
+  // The swimmer reads a positive rewording of the race note (race_summary.swimmer); the coach's note stays as written.
+  // Same function, mode "swimmer"; every number must match the coach's note and no point may be added or dropped,
+  // otherwise the swimmer sees the coach's own words.
+  async function swimmerWords(r,x){const sm=x?.race_summary,c=M.store?.config?.();if(!sm||sm.source!=='written'||sm.swimmer||!c?.supabaseUrl||(typeof navigator!=='undefined'&&navigator.onLine===false))return false;
+    const input={summary:sm.summary||'',pacing:sm.pacing||'',technique:sm.technique||[],focus:sm.focus||[]};
+    try{const res=await fetch(`${c.supabaseUrl.replace(/\/$/,'')}/functions/v1/msos-race-summary`,{method:'POST',headers:{...(M.intake?.headers?.()||{}),'Content-Type':'application/json'},body:JSON.stringify({mode:'swimmer',race:input})}),data=await res.json().catch(()=>({}));
+      if(!res.ok||data.error||!data.summary)return false;const out={summary:String(data.summary),pacing:String(data.pacing||''),technique:(data.technique||[]).map(String),focus:(data.focus||[]).map(String)};
+      if(out.technique.length!==input.technique.length||out.focus.length!==input.focus.length)return false;if(!M.raceReport?.numbersOk?.(out,input))return false;
+      sm.swimmer={...out,at:now()};x.updated_at=now();publishObs(r);save();return true;}catch{return false}}
+  let swimmerSweepBusy=false;
+  async function swimmerWordsSweep(){if(swimmerSweepBusy||!isOwner())return;swimmerSweepBusy=true;let n=0;
+    try{for(const r of deck()?.races||[]){if(n>=8)break;const x=M.meetOpsEngine?.recordFor?.(r,false);if(!x?.race_summary||x.race_summary.source!=='written'||x.race_summary.swimmer)continue;n++;await swimmerWords(r,x);await new Promise(res=>setTimeout(res,2500));}}catch{}finally{swimmerSweepBusy=false}}
   // 6 Dec 2026: races talked through before summaries existed only have the transcript, so the brief's "Working on" had
   // nothing short to show. Once per app open, with signal, each of our races in this meet that has a transcript but no
   // written summary gets one (one at a time, at most 12) -- the same writer as a new race, same number check.
@@ -369,7 +382,7 @@
       rec2.result_line=line;if(rec2.race_summary)rec2.race_summary={...rec2.race_summary,result:line};rec2.updated_at=now();publishObs(r);n++}
     if(n){save();try{shareRaceNotes()}catch{}M.toast?.(`Official results added to ${n} race${n===1?'':'s'}`);if(M.state?.settings?.view==='meet')render()}}
   // run on their own: shortly after the app opens and every 10 minutes, whatever screen is open
-  if(typeof window!=='undefined'){const tick=()=>{try{shareRaceNotesDefault()}catch{}try{pullRaceNotes();linkResults();shareRaceNotes()}catch{}};setTimeout(tick,9000);setInterval(tick,600000)}
+  if(typeof window!=='undefined'){const tick=()=>{try{shareRaceNotesDefault()}catch{}try{pullRaceNotes();linkResults();shareRaceNotes()}catch{}try{swimmerWordsSweep()}catch{}};setTimeout(tick,9000);setInterval(tick,600000)}
   let backfilled=false;
   async function backfillSummaries(){if(backfilled||(typeof navigator!=='undefined'&&navigator.onLine===false)||!M.store?.config?.()?.supabaseUrl)return;backfilled=true;let n=0;
     for(const r of deck()?.races||[]){if(n>=12)break;if(!r?.is_aquagym&&!/aqua\s?gym/i.test(r?.club||''))continue;const x=M.meetOpsEngine?.recordFor?.(r,false);if(!x||!/🎙/.test(x.notes||'')||x.race_summary?.source==='written')continue;

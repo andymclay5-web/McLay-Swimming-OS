@@ -69,7 +69,8 @@
     const races=rows.filter(r=>inRange(r.date,p)).map(r=>({event:evName(r),course:r.course,time:clock(r.seconds),seconds:r.seconds,meet:text(r.meet),date:r.date,best:r.change!=null&&r.change<0,change:r.change}));
     const notes=[];
     for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);if(!who.includes(a.id))continue;
-      const race=R?.meetRace?.(c);if(!race)continue;const d=String(c.created_at||'').slice(0,10);if(!inRange(d,p))continue;
+      let cc=c;if(swimmer){let m=null;try{m=R?.meetMeta?.(c)}catch{}const sw=m?.race_summary?.swimmer;if(sw)cc={...c,meet_race:{...m,race_summary:{...m.race_summary,...sw}}};}/* 7 Dec 2026: the swimmer's positive wording */
+      const race=R?.meetRace?.(cc);if(!race)continue;const d=String(c.created_at||'').slice(0,10);if(!inRange(d,p))continue;
       const shared=['shared','swimmer'].includes(String(c.audience||''));
       // Measured (time, splits, stroke rate) always; the coach's "work on" only when the coach shared the note.
       const note=swimmer&&!shared?race.note.replace(/\s·\sWork on:.*$/,''):race.note;
