@@ -95,6 +95,7 @@ jobs:
           node tests/working-on-meet-race-clean-20261207.cjs
           node tests/roll-delivered-and-swimmer-report-20261207.cjs
           node tests/notes-shared-by-default-20261207.cjs
+          node tests/portal-data-fixes-20261207.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js
