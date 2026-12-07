@@ -119,7 +119,7 @@
   // information like I used to"). The roster is the screen: every swimmer, by squad, with their key numbers on the
   // row (target-setting T400, sessions in the last 4 weeks, latest race), and one tap opens their full profile. Having the
   // app is a tag on the row; the app-access detail (devices, last seen, revoke) sits underneath as its own section.
-  let sState={q:'',squad:''};
+  let sState={q:'',squad:'',edit:false};
   function swimmerFacts(id){const out={t4:null,sessions:0,race:null};try{const types=new Map((M.state.trainingTestTypes||[]).map(t=>[t.id,t]));
       out.t4=anchorT400((M.state.athletes||[]).find(a=>a.id===id)||{id})||(M.state.trainingTestResults||[]).filter(r=>r.athlete_id===id&&r.valid_for_anchor!==false&&Number(r.result_seconds)>0&&/t400.*free|timed 400 free/i.test(`${types.get(r.test_type_id)?.test_key||''} ${types.get(r.test_type_id)?.name||''}`)).sort((x,y)=>Number(x.result_seconds)-Number(y.result_seconds))[0]||null;}catch{}
     try{const cut=addDay(nzToday(),-28),byS=new Map(Object.values(M.state.canonicalSessions||{}).map(s=>[s.id,s]));out.sessions=new Set((M.state.attendance||[]).filter(r=>(r.athlete_id||r.athleteId)===id&&/present|here|late|attend/i.test(String(r.status||''))).map(r=>r.session_id||r.sessionId).filter(sid=>String(byS.get(sid)?.identity?.date||'')>=cut)).size;}catch{}
@@ -133,23 +133,32 @@
       return`<button type="button" class="hp-row" data-hp-card="${esc(a.id)}"><span><b>${esc(a.full_name)}${hasApp(a)?' <small class="good-text">· app</small>':''}</b><small>${esc(a.squad||'')}${raceTxt?` · ${esc(raceTxt)}`:''}</small></span><span><b>${f.t4?esc(clock(f.t4.result_seconds)):'—'}</b><small>T400 · ${f.sessions} session${f.sessions===1?'':'s'} / 4 wks</small></span></button>`;};
     /* 17 Nov 2026 (Andy: "Coach Hub with all of the swimmers, each swimmer is having to scroll down, it's no good"): Find or
        pick a squad first; only the swimmers that match are listed. */
+    const mgr=P.canManageSwimmers(),editing=mgr&&sState.edit,allSquads=[...new Set([...squads.filter(x=>x!=='No squad'),'National','Development','Fitness','Intermediate','Junior'])].sort();
+    const editRow=a=>`<div class="hp-row hp-static hp-edit-row" data-hp-edit-row="${esc(a.id)}"><span><b>${esc(a.full_name)}</b></span><span class="hp-acts"><select data-hp-move="${esc(a.id)}" aria-label="Squad for ${esc(a.full_name)}">${allSquads.map(x=>`<option${x===text(a.squad)?' selected':''}>${esc(x)}</option>`).join('')}</select><button type="button" class="danger" data-hp-left="${esc(a.id)}">Left</button></span></div>`;
     const searching=!!(q||sState.squad);/* "All squads" (*) still lists everyone, grouped -- on request, not by default */
     const groups=sState.squad&&sState.squad!=='*'?[sState.squad]:squads;
-    const roster=!searching?`<p class="muted">Type a name or pick a squad — ${all.length} swimmers.</p>`:groups.map(sq=>{const rows=list.filter(a=>(text(a.squad)||'No squad')===sq);return rows.length?`<h4>${esc(sq)} · ${rows.length}</h4>${rows.map(card).join('')}`:'';}).join('');
+    const roster=!searching?`<p class="muted">Type a name or pick a squad — ${all.length} swimmers.</p>`:groups.map(sq=>{const rows=list.filter(a=>(text(a.squad)||'No squad')===sq);return rows.length?`<h4>${esc(sq)} · ${rows.length}</h4>${rows.map(editing?editRow:card).join('')}`:'';}).join('');
+    const left=mgr?P.leftSwimmers():[];
     const appRow=a=>{const r=by.get(a.id)||{};const how=[r.has_account?'account':'',r.devices?`${r.devices} QR device${r.devices===1?'':'s'}`:''].filter(Boolean).join(' + ');
       return`<div class="hp-row hp-static"><span><b>${esc(a.full_name)}</b><small>${esc(how)}${r.last_seen_at?` · seen ${esc(ago(r.last_seen_at))}`:''}${r.last_published_at?` · updated ${esc(ago(r.last_published_at))}`:''}${r.open_invites?` · ${r.open_invites} invite open`:''}</small></span><span class="hp-acts">${r.devices?`<button type="button" class="danger" data-hp-revoke="${esc(a.id)}">Revoke QR</button>`:''}</span></div>`;};
     const withApp=all.filter(hasApp);
-    host.innerHTML=`${owner?'<section class="page-card"><div class="hp-grid"><button type="button" class="hp-btn" data-hp-add>Add a swimmer</button><button type="button" class="hp-btn" data-hp-give>Give a swimmer the app</button><button type="button" class="hp-btn" data-hp-join>Join requests</button></div></section>':''}
+    host.innerHTML=`${!owner&&P.canManageSwimmers()?'<section class="page-card"><div class="hp-grid"><button type="button" class="hp-btn" data-hp-add>Add a swimmer</button></div></section>':''}${owner?'<section class="page-card"><div class="hp-grid"><button type="button" class="hp-btn" data-hp-add>Add a swimmer</button><button type="button" class="hp-btn" data-hp-give>Give a swimmer the app</button><button type="button" class="hp-btn" data-hp-join>Join requests</button></div></section>':''}
       <section class="page-card"><h3>${owner?'All swimmers':'Your squads'} · ${all.length}</h3><p class="muted">${owner?'Tap a swimmer for their full profile.':'Tap a swimmer for their training and results.'}</p>
         <label class="hp-pick">Find<input type="search" data-hp-q value="${esc(sState.q)}" placeholder="Name" style="border:1px solid #9fbecb;border-radius:10px;padding:8px;font:inherit"></label>
         <label class="hp-pick">Squad<select data-hp-sq><option value="">Squad…</option><option value="*"${sState.squad==='*'?' selected':''}>All squads</option>${squads.map(x=>`<option${x===sState.squad?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
-        <div data-hp-roster>${roster||'<p class="muted">No swimmer matches.</p>'}</div></section>
+        ${mgr?`<div class="hub-actions"><button type="button" data-hp-edit-toggle class="${editing?'primary':''}">${editing?'Done editing':'Edit squads'}</button></div>${editing?'<p class="muted">Change a squad or tap Left — each change saves straight away and goes to the other coaches.</p>':''}`:''}
+        <div data-hp-roster>${roster||'<p class="muted">No swimmer matches.</p>'}</div>
+        ${mgr&&left.length?`<details class="hp-left"><summary>Left the club · ${left.length}</summary>${left.map(a=>`<div class="hp-row hp-static"><span><b>${esc(a.full_name)}</b><small>${esc(a.squad||'')}</small></span><span class="hp-acts"><button type="button" data-hp-back="${esc(a.id)}">Bring back</button></span></div>`).join('')}</details>`:''}</section>
       ${owner?`<details class="page-card" data-hp-access><summary><b>Who has the app</b>${access!=null&&!accessErr?` · ${withApp.length}`:''}</summary>${access==null?`<p class="muted" data-hp-access-status>${accessErr?esc(accessErr):'Checking…'}</p>`:accessErr?`<p class="warn-text">${esc(accessErr)}</p>`:withApp.length?withApp.map(appRow).join(''):'<p class="muted">No swimmer has the app linked yet.</p>'}${access!=null?'<div class="hub-actions"><button type="button" data-hp-refresh>Refresh</button></div>':''}</details>`:''}`;
     const open=id=>{if(owner){M.state.settings.selectedAthleteId=id;M.storageEngine?.saveUi?.(M.state);M.nav?.show?.('athletes',{restoreScroll:false});}else{rState.report='swimmer';rState.athleteId=id;M.coachLoopUI?.openHubPanel?.('reports');}};
     host.querySelectorAll('[data-hp-card]').forEach(b=>b.onclick=()=>open(b.dataset.hpCard));
     const qi=host.querySelector('[data-hp-q]');qi?.addEventListener('input',e=>{sState.q=e.target.value;const pos=e.target.selectionStart;renderSwimmers(host);const n=host.querySelector('[data-hp-q]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}});
     host.querySelector('[data-hp-sq]')?.addEventListener('change',e=>{sState.squad=e.target.value;renderSwimmers(host);});
     host.querySelector('[data-hp-add]')?.addEventListener('click',()=>addSwimmer(host));
+    host.querySelector('[data-hp-edit-toggle]')?.addEventListener('click',()=>{sState.edit=!sState.edit;if(sState.edit&&!sState.squad&&!sState.q)sState.squad='*';renderSwimmers(host);});
+    host.querySelectorAll('[data-hp-move]').forEach(s=>s.onchange=()=>{try{const a=P.updateSwimmer(s.dataset.hpMove,{squad:s.value});M.toast?.(`${a.full_name} → ${a.squad}`);}catch(e){M.toast?.(e.message);}renderSwimmers(host);});
+    host.querySelectorAll('[data-hp-left]').forEach(b=>b.onclick=()=>{const id=b.dataset.hpLeft;if(!confirm(`${nameOf(id)} has left the club? They come off squads and Roll. Their history stays, and you can bring them back.`))return;try{const a=P.updateSwimmer(id,{active:false});M.toast?.(`${a.full_name} moved to Left the club`);}catch(e){M.toast?.(e.message);}renderSwimmers(host);});
+    host.querySelectorAll('[data-hp-back]').forEach(b=>b.onclick=()=>{try{const a=P.updateSwimmer(b.dataset.hpBack,{active:true});M.toast?.(`${a.full_name} is back in ${a.squad}`);}catch(e){M.toast?.(e.message);}renderSwimmers(host);});
     host.querySelector('[data-hp-give]')?.addEventListener('click',()=>{M.nav?.show?.('athletes',{restoreScroll:false});M.toast?.('Pick the swimmer, then tap Give swimmer access');});
     host.querySelector('[data-hp-join]')?.addEventListener('click',()=>{M.nav?.show?.('athletes',{restoreScroll:false});setTimeout(()=>document.querySelector('[data-bn-link-requests]')?.click(),300);});
     host.querySelector('[data-hp-refresh]')?.addEventListener('click',async()=>{access=null;renderSwimmers(host);await loadAccess();if(host.isConnected)renderSwimmers(host);});
@@ -171,11 +180,26 @@
     modalHost.querySelectorAll('[data-hp-add-close]').forEach(b=>b.onclick=close);
     modalHost.querySelector('[data-hp-add-save]').onclick=()=>{const out=modalHost.querySelector('[data-hp-new-status]');try{const a=P.createSwimmer({full_name:modalHost.querySelector('[data-hp-new-name]').value,squad:modalHost.querySelector('[data-hp-new-squad]').value,sex:modalHost.querySelector('[data-hp-new-sex]').value,date_of_birth:modalHost.querySelector('[data-hp-new-dob]').value,current_s_class:modalHost.querySelector('[data-hp-new-class]').value});
       close();M.toast?.(`${a.full_name} added to ${a.squad}`);if(host?.isConnected)renderSwimmers(host);}catch(e){out.textContent=e.message;}};}
-  P.createSwimmer=({full_name,squad,sex='',date_of_birth='',current_s_class=''}={})=>{const name=text(full_name).replace(/\b\w/g,c=>c.toUpperCase());if(!/\S+\s+\S+/.test(name))throw new Error('Enter their first and last name.');if(!text(squad))throw new Error('Choose a squad.');
+  P.createSwimmer=({full_name,squad,sex='',date_of_birth='',current_s_class=''}={})=>{const name=text(full_name).replace(/\b\w/g,c=>c.toUpperCase());if(!/\S+\s+\S+/.test(name))throw new Error('Enter their first and last name.');if(!text(squad))throw new Error('Choose a squad.');if(!P.canManageSwimmers())throw new Error('Only the head coach (or a coach given "manage swimmers") can add swimmers to the club.');{const gone=P.leftSwimmers().find(a=>text(a.full_name).toLowerCase()===name.toLowerCase());if(gone)throw new Error(`${gone.full_name} is under Left the club — tap Bring back there instead.`);}if(!P.canManageSwimmers())throw new Error('Only the head coach (or a coach given "manage swimmers") can add swimmers to the club.');
+    {const gone=P.leftSwimmers().find(a=>text(a.full_name).toLowerCase()===name.toLowerCase());if(gone)throw new Error(`${gone.full_name} is under Left the club — tap Bring back there instead.`);}
     const key=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(athletes().some(a=>text(a.full_name).toLowerCase()===name.toLowerCase()))throw new Error(`${name} is already on the roster.`);
     let id=`athlete-${key}`;if((M.state.athletes||[]).some(a=>a.id===id))id=`${id}-${Date.now().toString(36)}`;
     const now=new Date().toISOString(),a={id,full_name:name,squad:text(squad),sex:text(sex)||null,date_of_birth:text(date_of_birth)||null,current_s_class:text(current_s_class).toUpperCase()||null,active:true,created_at:now,updated_at:now};
     M.state.athletes=M.state.athletes||[];M.state.athletes.push(a);try{M.store?.save?.(M.state);}catch{}try{M.cloud?.stageAthlete?.(a);M.cloud?.sendSoon?.(500);}catch{}try{M.performanceEngine?.invalidate?.()}catch{}return a;};
+  /* 8 Dec 2026 (Andy: swimmers in the wrong squads and swimmers who have left still showing; "edits ... never actually
+     took ... it's got to be a much simpler process to edit swimmers groups and remove swimmers and add swimmers" -- and
+     robust enough for another coach). One writer for every roster change made here: change it on the phone straight
+     away, stamp it as changed now (so no older copy anywhere outranks it), save, and send it to the cloud. Each change
+     saves on its own -- there is no Save button to forget. Leaving is never a delete: the swimmer and all their history
+     stay, they just drop off squads, Roll and lists, and "Bring back" undoes it. */
+  P.canManageSwimmers=()=>{if(isOwner())return true;const p=M.state?.settings?.teamMembership?.permissions||{};return p.manage_athletes===true;};
+  P.updateSwimmer=(id,patch={})=>{if(!P.canManageSwimmers())throw new Error('Only the head coach (or a coach given "manage swimmers") can change the swimmer list.');
+    const a=(M.state.athletes||[]).find(x=>String(x.id)===String(id));if(!a)throw new Error('Swimmer not found');
+    const clean={};if('squad' in patch){const sq=text(patch.squad);if(!sq)throw new Error('Choose a squad.');clean.squad=sq;}if('active' in patch)clean.active=patch.active!==false;if('full_name' in patch){const n=text(patch.full_name);if(!/\S+\s+\S+/.test(n))throw new Error('Enter their first and last name.');clean.full_name=n;}
+    Object.assign(a,clean,{updated_at:new Date().toISOString()});if(clean.active===false)a.left_at=a.updated_at;else if(clean.active===true)delete a.left_at;
+    try{M.store?.save?.(M.state);}catch{}try{M.cloud?.stageAthlete?.(a);M.cloud?.sendSoon?.(300);}catch{}try{M.performanceEngine?.invalidate?.()}catch{}
+    try{globalThis.dispatchEvent?.(new CustomEvent('msos:data-updated',{detail:{source:'roster-edit',athlete_id:a.id}}))}catch{}return a;};
+  P.leftSwimmers=()=>(M.state?.athletes||[]).filter(a=>a&&a.active===false&&!a.is_visitor).sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name)));
   P.addSwimmer=addSwimmer;
   P.renderSwimmers=renderSwimmers;P.swimmerFind=sState;P.loadAccess=loadAccess;
 })(globalThis);

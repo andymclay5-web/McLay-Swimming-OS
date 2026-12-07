@@ -91,6 +91,7 @@
       a.full_name=name;
       a.squad=row.querySelector('[data-roster-squad]').value.trim();
       a.active=row.querySelector('[data-roster-active]').checked;
+      a.updated_at=new Date().toISOString();/* 8 Dec 2026: stamp the edit so no older copy outranks it */
       {const sx=row.querySelector('[data-roster-sex]')?.value;if(sx)a.sex=sx;}/* 17 Nov 2026: Zakhar had no sex, so race pace said "Sex required" */
       const want=[...new Set(row.querySelector('[data-roster-aliases]').value.split(',').map(x=>x.trim()).filter(Boolean))],prof=a.source_profile&&typeof a.source_profile==='object'?a.source_profile:{},had=Array.isArray(prof.results_aliases)?prof.results_aliases:[];
       const aliasesChanged=JSON.stringify(resultsNames(a))!==JSON.stringify(want);
