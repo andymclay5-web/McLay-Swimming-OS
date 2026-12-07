@@ -101,6 +101,7 @@ jobs:
           node tests/meet-names-and-voice-notes-20261207.cjs
           node tests/video-recorder-in-app-20261207.cjs
           node tests/meet-report-auto-20261207.cjs
+          node tests/base-build-late-heal-20261208.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js
