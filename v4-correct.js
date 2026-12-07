@@ -1374,7 +1374,7 @@
     const calc=M.session.finishThroughBlock(session,blockId),draft=C.finishDraft(session),host=document.querySelector('#modalHost');
     const attendance=(M.state.attendance||[]).filter(x=>x.session_id===session.id);
     const here=attendance.filter(x=>['present','modified'].includes(text(x.status).toLowerCase())).length;
-    host.innerHTML=`<div class="modal-backdrop"><section class="modal v4-finish-modal"><header><h2>Finish session</h2><button data-close-v4-finish>×</button></header><div class="modal-body">
+    host.innerHTML=`<div class="modal-backdrop"><section class="modal v4-finish-modal"><header><h2>Any feedback from this session?</h2><button data-close-v4-finish>×</button></header><div class="modal-body">
       <div class="v4-finish-truth"><b>${esc(session.identity.title||'Session')}</b><span>${calc.total.toLocaleString()}m delivered through ${esc(block.title)}</span><span>${here} swimmer${here===1?'':'s'} here</span></div>
       <label>What went well?<textarea id="v4FinishWell">${esc(draft.wentWell||'')}</textarea></label>
       <label>What needs reinforcing?<textarea id="v4FinishReinforce">${esc(draft.reinforce||'')}</textarea></label>

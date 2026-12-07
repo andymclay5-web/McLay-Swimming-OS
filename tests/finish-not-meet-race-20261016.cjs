@@ -27,7 +27,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     // normal round trip
     M.nav.show('meet');out.onMeet=bar('finish').textContent;M.nav.show('board');finished=0;toasts.length=0;bar('finish').click();
     out.roundTrip={text:bar('finish').textContent,finished,toasts:[...toasts]};M.actions.finishBlock=real;return out;});
-  assert.equal(r.afterStartup.text,'Finish');
+  assert.equal(r.afterStartup.text,'Feedback');/* 7 Dec 2026: Finish became optional session feedback (Roll = done) */
   assert.equal(r.afterStartup.finished,1,'Finish on the Board finishes the session');
   assert.ok(!r.afterStartup.toasts.some(x=>/Add a time, note or capture/.test(x)),`no Meet race message: ${r.afterStartup.toasts}`);
   assert.equal(r.staleMeetView.finished,1,`Board on screen -> Finish finishes the session even if the view setting says Meet (${JSON.stringify(r.staleMeetView)})`);

@@ -32,15 +32,15 @@
   // approve rule server-side -- one evidence computation, one approve rule, reused in three places.
   function evaluateStrokeChallenge(ath,session,proposedStroke){
     const bal=M.strokeBalance;
-    if(!bal?.challengeEvidence)return{approved:false,reason:'Stroke evidence is not available — check with Andy.'};
+    if(!bal?.challengeEvidence)return{approved:false,reason:'Stroke evidence is not available — check with your coach.'};
     const ev=bal.challengeEvidence(ath,M.state,session);
-    if(!ev.hasEvidence)return{approved:false,reason:'No ranked performance evidence to check this against — check with Andy.'};
+    if(!ev.hasEvidence)return{approved:false,reason:'No ranked performance evidence to check this against — check with your coach.'};
     if(ev.isMedley){
       const approved=ev.needsWorkStrokes.includes(proposedStroke),share=ev.shares[proposedStroke]||0;
-      return{approved,reason:approved?`IM training-volume logic agrees: ${proposedStroke} is under-trained this week (${share}% of weighted 7-day volume).`:`IM training-volume logic: ${proposedStroke} already gets ${share}% of weighted 7-day volume — that doesn't match the "needs work" logic. Check with Andy.`};
+      return{approved,reason:approved?`IM training-volume logic agrees: ${proposedStroke} is under-trained this week (${share}% of weighted 7-day volume).`:`IM training-volume logic: ${proposedStroke} already gets ${share}% of weighted 7-day volume — that doesn't match the "needs work" logic. Check with your coach.`};
     }
     const approved=!!ev.topStroke&&proposedStroke===ev.topStroke,proposedPoints=ev.rankedPoints[proposedStroke];
-    return{approved,reason:approved?`Ranked evidence agrees: ${proposedStroke} is the highest World Aquatics points stroke.`:proposedPoints!=null?`Ranked evidence: ${ev.topStroke} (${ev.rankedPoints[ev.topStroke]} pts) outranks ${proposedStroke} (${proposedPoints} pts) — that doesn't match the #1-by-points logic. Check with Andy.`:`No ranked World Aquatics evidence for ${proposedStroke} — check with Andy.`};
+    return{approved,reason:approved?`Ranked evidence agrees: ${proposedStroke} is the highest World Aquatics points stroke.`:proposedPoints!=null?`Ranked evidence: ${ev.topStroke} (${ev.rankedPoints[ev.topStroke]} pts) outranks ${proposedStroke} (${proposedPoints} pts) — that doesn't match the #1-by-points logic. Check with your coach.`:`No ranked World Aquatics evidence for ${proposedStroke} — check with your coach.`};
   }
   // Real coaching failure this fixes: once a swimmer's own device can get an instant, evidence-approved answer
   // (msos_swimmer_submit_stroke_challenge writes the override to the cloud straight away -- see
