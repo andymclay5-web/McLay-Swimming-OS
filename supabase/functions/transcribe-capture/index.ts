@@ -256,11 +256,14 @@ async function transcribeAudio(blob: Blob, filename: string) {
 
 // 7 Dec 2026: a poolside voice note becomes a few short bullet points, not the whole talk-through.
 async function voiceNoteBullets(rawText: string) {
-  const instruction = `A swimming coach recorded this voice note on pool deck while watching a set. Turn it into short bullet-point coaching notes.
-- 1 to 5 bullets, each a short phrase (about 4 to 14 words), most important first.
-- Keep only what the coach observed, cued or wants followed up. Drop filler, thinking aloud and repetition.
-- Keep swimmer names, times, splits, stroke rates, distances and numbers exactly as spoken. Never invent or correct a name, time or number.
-- Use the coach's own coaching words. No headings, no bullet symbols, no full stops at the end.
+  // 7 Dec 2026 (Andy: "briefer notes like it does at the meet"): same shape as the meet race notes -- what was
+  // seen, then what to work on, each a few words.
+  const instruction = `A swimming coach recorded this voice note on pool deck while watching a set. Write it the way a coach jots notes on a clipboard, as brief as the coach's post-race notes.
+- First, up to 3 points of what the coach saw (stroke, kick, breathing, body line, turns, pace, effort), each 3 to 8 words. Combine repeats into one point. Use the coach's meaning, shortened.
+- Then, ONLY if the coach said or plainly implied it, up to 2 points starting "Work on: ", each 3 to 8 words.
+- Lead a point with the swimmer's first name when the coach named one.
+- Keep names, times, splits, stroke rates, distances and numbers exactly as spoken. Never invent or correct a name, time or number. Drop filler and thinking aloud.
+- No headings, no bullet symbols, no full stops at the end.
 ${COACH_LINGO}`;
   const input = [
     { role: "developer", content: [{ type: "input_text", text: "You write short, faithful pool-deck coaching notes for McLay Swimming OS. Never add anything the coach did not say." }] },
