@@ -855,7 +855,8 @@
   const POOLSIDE=new Set(['board','roll','times','tv','meet']);
   const coachBusy=()=>POOLSIDE.has(String(M.state?.settings?.view||''))||Date.now()-lastInputAt<20000||document.hidden;
   const portalSig=a=>{const st=M.state||{},id=String(a.id),n=(rows,f)=>(rows||[]).reduce((k,r)=>k+(f(r)?1:0),0);
-    return['w2'/* 23 Nov 2026: one fresh publish each, to put back a working-on card a null publish wiped */,st.settings?.evidenceRevision||0,n(st.resultsEventHistory,r=>String(r.athlete_id)===id),n(st.coachResults,r=>String(r.athlete_id)===id),n(st.trainingTestResults,r=>String(r.athlete_id)===id),n(st.captures,c=>ownCapture(c,a)),n(st.attendance,r=>String(r.athlete_id)===id)].join('|')};
+    let wk='';try{wk=M.swimmerReport?.period?.('week')?.start||''}catch{}
+    return['w2'/* 23 Nov 2026: one fresh publish each, to put back a working-on card a null publish wiped */,wk/* 7 Dec 2026: a new week = a new report */,st.settings?.evidenceRevision||0,n(st.resultsEventHistory,r=>String(r.athlete_id)===id),n(st.coachResults,r=>String(r.athlete_id)===id),n(st.trainingTestResults,r=>String(r.athlete_id)===id),n(st.captures,c=>ownCapture(c,a)),n(st.attendance,r=>String(r.athlete_id)===id)].join('|')};
   async function refreshAppSwimmers(){if(!isOwner()||!M.cloud?.ready?.()||refreshAppSwimmers.busy||coachBusy())return null;refreshAppSwimmers.busy=true;
     try{const rows=await rpc('msos_owner_swimmer_access',{});const st=M.state.settings,done=st.portalFullAt||(st.portalFullAt={}),sigs=st.portalFullSig||(st.portalFullSig={}),now=Date.now();
       const due=(Array.isArray(rows)?rows:[]).filter(r=>(r.devices>0||r.has_account)&&now-(Date.parse(done[r.athlete_id]||'')||0)>6*3600e3).map(r=>(M.state.athletes||[]).find(a=>String(a.id)===String(r.athlete_id))).filter(Boolean);
@@ -864,7 +865,7 @@
       if(coachBusy())return{refreshed:null,busy:true};/* the coach came back while the list was loading */
       const{payload,truncatedAt}=await payloadForAsync(a,()=>{});const part={performance:payload.performance,training:payload.training,tests:payload.tests,meet:payload.meet,publishedAt:payload.publishedAt};
       {const order=['performance','training','tests','meet'],i=order.indexOf(truncatedAt);if(i>=0)for(const k of order.slice(i))delete part[k];}/* a stage that ran out of time is left as it was on the portal, never blanked */
-      part.sharedEvidence=await sharedEvidenceFor(a);{const wo=M.raceElementsUI?.portalWorkingOn?.(a);if(wo)part.workingOn=wo;}/* 16 Nov 2026: "what I'm working on" on the swimmer's own phone */
+      part.sharedEvidence=await sharedEvidenceFor(a);{const wo=M.raceElementsUI?.portalWorkingOn?.(a);if(wo)part.workingOn=wo;}{const rp=M.swimmerReport?.forSwimmer?.(a,M.state);if(rp)part.reports=rp;}/* 7 Dec 2026: weekly and monthly reports reach the swimmers who actually have the app *//* 16 Nov 2026: "what I'm working on" on the swimmer's own phone */
       await rpc('msos_publish_swimmer_payload',{p_athlete_id:String(a.id),p_payload:part});done[a.id]=new Date().toISOString();if(!truncatedAt)sigs[a.id]=sig;M.store?.save?.(M.state);return{refreshed:a.id,truncatedAt};
     }catch(e){return{error:e?.message||String(e)}}finally{refreshAppSwimmers.busy=false}}
   X.publishWorkingOn=publishShared;X.publishWorkingOnSoon=a=>{if(!a?.id||!isOwner())return false;const k=String(a.id),last=publishWorkingOnSoonAt.get(k)||0;if(Date.now()-last<10*60e3)return false;publishWorkingOnSoonAt.set(k,Date.now());publishShared(k);return true;};X.publishShared=publishShared;X.sharedEvidenceFor=sharedEvidenceFor;X.refreshAppSwimmers=refreshAppSwimmers;

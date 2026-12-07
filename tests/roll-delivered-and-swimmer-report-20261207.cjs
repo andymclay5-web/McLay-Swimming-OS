@@ -61,3 +61,8 @@ const empty=R.build(ath,{kind:'week',today:'2027-03-01',state});
 assert.equal(empty.story[0],'No sessions are recorded for Elsie last week.','missing data is said plainly, never as poor performance');
 for(const r of [wk,mo,empty])assert.doesNotMatch(JSON.stringify(r.story),/undefined|NaN|null/);
 console.log('roll delivered + swimmer report: ok');
+// 7 Dec 2026: the background refresh for swimmers who have the app carries the reports, and a new week republishes.
+{const src=fs.readFileSync(path.join(__dirname,'..','engines','swimmer-invite-bn.js'),'utf8');
+ assert.match(src,/const rp=M\.swimmerReport\?\.forSwimmer\?\.\(a,M\.state\);if\(rp\)part\.reports=rp;/,'app swimmers get reports');
+ assert.match(src,/wk\/\* 7 Dec 2026: a new week = a new report \*\//,'the refresh signature changes each week');}
+console.log('reports reach app swimmers: ok');
