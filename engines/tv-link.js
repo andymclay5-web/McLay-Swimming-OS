@@ -109,7 +109,7 @@
     if(o.url)return{...base,kind:M.tvDisplay.linkKind(o.url),url:o.url,youtube:M.tvDisplay.youtubeId(o.url)};
     if(o.swimmer){const SB=M.swimmerBrief,page=o.swimmer.page||'profile';return{...base,kind:'swimmer',page,html:SB?SB.html(SB.page(o.swimmer.id,page)):''};}
     const c=o.capture||{};const out={...base,kind:c.type==='note'||(!c.media_id&&!c.media_path)?'note':c.type,who:text(c.who),text:text(c.text)};
-    if(out.kind!=='note'){const live=(M.state.captures||[]).find(x=>x.id===c.id);const path=live?.media_path||c.media_path;if(path){try{out.url=await signedUrl(path);if(out.url&&live?.media_shrunk_from&&live?.media_uploaded_at)out.url+=`${out.url.includes('?')?'&':'?'}tv=${encodeURIComponent(live.media_uploaded_at)}`;/* 23 Nov 2026: the smaller copy replaces the full-size one at the same place; a new link makes the TV fetch it */}catch{}}if(!out.url)out.waiting=true;}
+    if(out.kind!=='note'){const live=(M.state.captures||[]).find(x=>x.id===c.id);const path=live?.tv_media_path||live?.media_path||c.media_path;/* 8 Dec 2026: the TV plays the small upright copy; coaches and swimmers get the full-quality clip */if(path){try{out.url=await signedUrl(path);if(out.url&&live?.media_shrunk_from&&live?.media_uploaded_at)out.url+=`${out.url.includes('?')?'&':'?'}tv=${encodeURIComponent(live.media_uploaded_at)}`;/* 23 Nov 2026: the smaller copy replaces the full-size one at the same place; a new link makes the TV fetch it */}catch{}}if(!out.url)out.waiting=true;}
     return out;}
   async function buildFrame(){const session=M.currentSession?.();const frame={v:1,at:new Date().toISOString(),mode:boardMode()};
     if(!session){frame.tvv=TV_PAGE;frame.empty='No session selected on the coach\'s phone.';if(!slotSupported)frame.overlay=await overlayFrame(null,null);return frame;}
@@ -126,7 +126,7 @@
   // Cheap fingerprint of everything the TV shows; rebuilt only when it changes.
   function evidenceRev(){const s=M.state||{},e=s._evidenceBridge||{};return[Number(e.contentRevision)||0,(s.resultsPbBoard||s.results_pb_board||[]).length,(s.trainingTestResults||[]).length,(s.coachResults||[]).length].join('|');}
   function signature(){const session=M.currentSession?.(),o=M.tvDisplay?.current?.()||null;let blocks='';try{blocks=session?JSON.stringify(session.blocks||[]):'';}catch{}
-    const cap=o?.capture?.id?(M.state.captures||[]).find(c=>c.id===o.capture.id)?.media_path||'':'';
+    const cap=o?.capture?.id?(M.state.captures||[]).find(c=>c.id===o.capture.id)?.tv_media_path||(M.state.captures||[]).find(c=>c.id===o.capture.id)?.media_path||'':'';
     return JSON.stringify([session?.id||'',session?.currentSource?.hash||'',blocks.length,hash(blocks),boardMode(),session?activeBlock(session)?.id:'',present().map(a=>a.id).sort(),modified().map(a=>a.id).sort(),
       (M.state.adaptationOverrides||[]).filter(r=>r?.sessionId===session?.id).map(r=>[r.id,r.active,r.updatedAt||'',JSON.stringify(r.patch||{})]),
       (M.state.adaptationProfiles||M.state.adaptations||[]).length,slotSupported?'':o?.id||'',slotSupported?'':o?.mode||'',slotSupported?'':o?.swimmer?.page||'',(M.state.captures||[]).length,cap,evidenceRev(),(M.state.timedSets||[]).filter(x=>x.session_id===session?.id).length,!!session?.finish]);}
@@ -231,7 +231,7 @@
   async function refreshScreens(force=false){if(!signedIn()||!org())return screens;if(!force&&Date.now()-screensAt<60000)return screens;screensAt=Date.now();try{screens=await L.list();}catch{}return screens;}
   async function probeSlot(){if(slotChecked||!signedIn()||!org())return slotSupported;await refreshScreens();const id=chosenScreen();if(!id)return slotSupported;slotChecked=true;
     try{await rpc('msos_tv_slot_state',{p_screen:id});slotSupported=true;}catch(e){slotSupported=false;if(!/function|schema cache|not find|404/i.test(String(e?.message||'')))slotChecked=false;}return slotSupported;}
-  function mySig(){const o=M.tvDisplay?.current?.();if(!o)return'';const live=o.capture?.id?(M.state.captures||[]).find(c=>c.id===o.capture.id):null,cap=live?`${live.media_path||''}|${live.media_uploaded_at||''}`:'';return JSON.stringify([o.id,o.mode,o.swimmer?.page||'',o.url||'',cap,o.ctl?.n||0]);}
+  function mySig(){const o=M.tvDisplay?.current?.();if(!o)return'';const live=o.capture?.id?(M.state.captures||[]).find(c=>c.id===o.capture.id):null,cap=live?`${live.tv_media_path||live.media_path||''}|${live.media_uploaded_at||''}`:'';return JSON.stringify([o.id,o.mode,o.swimmer?.page||'',o.url||'',cap,o.ctl?.n||0]);}
   function setSlot(next,toast){slotState={...slotState,...next};if(toast)M.toast?.(toast);try{M.tvDisplay?.paintControl?.();M.tvDisplay?.refreshScreens?.();}catch{}}
   async function slotTick(){if(!slotSupported||slotBusy||!isCoach()||!signedIn())return;const id=chosenScreen();if(!id)return;const sig=mySig();
     slotBusy=true;try{
