@@ -1419,10 +1419,44 @@
   // ---------- Poolside voice evidence: audio local-first + transcript ----------
   C.transcribePoolsideVoice=async blob=>{
     if(!M.intake?.transcribe)throw new Error('Voice transcription is not available on this build.');
-    const result=await M.intake.transcribe(blob,'voice');
+    // 7 Dec 2026 (Andy: voice notes "need to actually just be bullet point notes rather than the whole
+    // transcription"): ask for short bullet notes; the note shows the bullets, the full transcript is kept on the
+    // capture (transcript_text) as evidence. No bullets back -> the transcript, as before.
+    const result=await M.intake.transcribe(blob,'voice',{purpose:'coach_voice_note'});
     const transcript=text(result?.rawText||result?.raw_text||'');
     if(!transcript)throw new Error('No transcript returned.');
-    return{transcript,provider:text(result?.provider||''),model:text(result?.model||'')};
+    const notes=(result?.notes||[]).map(text).filter(Boolean);
+    return{transcript,notes,noteText:(notes.length&&M.intake.bulletText?.(notes))||transcript,provider:text(result?.provider||''),model:text(result?.model||'')};
+  };
+  C.applyVoiceTranscript=(cap,tr)=>{
+    cap.text_content=tr.noteText||tr.transcript;
+    cap.transcript_text=tr.transcript;
+    cap.transcript_notes=tr.notes||[];
+    cap.transcript_provider=tr.provider||null;
+    cap.transcript_model=tr.model||null;
+    cap.transcribed_at=now();cap.updated_at=now();
+    M.store.save(M.state);
+    M.cloud?.stageCapture?.(cap);
+  };
+  // 7 Dec 2026: every iPhone voice note failed to transcribe (wrong file name -- fixed in the cloud function and
+  // in M.intake.transcribe). The audio was kept on the phone that recorded it, so on open that phone writes up its
+  // own voice notes that have no text yet: once per capture per open, at most 3 tries in all, never another
+  // phone's capture, never a capture someone has typed into.
+  C.retryUntranscribedVoice=async()=>{
+    if(C._voiceRetryRunning||!M.intake?.transcribe||!M.store?.auth?.()?.access_token)return 0;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return 0;
+    C._voiceRetryRunning=true;let done=0;
+    try{
+      const due=(M.state.captures||[]).filter(c=>String(c.capture_type||'').toLowerCase()==='voice'&&c.media_id&&!text(c.text_content)&&!text(c.transcript_text)&&(c.transcript_tries||0)<3);
+      for(const cap of due){
+        let row=null;try{row=await M.media?.get?.(cap.media_id);}catch{}
+        if(!row?.blob)continue;
+        cap.transcript_tries=(cap.transcript_tries||0)+1;M.store.save(M.state);
+        try{C.applyVoiceTranscript(cap,await C.transcribePoolsideVoice(row.blob));done++;}catch(e){}
+      }
+    }finally{C._voiceRetryRunning=false;}
+    if(done)M.toast?.(`${done} voice note${done===1?'':'s'} written up`);
+    return done;
   };
   if(M.actions){
     M.actions.recordVoice=async(mod,save)=>{
@@ -1445,18 +1479,12 @@
           }catch(e){status.textContent=`Could not save audio: ${e.message||e}`;return}
           try{
             const tr=await C.transcribePoolsideVoice(blob);
-            cap.text_content=tr.transcript;
-            cap.transcript_text=tr.transcript;
-            cap.transcript_provider=tr.provider||null;
-            cap.transcript_model=tr.model||null;
-            cap.transcribed_at=now();cap.updated_at=now();
-            M.store.save(M.state);
-            M.cloud?.stageCapture?.(cap);
-            const note=mod.querySelector('#captureText');if(note)note.value=tr.transcript;
+            C.applyVoiceTranscript(cap,tr);
+            const note=mod.querySelector('#captureText');if(note)note.value=tr.noteText||tr.transcript;
             const names=(cap.athlete_ids||[]).map(id=>M.state.athletes?.find(a=>a.id===id)?.full_name).filter(Boolean);
             const who=names.length?names.join(' + '):'GROUP';
-            status.textContent=`Transcript saved · ${who} · ${cap.context_label||'current session'}`;
-            M.toast?.(`Voice transcript saved · ${who}`);
+            status.textContent=`Voice notes saved · ${who} · ${cap.context_label||'current session'}`;
+            M.toast?.(`Voice notes saved · ${who}`);
           }catch(e){
             status.textContent=`Audio saved locally · transcript failed: ${e.message||e}`;
             M.toast?.('Voice audio saved · transcript needs retry');
@@ -1467,6 +1495,8 @@
       }catch(e){status.textContent=e.message||String(e)}
     };
   }
+
+  if(typeof setTimeout==='function'&&typeof document!=='undefined'){setTimeout(()=>{C.retryUntranscribedVoice().catch(()=>{});},8000);g.addEventListener?.('online',()=>{C.retryUntranscribedVoice().catch(()=>{});});}
 
   // ---------- Validated-base safety banner ----------
   C.renderBaseMismatch=()=>{

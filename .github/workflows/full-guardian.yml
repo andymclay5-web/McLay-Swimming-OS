@@ -98,6 +98,7 @@ jobs:
           node tests/portal-data-fixes-20261207.cjs
           node tests/swimmer-racing-tab-20261207.cjs
           node tests/swimmer-positive-wording-20261207.cjs
+          node tests/meet-names-and-voice-notes-20261207.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js

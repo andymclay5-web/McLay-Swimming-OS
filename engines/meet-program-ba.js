@@ -60,7 +60,12 @@
   function allHeats(){return ensureSources().flatMap(x=>x.parsed?.heats||[])}
   function athleteById(id){return(M.state?.athletes||[]).find(a=>a.id===id)||null}
   const firstLast=v=>{const m=String(v??'').match(/^\s*([^,]+?)\s*,\s*(.+?)\s*$/);return m?`${m[2]} ${m[1]}`:String(v??'');};/* 30 Oct 2026: meet programmes list swimmers as 'Cave, Thomas' -- read as Thomas Cave so the card finds his PBs and history */
-  function matchAthleteName(name){name=firstLast(name);const key=norm(name),rows=(M.state?.athletes||[]).filter(a=>a.active!==false),exact=rows.find(a=>norm(a.full_name)===key);if(exact)return exact;const bits=key.split(' '),first=bits[0]||'',last=bits.at(-1)||'';const loose=rows.filter(a=>{const b=norm(a.full_name).split(' ');return b.at(-1)===last&&(b[0]===first||b[0]?.startsWith(first)||first.startsWith(b[0]||''))});return loose.length===1?loose[0]:null}
+  function matchAthleteName(name){/* 7 Dec 2026 (Andy: Raphael had "no link to the racing in the weekend"): 15 of 55 Jasi notes found no swimmer -- the roster has "Raphael" (first name only), "Zakhar Voynov" for the programme's "Voinov", "Mykhail Mercer-Clark (T)", programmes add "S7/Sb7/Sm7". Bracketed tags and para classes are ignored, a surname one letter out still matches, and a roster entry that is a first name alone matches when it is the only one. */
+    name=firstLast(name);const clean=v=>norm(String(v||'').replace(/\([^)]*\)/g,' ').replace(/\bS[BM]?\d{1,2}\b/gi,' ').replace(/[/]/g,' ')).split(' ').filter(w=>w&&!/^s[bm]?\d{1,2}$/.test(w)).join(' '),key=clean(name),rows=(M.state?.athletes||[]).filter(a=>a.active!==false);if(!key)return null;const exact=rows.find(a=>clean(a.full_name)===key);if(exact)return exact;
+    const bits=key.split(' '),first=bits[0]||'',last=bits.at(-1)||'',close=(x,y)=>!!x&&!!y&&(x===y||nameLike(x,y)||nameLike(y,x));
+    const loose=rows.filter(a=>{const b=clean(a.full_name).split(' ');return b.length>1&&close(b.at(-1),last)&&(close(b[0],first)||b[0]?.startsWith(first)||first.startsWith(b[0]||''))});if(loose.length===1)return loose[0];if(loose.length>1)return null;
+    if(bits.length>1){const solo=rows.filter(a=>{const b=clean(a.full_name).split(' ');return b.length===1&&close(b[0],first)});if(solo.length===1&&!rows.some(a=>a!==solo[0]&&close(clean(a.full_name).split(' ')[0],first)))return solo[0];}
+    return null}
   function deckRaceFor(h,row){const rs=deck()?.races||[];if(row.kind==='relay')return rs.find(r=>r.relay&&r.event_number===h.event_number&&(r.heat||0)===(h.heat||0)&&(r.lane||0)===(row.lane||0))||null;return rs.find(r=>!r.relay&&r.event_number===h.event_number&&(r.heat||0)===(h.heat||0)&&(r.lane||0)===(row.lane||0))||null}
   function raceKey(r){const d=deck();if(!r)return'';const base=[d?.source_id||'field',r.event_number||0,r.heat||0,r.lane||0];return r.relay?[...base,'relay'].join('|'):[...base,r.athlete_id||r.athlete_name||''].join('|')}
   function rec(r){return M.meetOpsEngine?.recordFor?.(r,false)||null}
@@ -129,6 +134,7 @@
   function publishObs(r){const x=rec(r);if(!x||r.relay)return;const aid=r.athlete_id||(athleteById(r.athlete_id)||matchAthleteName(r.athlete_name))?.id||null;const id=obsId(r),sm=x.race_summary,typed=String(x.notes||'').split('\n').filter(l=>l.trim()&&!l.startsWith('🎙')).join(' '),parts=sm?[sm.summary,sm.pacing,(sm.technique||[]).join('; '),(sm.focus||[]).length?`Work on: ${sm.focus.join('; ')}`:'',txt(typed)].filter(Boolean):[txt(x.notes),x.stroke_rate_notes?`SR ${txt(x.stroke_rate_notes)}`:'',x.coach_splits_text?`Splits ${txt(x.coach_splits_text)}`:''].filter(Boolean);M.state.captures=M.state.captures||[];let cap=M.state.captures.find(c=>c.id===id);if(!parts.length&&!cap)return;
     const meta={kind:'meet_race',meet:deck()?.title||'',meet_source:deck()?.source_id||'',event_number:r.event_number,event:txt(r.event||r.event_name||''),distance:Number(r.distance)||null,stroke:r.stroke||'',heat:r.heat||null,lane:r.lane||null,race_key:raceKey(r),notes:x.notes||'',stroke_rate:x.stroke_rate_notes||'',splits:x.coach_splits_text||'',race_report:x.race_report||null,race_summary:x.race_summary||null,race_prep:x.race_prep||null,result:x.result_line||'',coach:coachName()};
     const text=`${[meta.meet,`E${r.event_number}`,`${meta.distance||''} ${meta.stroke||''}`.trim(),`H${r.heat||'—'} L${r.lane||'—'}`].filter(Boolean).join(' · ')} — ${parts.join(' · ')}`;
+    if(cap&&aid&&!cap.athlete_id){cap.athlete_id=aid;cap.athlete_ids=[aid];}/* 7 Dec 2026: a note that found no swimmer is linked once the name matches */
     if(!cap){cap={id,session_id:null,athlete_id:aid,athlete_ids:aid?[aid]:[],capture_type:'text',created_at:now(),audience:'shared',block_id:null};/* 7 Dec 2026 (Andy): race notes are shared with the swimmer by default; "Keep coach-only" on the race excludes one */M.state.captures.push(cap);}
     Object.assign(cap,{text_content:text,title:text,capture_note:JSON.stringify(meta),meet_race:meta,context_label:'Meet',updated_at:now()});
     try{if(M.cloud?.queue&&M.cloud?.projectCapture)M.cloud.queue('captures',M.cloud.projectCapture(cap));}catch{}save();}
@@ -268,7 +274,7 @@
   // recording is kept and the card offers to write it up later.
   let eyeTimer=0;
   async function transcribeBlob(blob){const url=M.intake?.functionUrl?.();if(!url)throw new Error('cloud not set up on this phone');if(!M.store?.auth?.()?.access_token)throw new Error('sign in first');if(typeof navigator!=='undefined'&&navigator.onLine===false)throw new Error('no signal');
-    const form=new FormData();form.append('action','transcribe_direct');form.append('source_type','voice');form.append('purpose','quick_note');form.append('file',blob,'meet-commentary.webm');
+    const form=new FormData();form.append('action','transcribe_direct');form.append('source_type','voice');form.append('purpose','quick_note');form.append('file',blob,M.intake?.audioName?.(blob,'meet-commentary')||'meet-commentary.webm');
     const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),180000):0;let r;try{r=await fetch(url,{method:'POST',headers:M.intake.headers(),body:form,signal:ac?.signal})}catch(e){throw new Error(e?.name==='AbortError'?'no reply after 3 minutes':'no signal')}finally{clearTimeout(tm)}const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||`transcription failed (${r.status})`);return txt(data.raw_text);}
   function swimmerKeys(r){const a=athleteById(r.athlete_id)||matchAthleteName(r.athlete_name),full=norm(firstLast(a?.full_name||r.athlete_name)).split(' ').filter(Boolean),pref=norm(a?.preferred_name||a?.nickname||'');return [...new Set([full[0],full.at(-1),pref].filter(w=>w&&w.length>=3))];}
   // 5 Dec 2026: the transcriber wrote "Connor" for Conor Fischer, so his half of a two-swimmer heat all went to Zakhar.
@@ -331,6 +337,10 @@
       if(!res.ok||data.error||!data.summary)return false;const out={summary:String(data.summary),pacing:String(data.pacing||''),technique:(data.technique||[]).map(String),focus:(data.focus||[]).map(String)};
       if(out.technique.length!==input.technique.length||out.focus.length!==input.focus.length)return false;if(!M.raceReport?.numbersOk?.(out,input))return false;
       sm.swimmer={...out,at:now()};x.updated_at=now();publishObs(r);save();return true;}catch{return false}}
+  // 7 Dec 2026: re-check race notes in this meet that found no swimmer, now that names match better (once per app open).
+  let relinked=false;function relinkRaceNotes(){if(relinked||!isOwner())return 0;relinked=true;let n=0;
+    for(const r of deck()?.races||[]){const c=obsCap(r);if(!c||c.athlete_id)continue;const a=matchAthleteName(r.athlete_name);if(!a)continue;publishObs(r);try{if(M.cloud?.queue&&M.cloud?.projectCapture)M.cloud.queue('captures',M.cloud.projectCapture(obsCap(r)))}catch{}n++;}
+    if(n){save();try{M.cloud?.sendSoon?.()}catch{}}return n;}
   let swimmerSweepBusy=false;
   async function swimmerWordsSweep(){if(swimmerSweepBusy||!isOwner())return;swimmerSweepBusy=true;let n=0;
     try{for(const r of deck()?.races||[]){if(n>=8)break;const x=M.meetOpsEngine?.recordFor?.(r,false);if(!x?.race_summary||x.race_summary.source!=='written'||x.race_summary.swimmer)continue;n++;await swimmerWords(r,x);await new Promise(res=>setTimeout(res,2500));}}catch{}finally{swimmerSweepBusy=false}}
@@ -382,7 +392,7 @@
       rec2.result_line=line;if(rec2.race_summary)rec2.race_summary={...rec2.race_summary,result:line};rec2.updated_at=now();publishObs(r);n++}
     if(n){save();try{shareRaceNotes()}catch{}M.toast?.(`Official results added to ${n} race${n===1?'':'s'}`);if(M.state?.settings?.view==='meet')render()}}
   // run on their own: shortly after the app opens and every 10 minutes, whatever screen is open
-  if(typeof window!=='undefined'){const tick=()=>{try{shareRaceNotesDefault()}catch{}try{pullRaceNotes();linkResults();shareRaceNotes()}catch{}try{swimmerWordsSweep()}catch{}};setTimeout(tick,9000);setInterval(tick,600000)}
+  if(typeof window!=='undefined'){const tick=()=>{try{relinkRaceNotes()}catch{}try{shareRaceNotesDefault()}catch{}try{pullRaceNotes();linkResults();shareRaceNotes()}catch{}try{swimmerWordsSweep()}catch{}};setTimeout(tick,9000);setInterval(tick,600000)}
   let backfilled=false;
   async function backfillSummaries(){if(backfilled||(typeof navigator!=='undefined'&&navigator.onLine===false)||!M.store?.config?.()?.supabaseUrl)return;backfilled=true;let n=0;
     for(const r of deck()?.races||[]){if(n>=12)break;if(!r?.is_aquagym&&!/aqua\s?gym/i.test(r?.club||''))continue;const x=M.meetOpsEngine?.recordFor?.(r,false);if(!x||!/🎙/.test(x.notes||'')||x.race_summary?.source==='written')continue;

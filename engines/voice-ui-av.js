@@ -41,7 +41,7 @@
     const {parsed,rawText,pending}=result;
     if(parsed?.intent==='capture_note'){
       const who=parsed.athlete?.full_name||(parsed.squad?`${parsed.squad} squad`:'the group');
-      confirmCapture({heard:rawText,who,garbled:C.looksGarbled(rawText),
+      confirmCapture({heard:parsed.notes?.length?parsed.notes.join(' · '):rawText,who,garbled:C.looksGarbled(rawText),
         onSave:()=>{const saved=V.captureNote(parsed);V.resolvePending(pending.id);M.toast?.(saved?.speak||'Saved.');paintPendingBadge();},
         onDiscard:()=>{V.resolvePending(pending.id);M.toast?.('Discarded — nothing saved.');paintPendingBadge();}});
       return;
@@ -56,7 +56,7 @@
   // coach never got to Save/Discard -- app killed, tab closed) is re-shown rather than silently vanishing;
   // anything still waiting on a connection gets one retry pass. Both are additive to the manual Talk
   // button flow and never block it.
-  function drainAwaitingReview(){const[next]=V.awaitingReview();if(!next)return;const session=M.currentSession?.()||null;const parsed=C.parseVoice(next.rawText,{session});parsed.context=C.now(session,new Date(next.createdAt));parsed.mediaId=next.mediaId;handleTranscribed({parsed,rawText:next.rawText,pending:next});}
+  function drainAwaitingReview(){const[next]=V.awaitingReview();if(!next)return;const session=M.currentSession?.()||null;const parsed=C.parseVoice(next.rawText,{session});parsed.context=C.now(session,new Date(next.createdAt));parsed.mediaId=next.mediaId;parsed.notes=next.notes||[];handleTranscribed({parsed,rawText:next.rawText,pending:next});}
   function paintPendingBadge(){
     const voice=document.querySelector('[data-sticky-voice]');if(!voice)return;
     const s=V.pendingSummary();voice.dataset.avPending=s.total?String(s.total):'';voice.dataset.avPendingFailed=s.failed?'1':'';
