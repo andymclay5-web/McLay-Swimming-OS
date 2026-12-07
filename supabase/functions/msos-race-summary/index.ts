@@ -8,6 +8,7 @@
 // Input is what the app already worked out (engines/meet-race-report.js: splits, totals, rates, what was said). The
 // model only writes it up. It may not add a number, a time, an observation or a cause that isn't in the input; the app
 // checks every number in the reply against the input and falls back to its own plain summary if one doesn't match.
+// mode "swimmer" (7 Dec 2026): the same note reworded positively for the swimmer; the coach's note is unchanged.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -75,6 +76,21 @@ const PLAN_RULE = `
 - If the input has plan (the cues set before the race), add one short sentence to summary on how the race went against
   that plan, ONLY from what the coach said during the race. If the coach said nothing about it, don't mention the plan.`;
 
+// 7 Dec 2026 (Andy: "can we make it change wording to be more positive like can accelerate more through breakout").
+// swimmer: the same race note, reworded for the swimmer to read. The coach's own note is never changed.
+const SWIMMER_RULES = `You reword a coach's post-race note so the swimmer can read it. Same meaning, said positively.
+NZ English, warm but plain, talking to the swimmer as "you". Ages 10-18 read this, so keep words simple.
+
+- summary: 1-2 sentences, keep the event and time exactly; lead with what went well if the note has anything that went well.
+- pacing: keep the same facts and numbers; describe drops as places to build ("the third 50 is where there's time to find").
+- technique: the same points in the same order, each one short. Strengths stay strengths. Each fault becomes what you
+  can do more of, e.g. "Didn't accelerate through breakout" -> "Can accelerate more through the breakout";
+  "Head creeping up, eyes not down" -> "Keep your eyes down to hold your head still".
+- focus: the same points in the same order, each a short, positive action ("Get your legs up with the in-sweep").
+
+Hard rules: every number must appear in the input exactly; never add a point, cause, praise or judgement that isn't in
+the input; never drop a point; never mention other swimmers; never use the words "bad", "poor", "wrong" or "failed".`;
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
 }
@@ -94,6 +110,7 @@ Deno.serve(async (req) => {
     const race = body?.race;
     if (!race || typeof race !== "object") throw new Error("No race supplied.");
     const prep = body?.mode === "prep";
+    const swimmer = body?.mode === "swimmer";
     const r = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
@@ -101,10 +118,10 @@ Deno.serve(async (req) => {
         model: MODEL,
         temperature: 0.2,
         input: [
-          { role: "developer", content: [{ type: "input_text", text: prep ? PREP_RULES : RULES + PLAN_RULE }] },
+          { role: "developer", content: [{ type: "input_text", text: prep ? PREP_RULES : swimmer ? SWIMMER_RULES : RULES + PLAN_RULE }] },
           { role: "user", content: [{ type: "input_text", text: `RACE (JSON):\n${JSON.stringify(race).slice(0, 20000)}` }] },
         ],
-        text: { format: { type: "json_schema", name: prep ? "race_prep" : "race_summary", strict: true, schema: prep ? PREP_SCHEMA : SCHEMA } },
+        text: { format: { type: "json_schema", name: prep ? "race_prep" : swimmer ? "race_summary_swimmer" : "race_summary", strict: true, schema: prep ? PREP_SCHEMA : SCHEMA } },
       }),
     });
     const data = await r.json().catch(() => ({}));
