@@ -248,7 +248,7 @@
   const wordsOf=t=>low(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!/^(the|and|with|for|set|kick|fins|free|swim|easy|from)$/.test(w));
   const raceClock=s=>{s=Number(s);if(!(s>0))return'';const m=Math.floor(s/60),r=(s-m*60).toFixed(2);return m?`${m}:${r.padStart(5,'0')}`:r;};
   const meetMetaOf=c=>{if(c?.meet_race&&typeof c.meet_race==='object')return c.meet_race;if(c?.metadata?.kind==='meet_race')return c.metadata;
-    const raw=String(c?.capture_note||'');if(raw[0]!=='{')return null;try{const m=JSON.parse(raw);return m?.kind==='meet_race'?m:null}catch{return null}};
+    const raw=String(c?.capture_note||c?.note||'');if(raw[0]!=='{')return null;/* the cloud column is note */try{const m=JSON.parse(raw);return m?.kind==='meet_race'?m:null}catch{return null}};
   const meetRace=c=>{const m=meetMetaOf(c);if(!m)return null;const rep=m.race_report||{},sum=m.race_summary||{};
     const ev=[m.distance,m.stroke].filter(Boolean).join(' ')||String(m.event||'Race');
     const rows=(rep.rows||[]).filter(r=>Number(r.split)>0);
@@ -258,7 +258,7 @@
     const note=[raceClock(final),splits&&`splits ${splits}`,m.stroke_rate&&`SR ${m.stroke_rate}`,focus.length&&`Work on: ${focus.join('; ')}`].filter(Boolean).join(' · ');
     const meet=String(m.meet||'').replace(/^\d{4}\s+/,'');
     return{title:`${ev} race${meet?` · ${meet}`:''}`,note:note||text(sum.summary||'')};};
-  RE.meetRace=meetRace;
+  RE.meetRace=meetRace;RE.meetMeta=meetMetaOf;
   RE.captureStory=(ath,{weeks=8,state=M.state,events=[]}={})=>{const from=minusDays(iso(new Date(Date.now()+864e5)),weeks*7);const out=[];
     for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);const mine=who.includes(ath.id);if(who.length&&!mine)continue;
       const session=state?.canonicalSessions?.[c.session_id];const d=dateOf(session)||String(c.created_at||'').slice(0,10);if(!d||d<from)continue;
