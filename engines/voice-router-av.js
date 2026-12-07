@@ -50,7 +50,7 @@
     }catch{/* best-effort, never blocks the save */}
   }
   function captureNote(parsed,state=M.state,session=current()){
-    const cap={id:M.util?.uid?.('capture')||`capture-${Date.now()}`,session_id:session?.id||'',capture_type:'note',text_content:parsed.raw,title:'Voice note',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),context_label:C.compact(parsed.context),block_id:parsed.context?.blockId||'',item_id:parsed.context?.itemId||'',rep:parsed.payload?.rep||parsed.context?.rep||null,source:'voice-router-av'};
+    const cap={id:M.util?.uid?.('capture')||`capture-${Date.now()}`,session_id:session?.id||'',capture_type:'note',text_content:(parsed.notes?.length&&M.intake?.bulletText?.(parsed.notes))||parsed.raw,transcript_text:parsed.raw,title:'Voice note',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),context_label:C.compact(parsed.context),block_id:parsed.context?.blockId||'',item_id:parsed.context?.itemId||'',rep:parsed.payload?.rep||parsed.context?.rep||null,source:'voice-router-av'};
     if(parsed.athlete){cap.athlete_id=parsed.athlete.id;cap.athlete_ids=[parsed.athlete.id];}
     else if(parsed.squad){const ids=squadPresentIds(parsed.squad);if(ids.length){cap.athlete_ids=ids;cap.squad=parsed.squad;}}
     if(parsed.payload?.strokeRate!=null)cap.stroke_rate=parsed.payload.strokeRate;if(parsed.payload?.heartRate!=null)cap.heart_rate=parsed.payload.heartRate;if(parsed.payload?.rpe!=null)cap.rpe=parsed.payload.rpe;
@@ -114,14 +114,16 @@
   // unchanged. parsed.context is rebuilt from the moment the coach actually spoke (pending.createdAt), not
   // from whenever a delayed retry happens to finish, so a note that took two minutes to get back online
   // still attaches to the set the coach was actually talking about.
+  let lastNotes=[];
   async function transcribeVoiceNote(blob){
     const url=M.intake?.functionUrl?.();if(!url)throw new Error('Cloud sync is not configured yet.');
     const auth=M.store?.auth?.();if(!auth?.access_token)throw new Error('Sign in before automatic transcription.');
-    const form=new FormData();form.append('action','transcribe_direct');form.append('source_type','voice');form.append('purpose','quick_note');form.append('file',blob,'voice-capture.webm');
+    const form=new FormData();form.append('action','transcribe_direct');form.append('source_type','voice');form.append('purpose','coach_voice_note');form.append('file',blob,M.intake?.audioName?.(blob,'voice-capture')||'voice-capture.webm');
     const r=await fetch(url,{method:'POST',headers:M.intake.headers(),body:form});
     const data=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(data.error||`Transcription failed (${r.status}).`);
     const raw=text(data.raw_text);if(!raw)throw new Error('No transcript returned.');
+    lastNotes=Array.isArray(data.notes)?data.notes.map(text).filter(Boolean):[];
     return raw;
   }
   async function attemptTranscription(pending,{state=M.state,session=current()}={}){
@@ -130,8 +132,8 @@
     if(!blobRow?.blob){pending.status='failed';pending.error='Recording is no longer available locally.';M.store?.save?.(state);return{ok:false,pending,networkError:false,error:new Error(pending.error)};}
     try{
       const rawText=await transcribeVoiceNote(blobRow.blob);
-      pending.status='transcribed';pending.rawText=rawText;pending.error='';M.store?.save?.(state);
-      const parsed=C.parseVoice(rawText,{session,state});parsed.context=C.now(session,new Date(pending.createdAt));parsed.mediaId=pending.mediaId;
+      pending.status='transcribed';pending.rawText=rawText;pending.notes=lastNotes;pending.error='';M.store?.save?.(state);
+      const parsed=C.parseVoice(rawText,{session,state});parsed.notes=pending.notes;parsed.context=C.now(session,new Date(pending.createdAt));parsed.mediaId=pending.mediaId;
       return{ok:true,pending,rawText,parsed};
     }catch(e){
       if(M.cloud?.networkError?.(e)){pending.status='pending';M.store?.save?.(state);return{ok:false,pending,networkError:true,error:e};}
