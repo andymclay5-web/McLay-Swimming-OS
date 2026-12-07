@@ -98,8 +98,17 @@
     const nextMedal=currentTrack.filter(s=>s.kind==='medal'&&!s.achieved).slice().sort((a,b)=>strengthOrder(a,b,c))[0]||null;
     return{course:c,pbSeconds,steps:clean,next,nextQualifying,nextFinal,nextMedal,tracks,athleteAgeNow:ageOn(ath?.date_of_birth,now)};
   }
+  // 7 Dec 2026: rankedEvents lists every result row it finds (the PB board, event history and coach results can each
+  // hold the same swim), so one event could appear two or three times -- Matthew Robertson's portal showed 400 Free twice
+  // and 400 IM three times. A pathway is one per event: keep the fastest swim for each course + distance + stroke, in
+  // the order rankedEvents gave them.
+  function bestPerEvent(rows,c){const best=new Map(),order=[];
+    for(const r of rows||[]){const k=`${text(r?.course||c).toUpperCase()}|${Number(r?.distance)}|${strokeKey(r?.stroke)}`,sec=Number(r?.seconds);if(!best.has(k)){best.set(k,r);order.push(k);continue;}
+      const cur=Number(best.get(k)?.seconds);if(Number.isFinite(sec)&&sec>0&&(!(cur>0)||sec<cur))best.set(k,r);}
+    return order.map(k=>best.get(k));}
+  P.bestPerEvent=bestPerEvent;
   function buildAthletePathways(ath,{course='',now=today()}={}){
-    const c=text(course||M.state?.settings?.pathwayCourse||M.currentSession?.()?.identity?.course||'SCM').toUpperCase(),ranked=P.rankedEvents?.(ath,M.state,c)||[],profile=M.pathway?.profile?.(ath,c)||{},eventMap=new Map((profile?.events||[]).filter(e=>e?.pb).map(e=>[`${Number(e.pb.distance)}|${strokeKey(e.pb.stroke)}`,e])),idx={standards:buildStandardsIndex(),meets:buildMeetsIndex()},events=ranked.map(r=>{const legacy=eventMap.get(`${Number(r.distance)}|${strokeKey(r.stroke)}`)||{pb:{course:r.course||c,distance:r.distance,stroke:r.stroke,result_seconds:r.seconds},qualifying:[],deeper:[]};const ladder=buildEventLadder(ath,{...legacy,distance:r.distance,stroke:r.stroke,pbSeconds:r.seconds,course:r.course||c},{course:c,now,idx});return{...r,ladder};});return{athlete:ath,course:c,events,scm:events.map(e=>({...e,steps:e.ladder.tracks.SCM})),lcm:events.map(e=>({...e,steps:e.ladder.tracks.LCM}))};
+    const c=text(course||M.state?.settings?.pathwayCourse||M.currentSession?.()?.identity?.course||'SCM').toUpperCase(),ranked=bestPerEvent(P.rankedEvents?.(ath,M.state,c)||[],c),profile=M.pathway?.profile?.(ath,c)||{},eventMap=new Map((profile?.events||[]).filter(e=>e?.pb).map(e=>[`${Number(e.pb.distance)}|${strokeKey(e.pb.stroke)}`,e])),idx={standards:buildStandardsIndex(),meets:buildMeetsIndex()},events=ranked.map(r=>{const legacy=eventMap.get(`${Number(r.distance)}|${strokeKey(r.stroke)}`)||{pb:{course:r.course||c,distance:r.distance,stroke:r.stroke,result_seconds:r.seconds},qualifying:[],deeper:[]};const ladder=buildEventLadder(ath,{...legacy,distance:r.distance,stroke:r.stroke,pbSeconds:r.seconds,course:r.course||c},{course:c,now,idx});return{...r,ladder};});return{athlete:ath,course:c,events,scm:events.map(e=>({...e,steps:e.ladder.tracks.SCM})),lcm:events.map(e=>({...e,steps:e.ladder.tracks.LCM}))};
   }
   // 16 Nov 2026 (Andy, on Matthew Callow, just turned 14: "he's not interested in opens yet he wants to know the 14 and
   // 15 age group medals and winner etc, it should all be on a big table linked to fina points with age specific and age
