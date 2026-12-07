@@ -15,6 +15,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //     full transcript (kept as evidence). Nothing is invented; names, times and numbers stay as spoken.
 //  5. (Andy: "coaches can speak frankly, Luke did a shit turn ...") the coach bullets keep the frank meaning; the same
 //     call returns swimmer_notes, the same points in positive swimmer wording, which swimmer and TV views show.
+//  6. (Andy: "the coach end can show the clean positive version too. Over time we might find the coach language
+//     changing") the clean positive version is the note everyone sees; the coach's own words are kept as evidence.
+//     action "clean_note" does the same for typed notes (spelling fixed, shorthand read for meaning).
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -257,24 +260,24 @@ async function transcribeAudio(blob: Blob, filename: string) {
 }
 
 // 7 Dec 2026: a poolside voice note becomes a few short bullet points, not the whole talk-through.
-async function voiceNoteBullets(rawText: string) {
+async function voiceNoteBullets(rawText: string, typed = false) {
   // 7 Dec 2026 (Andy: "briefer notes like it does at the meet"): same shape as the meet race notes -- what was
   // seen, then what to work on, each a few words.
-  const instruction = `A swimming coach recorded this voice note on pool deck while watching a set. Write it the way a coach jots notes on a clipboard, as brief as the coach's post-race notes.
+  const instruction = `${typed ? "A swimming coach typed this note quickly on pool deck; it may have typos, shorthand and missing punctuation -- read it for meaning and fix the spelling." : "A swimming coach recorded this voice note on pool deck while watching a set."} Write it the way a coach jots notes on a clipboard, as brief as the coach's post-race notes.
 - First, up to 3 points of what the coach saw (stroke, kick, breathing, body line, turns, pace, effort), each 3 to 8 words. Combine repeats into one point. Use the coach's meaning, shortened.
 - Then, ONLY if the coach said or plainly implied it, up to 2 points starting "Work on: ", each 3 to 8 words.
 - Lead a point with the swimmer's first name when the coach named one.
 - Keep names, times, splits, stroke rates, distances and numbers exactly as spoken. Never invent or correct a name, time or number. Drop filler and thinking aloud.
 - No headings, no bullet symbols, no full stops at the end.
 - notes are for coaches only: keep the coach's frank meaning (a "shit turn" can stay "Poor turn, no push off wall"), just shortened.
-swimmer_notes: the SAME points in the SAME order (same count as notes), rewritten for the swimmer (aged 10-18) and parents.
+swimmer_notes: the SAME points in the SAME order (same count as notes), rewritten for the swimmer (aged 10-18) and parents. This clean version is also what coaches see day to day.
 - Warm, plain NZ English, positive: each fault becomes what to do ("No push off the wall" -> "Push hard off every wall"); strengths stay strengths.
 - Talk to the swimmer as "you" when the note is about one swimmer; otherwise use first names. Keep every name, time and number exactly.
 - Never swear; never use "bad", "poor", "wrong", "shit", "terrible" or "failed". Never add a point. Keep a "Work on: " point starting "Work on: ".
 ${COACH_LINGO}`;
   const input = [
     { role: "developer", content: [{ type: "input_text", text: "You write short, faithful pool-deck coaching notes for McLay Swimming OS, plus a positive version of the same notes for the swimmer. Never add anything the coach did not say." }] },
-    { role: "user", content: [{ type: "input_text", text: `${instruction}\n\nVOICE NOTE TRANSCRIPT:\n${rawText}` }] },
+    { role: "user", content: [{ type: "input_text", text: `${instruction}\n\n${typed ? "TYPED NOTE" : "VOICE NOTE TRANSCRIPT"}:\n${rawText}` }] },
   ];
   let result;
   try { result = await openAiJson(input, TEXT_MODEL, "mclay_voice_note_bullets", BULLETS_SCHEMA); }
@@ -464,6 +467,14 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     if (body.action === "health") return jsonResponse(await healthCheck(clients.admin));
     if (body.action === "coach_ai") return jsonResponse(await coachAI(String(body.task || ""), body.payload || {}));
+    // 7 Dec 2026 (Andy: typed notes "can be rough and have misspelling"): a typed note gets the same clean, positive
+    // short version as a voice note.
+    if (body.action === "clean_note") {
+      const text = String(body.text || "").trim();
+      if (!text) throw new Error("Note text is required.");
+      const b = await voiceNoteBullets(text.slice(0, 4000), true);
+      return jsonResponse({ notes: b.notes, swimmer_notes: b.swimmer_notes, model: b.model, request_id: b.requestId });
+    }
     if (body.action === "structure_session_text") {
       const rawText = String(body.raw_text || "").trim();
       if (!rawText) throw new Error("Session text is required.");

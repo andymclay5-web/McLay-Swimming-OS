@@ -51,12 +51,12 @@ assert.match(app,/form\.append\('purpose',opts\.purpose\|\|'planned_session'\);f
 assert.match(app,/notes:Array\.isArray\(data\.notes\)\?data\.notes:\[\]/);
 const v4=fs.readFileSync('v4-correct.js','utf8');
 assert.match(v4,/M\.intake\.transcribe\(blob,'voice',\{purpose:'coach_voice_note'\}\)/,'capture voice notes ask for bullets');
-assert.match(v4,/cap\.text_content=tr\.noteText\|\|tr\.transcript;\s*cap\.transcript_text=tr\.transcript;/,'bullets shown, full transcript kept');
+assert.match(v4,/cap\.text_content=tr\.swimmerText\|\|tr\.noteText\|\|tr\.transcript;\s*cap\.original_text=tr\.swimmerText\?\(tr\.noteText\|\|tr\.transcript\):'';\s*cap\.transcript_text=tr\.transcript;/,'clean positive version shown; coach bullets and full transcript kept');
 assert.match(v4,/C\.retryUntranscribedVoice=async/,'voice notes that failed are written up on the phone that recorded them');
 assert.match(v4,/\(c\.transcript_tries\|\|0\)<3/,'never retried forever');
 const router=fs.readFileSync('engines/voice-router-av.js','utf8');
 assert.match(router,/form\.append\('purpose','coach_voice_note'\);form\.append\('file',blob,M\.intake\?\.audioName\?\.\(blob,'voice-capture'\)/);
-assert.match(router,/text_content:\(parsed\.notes\?\.length&&M\.intake\?\.bulletText\?\.\(parsed\.notes\)\)\|\|parsed\.raw,transcript_text:parsed\.raw/);
+assert.match(router,/text_content:\(parsed\.swimmerNotes\?\.length&&M\.intake\?\.bulletText\?\.\(parsed\.swimmerNotes\)\)\|\|/);
 assert.match(src,/M\.intake\?\.audioName\?\.\(blob,'meet-commentary'\)/,'meet talk-through upload named from its type too');
 // the cloud function does the same, so phones on an older build are fixed too
 const fn=fs.readFileSync('supabase/functions/transcribe-capture/index.ts','utf8');
@@ -71,9 +71,9 @@ console.log('meet names and voice notes: ok');
  assert.equal(M.forSwimmer(frank).text_content,'• Push hard off every wall');assert.equal(M.forSwimmer(frank).title,'• Push hard off every wall');
  assert.equal(frank.text_content,'• Luke poor turn, no push off wall','coach wording untouched');
  assert.equal(M.forSwimmer({text_content:'typed',swimmer_text:''}).text_content,'typed');
- assert.match(app,/'audience','note','swimmer_text'\]/,'synced to the cloud');assert.match(app,/swimmer_text:r\.swimmer_text\|\|''/,'pulled back down');
- assert.match(v4,/cap\.swimmer_text=tr\.swimmerText\|\|'';/);
+ assert.match(app,/'audience','note','swimmer_text','original_text'\]/,'synced to the cloud');assert.match(app,/swimmer_text:r\.swimmer_text\|\|''/,'pulled back down');
+ assert.match(v4,/C\.cleanNotesSweep=async/,'typed notes tidied too');assert.match(v4,/cap\.original_text=cap\.text_content;cap\.text_content=M\.intake\.bulletText\(sw\)/,'coach words kept as original_text');assert.match(v4,/!c\.from_cloud&&!c\.capture_note&&!c\.meet_race/,'only own training notes');assert.match(app,/'swimmer_text','original_text'\]/);
  for(const f of['engines/swimmer-invite-bn.js','engines/race-elements-ui.js','engines/tv-display.js'])assert.match(fs.readFileSync(f,'utf8'),/M\.forSwimmer\?M\.forSwimmer\(/,f+' uses the swimmer wording');
  assert.match(fn,/swimmer\.length !== notes\.length \|\| nums\(swimmer\) !== nums\(notes\)/,'swimmer version thrown away unless it is the same points and numbers');
- assert.match(fn,/never use "bad", "poor", "wrong", "shit"/);}
+ assert.match(fn,/never use "bad", "poor", "wrong", "shit"/);assert.match(fn,/if \(body\.action === "clean_note"\)/);}
 console.log('frank coach notes, positive swimmer wording: ok');

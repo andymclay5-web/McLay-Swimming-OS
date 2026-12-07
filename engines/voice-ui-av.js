@@ -41,7 +41,7 @@
     const {parsed,rawText,pending}=result;
     if(parsed?.intent==='capture_note'){
       const who=parsed.athlete?.full_name||(parsed.squad?`${parsed.squad} squad`:'the group');
-      confirmCapture({heard:parsed.notes?.length?parsed.notes.join(' · '):rawText,who,garbled:C.looksGarbled(rawText),
+      confirmCapture({heard:(parsed.swimmerNotes?.length?parsed.swimmerNotes:parsed.notes)?.length?(parsed.swimmerNotes?.length?parsed.swimmerNotes:parsed.notes).join(' · '):rawText,who,garbled:C.looksGarbled(rawText),
         onSave:()=>{const saved=V.captureNote(parsed);V.resolvePending(pending.id);M.toast?.(saved?.speak||'Saved.');paintPendingBadge();},
         onDiscard:()=>{V.resolvePending(pending.id);M.toast?.('Discarded — nothing saved.');paintPendingBadge();}});
       return;

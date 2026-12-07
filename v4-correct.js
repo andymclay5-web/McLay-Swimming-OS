@@ -1429,15 +1429,40 @@
     return{transcript,notes,swimmerText:(swimmerNotes.length&&swimmerNotes.length===notes.length&&M.intake.bulletText?.(swimmerNotes))||'',noteText:(notes.length&&M.intake.bulletText?.(notes))||transcript,provider:text(result?.provider||''),model:text(result?.model||'')};
   };
   C.applyVoiceTranscript=(cap,tr)=>{
-    cap.text_content=tr.noteText||tr.transcript;
+    // 7 Dec 2026 (Andy: "the coach end can show the clean positive version too"): the clean positive version is the
+    // note everyone sees; the coach's own bullets (original_text) and the full transcript are kept as evidence.
+    cap.text_content=tr.swimmerText||tr.noteText||tr.transcript;
+    cap.original_text=tr.swimmerText?(tr.noteText||tr.transcript):'';
     cap.transcript_text=tr.transcript;
     cap.transcript_notes=tr.notes||[];
-    cap.swimmer_text=tr.swimmerText||'';/* the swimmer's positive version of the same points; the coach's frank bullets stay as written */
+    cap.swimmer_text='';cap.clean_done=!!tr.swimmerText;
     cap.transcript_provider=tr.provider||null;
     cap.transcript_model=tr.model||null;
     cap.transcribed_at=now();cap.updated_at=now();
     M.store.save(M.state);
     M.cloud?.stageCapture?.(cap);
+  };
+  // 7 Dec 2026 (Andy: typed notes "can be rough and have misspelling etc"): a typed note -- and a voice note that
+  // came back without a clean version -- is tidied once it can reach the cloud: spelling fixed, positive, short. The
+  // coach's own words move to original_text (kept, never shown to swimmers). Only notes made on this phone, only
+  // training notes (never meet race notes, photo or video titles), at most 3 tries, never twice.
+  C.cleanNotesSweep=async()=>{
+    if(C._cleanRunning||!M.intake?.cleanNote||!M.store?.auth?.()?.access_token)return 0;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return 0;
+    C._cleanRunning=true;let done=0;
+    try{
+      const since=Date.now()-14*864e5;
+      const due=(M.state.captures||[]).filter(c=>['note','text','voice'].includes(String(c.capture_type||'').toLowerCase())&&!c.from_cloud&&!c.capture_note&&!c.meet_race&&text(c.text_content)&&!text(c.original_text)&&!c.clean_done&&(c.clean_tries||0)<3&&Date.parse(c.created_at||0)>since).slice(-10);
+      for(const cap of due){
+        cap.clean_tries=(cap.clean_tries||0)+1;M.store.save(M.state);
+        try{const before=text(cap.text_content),r=await M.intake.cleanNote(cap.text_content),sw=(r.swimmerNotes||[]).map(text).filter(Boolean);
+          if(!sw.length||text(cap.text_content)!==before)continue;
+          cap.original_text=cap.text_content;cap.text_content=M.intake.bulletText(sw);cap.clean_done=true;cap.updated_at=now();
+          if(cap.title&&text(cap.title)===before)cap.title=cap.text_content;
+          M.store.save(M.state);M.cloud?.stageCapture?.(cap);done++;}catch(e){}
+      }
+    }finally{C._cleanRunning=false;}
+    return done;
   };
   // 7 Dec 2026: every iPhone voice note failed to transcribe (wrong file name -- fixed in the cloud function and
   // in M.intake.transcribe). The audio was kept on the phone that recorded it, so on open that phone writes up its
@@ -1481,7 +1506,7 @@
           try{
             const tr=await C.transcribePoolsideVoice(blob);
             C.applyVoiceTranscript(cap,tr);
-            const note=mod.querySelector('#captureText');if(note)note.value=tr.noteText||tr.transcript;
+            const note=mod.querySelector('#captureText');if(note)note.value=cap.text_content;
             const names=(cap.athlete_ids||[]).map(id=>M.state.athletes?.find(a=>a.id===id)?.full_name).filter(Boolean);
             const who=names.length?names.join(' + '):'GROUP';
             status.textContent=`Voice notes saved · ${who} · ${cap.context_label||'current session'}`;
@@ -1497,7 +1522,7 @@
     };
   }
 
-  if(typeof setTimeout==='function'&&typeof document!=='undefined'){setTimeout(()=>{C.retryUntranscribedVoice().catch(()=>{});},8000);g.addEventListener?.('online',()=>{C.retryUntranscribedVoice().catch(()=>{});});}
+  if(typeof setTimeout==='function'&&typeof document!=='undefined'){const sweep=()=>{C.retryUntranscribedVoice().catch(()=>{}).then(()=>C.cleanNotesSweep()).catch(()=>{});};setTimeout(sweep,8000);const iv=setInterval(()=>{C.cleanNotesSweep().catch(()=>{});},45000);iv?.unref?.();g.addEventListener?.('online',sweep);}
 
   // ---------- Validated-base safety banner ----------
   C.renderBaseMismatch=()=>{
