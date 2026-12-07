@@ -62,5 +62,5 @@ assert.match(src,/M\.intake\?\.audioName\?\.\(blob,'meet-commentary'\)/,'meet ta
 const fn=fs.readFileSync('supabase/functions/transcribe-capture/index.ts','utf8');
 assert.match(fn,/const name = audioFilename\(blob, filename\);/);
 assert.match(fn,/if \(purpose === "coach_voice_note" && sourceType !== "photo"\)/);
-assert.match(fn,/Never invent or correct a name, time or number\./);
+assert.match(fn,/Never invent or correct a name, time or number\./);assert.match(fn,/up to 2 points starting "Work on: "/);
 console.log('meet names and voice notes: ok');
