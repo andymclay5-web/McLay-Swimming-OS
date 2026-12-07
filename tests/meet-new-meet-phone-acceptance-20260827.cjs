@@ -172,6 +172,9 @@ Heat 1 of 1 Finals Starts at 05:00 PM
 
   await page.locator(`[data-mwm-meet="${southId}"]`).click();
   await page.waitForFunction(id=>MSOS4.state.settings.currentMeetId===id,southId,{timeout:5000});
+  // 7 Dec 2026: this check fails now and then on CI only (passes locally, even with the CPU slowed 8x). On a failure,
+  // print what each meet workspace holds so the cause can be found; the assertion itself is unchanged.
+  {const dbg=await page.evaluate(()=>({sources:MSOS4.state.meetProgramBA?.sources?.length||0,ids:(MSOS4.state.meetProgramBA?.sources||[]).map(s=>s.source_id+'@'+s.meet_id),ws:Object.fromEntries(Object.entries(MSOS4.state.meetProgramBA?.meetWorkspaces||{}).map(([k,v])=>[k,{n:(v.program?.sources||[]).length,saved:v.saved_at}])),current:MSOS4.state.settings.currentMeetId,t:Math.round(performance.now())}));if(dbg.sources!==2)console.log('MEET_WS_DEBUG',JSON.stringify(dbg));}
   assert.equal(await page.evaluate(()=>MSOS4.state.meetProgramBA?.sources?.length||0),2);
   assert.equal(await page.evaluate(()=>MSOS4.state.meetOps?.races?.southProof?.notes),'south workspace note');
 
