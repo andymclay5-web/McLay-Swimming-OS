@@ -68,7 +68,7 @@ function chrome(){const s=document.querySelector('.sticky-actions');if(!s)return
   // ever remembered as training's, and if none are known the training bar is re-bound by its owner (app.js).
   for(const[k,b]of [['c',c],['e',e],['f',f]])if(typeof b?.onclick==='function'&&!b.onclick._msosMeet){trainingHandlers=trainingHandlers||{};trainingHandlers[k]=b.onclick;}
   const mark=fn=>{fn._msosMeet=true;return fn};
-  if(!meet){if(c){c.textContent='Capture';if(c.onclick?._msosMeet)c.onclick=trainingHandlers?.c||null}if(e){e.textContent='Edit';if(e.onclick?._msosMeet)e.onclick=trainingHandlers?.e||null}if(f){f.textContent='Finish';f.disabled=false;if(f.onclick?._msosMeet)f.onclick=trainingHandlers?.f||null}
+  if(!meet){if(c){c.textContent='Capture';if(c.onclick?._msosMeet)c.onclick=trainingHandlers?.c||null}if(e){e.textContent='Edit';if(e.onclick?._msosMeet)e.onclick=trainingHandlers?.e||null}if(f){f.textContent='Feedback';f.disabled=false;if(f.onclick?._msosMeet)f.onclick=trainingHandlers?.f||null}
     if([c,e,f].some(b=>b&&!b.onclick))try{M.ui?.bindSticky?.()}catch{}
     try{M.boardEngine?.paintFinishAction?.(M.currentSession?.())}catch{}return}
   const r=selected(),x=rec(r,false);s.hidden=false;s.style.gridTemplateColumns='repeat(3,1fr)';if(c){c.hidden=false;c.textContent='Capture';c.onclick=mark(()=>capture(r))}if(e){e.hidden=false;e.textContent='Race data';e.onclick=mark(()=>editRace(r))}if(f){f.hidden=false;f.textContent=x?.status==='complete'?'Race complete':'Complete race';f.disabled=x?.status==='complete';f.onclick=mark(()=>complete(r))}const u=document.querySelector('#undoBtn');if(u)u.hidden=true}

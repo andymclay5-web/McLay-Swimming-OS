@@ -73,7 +73,7 @@ assert.match(bkVerdict.reason,/needs work|under-trained/i);
 // --- Medley swimmer: Butterfly already gets plenty of work -> evidence must NOT agree -----------------------
 const flVerdict=X.evaluateStrokeChallenge(imSwimmer,imSession,'Butterfly');
 assert.equal(flVerdict.approved,false,`Butterfly already gets a full development set this week and must not be auto-approved: ${flVerdict.reason}`);
-assert.match(flVerdict.reason,/check with andy/i);
+assert.match(flVerdict.reason,/check with your coach/i);
 
 // --- Non-medley swimmer: Freestyle IS the highest-WA-points stroke -> evidence must agree -------------------
 const frVerdict=X.evaluateStrokeChallenge(frSwimmer,{identity:{course:'SCM'}},'Freestyle');
@@ -82,7 +82,7 @@ assert.equal(frVerdict.approved,true,`Freestyle is this swimmer's own highest-po
 // --- Non-medley swimmer: Backstroke has real but LOWER points -> evidence must NOT agree --------------------
 const frBkVerdict=X.evaluateStrokeChallenge(frSwimmer,{identity:{course:'SCM'}},'Backstroke');
 assert.equal(frBkVerdict.approved,false,`Backstroke scores fewer WA points than this swimmer's real #1 (Freestyle) and must not be auto-approved: ${frBkVerdict.reason}`);
-assert.match(frBkVerdict.reason,/check with andy/i);
+assert.match(frBkVerdict.reason,/check with your coach/i);
 
 // --- Non-medley swimmer: Breaststroke has NO ranked evidence at all -> evidence must NOT agree --------------
 const frNoEvidence=X.evaluateStrokeChallenge(frSwimmer,{identity:{course:'SCM'}},'Breaststroke');

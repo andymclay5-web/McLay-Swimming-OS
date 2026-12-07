@@ -15,7 +15,7 @@ const pwa=read('engines/pwa-update.js');
 assert.match(portal,/YOUR SESSION/,'swimmer session must be a first-class surface');
 assert.match(portal,/Challenge this set/);
 assert.match(portal,/Edit your version/);
-assert.match(portal,/Finish session with Andy/);
+assert.match(portal,/Finish session with your coach/);/* 7 Dec 2026: no 'Andy' on swimmer screens */
 assert.match(portal,/RPE/);
 for(const cls of ['sp-tabs','sp-session','sp-session-title','sp-chip-row','sp-session-block','sp-session-item','sp-item-actions','sp-finish','sp-modal','sp-modal-card'])assert.match(portalCss,new RegExp('\\.'+cls+'(?:\\{|[,>.:#\\s])'),`swimmer portal CSS must style ${cls}`);
 assert.match(portalHtml,/swimmer-portal\.css\?v=(20260824cw|20261103-session-detail|20261106-fri)/,'portal must load the current session stylesheet instead of a stale cached version');
