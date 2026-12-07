@@ -63,7 +63,7 @@
 
   // ---------- reports ----------
   let rState={report:null,squad:'',athleteId:''};
-  const REPORTS=[['session','This session'],['week','This week'],['season','Season so far'],['tests','Test sets'],['times','Times'],['swimmer','Per swimmer']];
+  const REPORTS=[['session','This session'],['week','This week'],['season','Season so far'],['tests','Test sets'],['times','Times'],['swimmer','Per swimmer'],['meet','Meets']];/* 7 Dec 2026: meet reports, built as soon as results arrive */
   function reportSession(){const s=M.currentSession?.();if(!s)return'<p>No session open. Open one from Today or the Board.</p>';
     let plan='';try{const v=M.sessionMethodology?.evaluate?.(s,M.state)?.plan;const b=M.sessionMethodology?.brief?.(s);if(b&&b.source!=='none')plan=`<p><b>Brief:</b> ${esc(b.sessionFocus||b.system||'')}${v?.checked?` · ${v.matches?'<span class="good-text">✓ on brief</span>':'<span class="warn-text">⚠ off brief</span>'}`:''}</p>`;}catch{}
     const caps=(M.state.captures||[]).filter(c=>c.session_id===s.id).length,ts=(M.state.timedSets||[]).filter(x=>x.session_id===s.id).length,min=minutes(s);
@@ -95,13 +95,14 @@
       <div class="hp-kpis"><span><b>${recent.length}</b>sessions · 4 wks</span><span><b>${num(recent.reduce((t,s)=>t+total(s),0))}m</b>squad metres · 4 wks</span><span><b>${t4?esc(clock(t4.result_seconds)):'—'}</b>T400 (sets targets)${t4?` · ${esc(t4.result_date||'')}`:''}</span><span><b>${caps}</b>captures</span></div>
       ${M.swimmerReport?.coachHtml?.(a,M.state)||''}<h4>Energy systems · last 4 weeks</h4>${sysHtml(recent)}${a.id?workHtml(recent,a):''}<h4>Recent results</h4>${pbs.length?pbs.map(r=>`<div class="hp-row hp-static"><span><b>${esc([E.Evidence?.distance?.(r)??r.distance,E.Evidence?.rowStroke?.(r)??r.stroke].filter(Boolean).join(' '))}</b><small>${esc(r.meet_name||r.meet||'')} · ${esc(r.result_date||r.date||'')}</small></span><span><b>${esc(clock(E.Evidence?.seconds?.(r)??r.result_seconds))}</b><small>${esc(String(E.Evidence?.course?.(r)??r.course??r.pool_course??''))}</small></span></div>`).join(''):'<p class="muted">No results loaded for this swimmer.</p>'}
       ${isOwner()?`<div class="hub-actions"><button type="button" data-hp-profile="${esc(id)}">Full swimmer profile</button></div>`:''}`;}
-  const RENDER={session:reportSession,week:reportWeek,season:reportSeason,tests:reportTests,times:reportTimes,swimmer:reportSwimmer};
+  const RENDER={session:reportSession,week:reportWeek,season:reportSeason,tests:reportTests,times:reportTimes,swimmer:reportSwimmer,meet:()=>M.meetReport?.coachHtml?.(M.state,rState.meetKey)||'<p class="muted">Meet reports are not loaded on this device.</p>'};
   function squadsList(){const set=new Set();for(const s of sessions())for(const q of s.identity?.squads||[])set.add(text(q));return[...set].sort();}
   function renderReports(host){const r=rState.report;const sq=['week','season'].includes(r);
     host.innerHTML=`<section class="page-card"><div class="hp-grid" data-hp-reports>${REPORTS.map(([k,l])=>`<button type="button" class="hp-btn${r===k?' on':''}" data-hp-report="${k}">${esc(l)}</button>`).join('')}</div>${sq?`<label class="hp-pick">Squad<select data-hp-squad><option value="">Squad…</option>${squadsList().map(q=>`<option${q===rState.squad?' selected':''}>${esc(q)}</option>`).join('')}</select></label>`:''}</section>${r?`<section class="page-card hp-out" data-hp-out="${r}">${(()=>{try{return RENDER[r]();}catch(e){return`<p class="warn-text">This report could not be built: ${esc(e.message)}</p>`;}})()}</section>`:'<p class="muted hp-pickone">Pick a report.</p>'}${isOwner()?'<section class="page-card"><div class="hub-actions"><button type="button" data-hp-engine>Full reports (squad / swimmer / pathway / evidence)</button></div></section>':''}`;
     host.querySelectorAll('[data-hp-report]').forEach(b=>b.onclick=()=>{rState.report=b.dataset.hpReport;renderReports(host);});
     host.querySelector('[data-hp-squad]')?.addEventListener('change',e=>{rState.squad=e.target.value;renderReports(host);});
     host.querySelector('[data-hp-swimmer]')?.addEventListener('change',e=>{rState.athleteId=e.target.value;renderReports(host);});
+    host.querySelector('[data-hp-meet]')?.addEventListener('change',e=>{rState.meetKey=e.target.value;renderReports(host);});
     host.querySelector('[data-hp-detail]')?.addEventListener('click',()=>M.coachLoopUI?.openHubPanel?.('session'));
     host.querySelectorAll('[data-hp-open]').forEach(b=>b.onclick=()=>{if(M.selectSession?.(b.dataset.hpOpen)!==null)M.nav?.show?.('board',{restoreScroll:false});});
     host.querySelectorAll('[data-hp-ath]').forEach(b=>b.onclick=()=>{rState.report='swimmer';rState.athleteId=b.dataset.hpAth;renderReports(host);});

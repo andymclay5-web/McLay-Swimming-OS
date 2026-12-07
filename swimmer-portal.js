@@ -162,7 +162,13 @@
       ${words?`${n.summary?`<p class="sp-race-sum">${esc(n.summary)}</p>`:''}${n.pacing?`<p class="sp-race-quiet">${esc(n.pacing)}</p>`:''}
         ${n.seen.length?`<div class="sp-race-box"><b>WHAT YOUR COACH SAW</b><ul>${n.seen.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
         ${n.focus.length?`<div class="sp-race-box job"><b>WORK ON NEXT</b><ul>${n.focus.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}`:''}`;}
-  function racing(p){const r=p.races||{},notes=r.notes||[],results=r.results||[];let h='';
+  /* 7 Dec 2026: the meet report -- every swim from the latest meet, PBs and first swims, the coach's shared race notes */
+  function meetReportCard(m){if(!m||!(m.events||[]).length)return'';const ch=e=>e.first?'<em class="sp-mr-first">first time</em>':e.pb?`<em>PB −${Math.abs(e.change).toFixed(2)}</em>`:e.change!=null?`<small>+${Math.abs(e.change).toFixed(2)}</small>`:'';
+    return `<section class="portal-card sp-meet-report"><div class="eyebrow">MEET REPORT</div><h2>${esc(m.meet?.name||'Your meet')}</h2><p class="muted">${esc([rdate(m.meet?.start),m.meet?.course].filter(Boolean).join(' · '))}</p><p>${esc(m.story||'')}</p>
+      ${m.events.map(e=>`<div class="sp-race-result"><span>${esc(e.event)} <small>${esc([e.course,e.place?`Place ${e.place}`:''].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(e.seconds))}</b>${ch(e)}</div>`).join('')}
+      ${(m.notes||[]).filter(n=>n.summary||(n.seen||[]).length).map(n=>`<div class="sp-mr-note"><b>${esc(n.event||'Race')}</b><p>${esc([n.summary,...(n.seen||[])].filter(Boolean).join(' · '))}</p></div>`).join('')}
+      ${(m.focus||[]).length?`<div class="sp-mr-focus"><b>Taking back to training</b><ul>${m.focus.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}</section>`;}
+  function racing(p){const r=p.races||{},notes=r.notes||[],results=r.results||[];let h=meetReportCard(r.meetReport);
     if(notes.length){h+=`<section class="portal-card sp-race-hero"><div class="eyebrow">LAST RACE</div>${raceNote(notes[0],true)}</section>`;
       if(notes.length>1)h+=`<section class="portal-card"><div class="eyebrow">MORE RACES</div>${notes.slice(1).map(n=>`<details class="sp-race-more"><summary><span>${esc(n.event)}<small>${esc([n.meet,rdate(n.date)].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(n.seconds))}</b></summary>${raceNote(n,false)}</details>`).join('')}</section>`;}
     if(results.length)h+=`<section class="portal-card"><div class="eyebrow">RESULTS</div><h2>Recent results</h2>${results.map(x=>`<div class="sp-race-result"><span>${esc(x.event)} <small>${esc([x.course,x.meet,rdate(x.date)].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(x.seconds))}</b>${x.best?'<em>PB</em>':''}</div>`).join('')}</section>`;

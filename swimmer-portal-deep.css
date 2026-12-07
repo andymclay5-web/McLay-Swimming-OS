@@ -179,3 +179,11 @@ body.sp-deep .sp-race-result span{flex:1;font-weight:600}
 body.sp-deep .sp-race-result small{font-weight:400;color:#9FB3C8;display:block;font-size:12.5px}
 body.sp-deep .sp-race-result b{font-family:"Space Grotesk",Inter,sans-serif;font-size:17px;font-variant-numeric:tabular-nums}
 body.sp-deep .sp-race-result em{font-style:normal;font-size:12px;font-weight:700;background:#FFB37A;color:#06101C;border-radius:999px;padding:3px 8px}
+/* 7 Dec 2026: meet report card */
+body.sp-deep .sp-meet-report .sp-race-result em{font-style:normal;font-weight:700;font-size:12.5px;color:#0B2A1A;background:#5BE49B;border-radius:8px;padding:2px 8px}
+body.sp-deep .sp-meet-report .sp-race-result em.sp-mr-first{background:#9CC3FF;color:#0A1E3D}
+body.sp-deep .sp-meet-report .sp-race-result>small{display:inline;color:#9FB3C8}
+body.sp-deep .sp-mr-note{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#0E1D31}
+body.sp-deep .sp-mr-note p{margin:4px 0 0;color:#D6E2EE;font-size:14px}
+body.sp-deep .sp-mr-focus{margin-top:12px}
+body.sp-deep .sp-mr-focus ul{margin:6px 0 0;padding-left:18px}

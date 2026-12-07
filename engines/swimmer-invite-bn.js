@@ -127,6 +127,7 @@ function safeRaces(a){const R=M.raceElements,out={notes:[],results:[]};if(!R)ret
       seconds:Number(m.official_result_seconds)||said||null,official:!!Number(m.official_result_seconds),place:m.official_place||null,splits:rows,rate:text(m.stroke_rate),
       summary:shared?text(sum.summary):'',pacing:shared?text(sum.pacing):'',seen:shared?tx(sum.technique):[],focus:shared?tx(sum.focus):[],shared});}
   out.notes.sort((x,y)=>y.at.localeCompare(x.at));out.notes=out.notes.slice(0,12);
+  /* 7 Dec 2026: the swimmer's latest meet report, there as soon as results arrive (the payload republishes when results change) */try{out.meetReport=M.meetReport?.forSwimmer?.(a,M.state)||null;}catch{out.meetReport=null;}
   try{out.results=(R.recentRaces?.(a,{weeks:26,state:M.state})||[]).slice(0,20).map(r=>({event:`${r.distance} ${r.stroke}`,course:r.course||'',seconds:Number(r.seconds),meet:text(r.meet),date:r.date||'',best:r.change!=null&&r.change<0,change:r.change}));}catch{}
   return out;}
 function safeMeet(a){return(M.state.meetEntries||[]).filter(x=>String(x.athlete_id||x.athleteId||'')===String(a.id)).slice(-20).map(x=>({event:x.event_name||x.event||`${x.distance||''} ${x.stroke||''}`,meet:x.meet_name||x.meet||'',date:x.meet_date||x.date||'',seed_seconds:Number(x.seed_seconds||x.seedTimeSeconds)||null,status:x.status||''}));}
