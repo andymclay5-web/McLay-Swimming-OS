@@ -99,6 +99,7 @@ jobs:
           node tests/swimmer-racing-tab-20261207.cjs
           node tests/swimmer-positive-wording-20261207.cjs
           node tests/meet-names-and-voice-notes-20261207.cjs
+          node tests/video-recorder-in-app-20261207.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js
