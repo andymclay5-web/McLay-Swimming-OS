@@ -56,7 +56,7 @@
   // coach never got to Save/Discard -- app killed, tab closed) is re-shown rather than silently vanishing;
   // anything still waiting on a connection gets one retry pass. Both are additive to the manual Talk
   // button flow and never block it.
-  function drainAwaitingReview(){const[next]=V.awaitingReview();if(!next)return;const session=M.currentSession?.()||null;const parsed=C.parseVoice(next.rawText,{session});parsed.context=C.now(session,new Date(next.createdAt));parsed.mediaId=next.mediaId;parsed.notes=next.notes||[];handleTranscribed({parsed,rawText:next.rawText,pending:next});}
+  function drainAwaitingReview(){const[next]=V.awaitingReview();if(!next)return;const session=M.currentSession?.()||null;const parsed=C.parseVoice(next.rawText,{session});parsed.context=C.now(session,new Date(next.createdAt));parsed.mediaId=next.mediaId;parsed.notes=next.notes||[];parsed.swimmerNotes=next.swimmerNotes||[];handleTranscribed({parsed,rawText:next.rawText,pending:next});}
   function paintPendingBadge(){
     const voice=document.querySelector('[data-sticky-voice]');if(!voice)return;
     const s=V.pendingSummary();voice.dataset.avPending=s.total?String(s.total):'';voice.dataset.avPendingFailed=s.failed?'1':'';

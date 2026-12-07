@@ -13,6 +13,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //     every iPhone voice note was refused (400). The upload is now renamed from its real type before it is sent.
 //  4. purpose "coach_voice_note" returns `notes`: a few short bullet points of what the coach observed, alongside the
 //     full transcript (kept as evidence). Nothing is invented; names, times and numbers stay as spoken.
+//  5. (Andy: "coaches can speak frankly, Luke did a shit turn ...") the coach bullets keep the frank meaning; the same
+//     call returns swimmer_notes, the same points in positive swimmer wording, which swimmer and TV views show.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -111,7 +113,7 @@ const VOICE_DATA_SCHEMA = {
 };
 const SESSION_RESPONSE_SCHEMA = {type:"object",additionalProperties:false,required:["raw_text","structured_blocks","structured_data"],properties:{raw_text:{type:"string"},structured_blocks:BLOCK_SCHEMA,structured_data:SESSION_DATA_SCHEMA}};
 const NOTE_RESPONSE_SCHEMA = {type:"object",additionalProperties:false,required:["raw_text","structured_blocks","structured_data"],properties:{raw_text:{type:"string"},structured_blocks:BLOCK_SCHEMA,structured_data:VOICE_DATA_SCHEMA}};
-const BULLETS_SCHEMA = {type:"object",additionalProperties:false,required:["notes"],properties:{notes:{type:"array",items:{type:"string"}}}};
+const BULLETS_SCHEMA = {type:"object",additionalProperties:false,required:["notes","swimmer_notes"],properties:{notes:{type:"array",items:{type:"string"}},swimmer_notes:{type:"array",items:{type:"string"}}}};
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -264,9 +266,14 @@ async function voiceNoteBullets(rawText: string) {
 - Lead a point with the swimmer's first name when the coach named one.
 - Keep names, times, splits, stroke rates, distances and numbers exactly as spoken. Never invent or correct a name, time or number. Drop filler and thinking aloud.
 - No headings, no bullet symbols, no full stops at the end.
+- notes are for coaches only: keep the coach's frank meaning (a "shit turn" can stay "Poor turn, no push off wall"), just shortened.
+swimmer_notes: the SAME points in the SAME order (same count as notes), rewritten for the swimmer (aged 10-18) and parents.
+- Warm, plain NZ English, positive: each fault becomes what to do ("No push off the wall" -> "Push hard off every wall"); strengths stay strengths.
+- Talk to the swimmer as "you" when the note is about one swimmer; otherwise use first names. Keep every name, time and number exactly.
+- Never swear; never use "bad", "poor", "wrong", "shit", "terrible" or "failed". Never add a point. Keep a "Work on: " point starting "Work on: ".
 ${COACH_LINGO}`;
   const input = [
-    { role: "developer", content: [{ type: "input_text", text: "You write short, faithful pool-deck coaching notes for McLay Swimming OS. Never add anything the coach did not say." }] },
+    { role: "developer", content: [{ type: "input_text", text: "You write short, faithful pool-deck coaching notes for McLay Swimming OS, plus a positive version of the same notes for the swimmer. Never add anything the coach did not say." }] },
     { role: "user", content: [{ type: "input_text", text: `${instruction}\n\nVOICE NOTE TRANSCRIPT:\n${rawText}` }] },
   ];
   let result;
@@ -275,8 +282,13 @@ ${COACH_LINGO}`;
     if (!TEXT_FALLBACK_MODEL || TEXT_FALLBACK_MODEL === TEXT_MODEL) throw error;
     result = await openAiJson(input, TEXT_FALLBACK_MODEL, "mclay_voice_note_bullets", BULLETS_SCHEMA);
   }
-  const notes = (result.payload?.notes || []).map((n: unknown) => String(n || "").replace(/^[\s•\-*]+/, "").trim()).filter(Boolean).slice(0, 6);
-  return { notes, requestId: result.requestId, model: result.model };
+  const tidy = (list: unknown) => (Array.isArray(list) ? list : []).map((n: unknown) => String(n || "").replace(/^[\s•\-*]+/, "").trim()).filter(Boolean).slice(0, 6);
+  const notes = tidy(result.payload?.notes);
+  let swimmer = tidy(result.payload?.swimmer_notes);
+  // The swimmer version is used only when it is the same points: same count, same numbers, no harsh words.
+  const nums = (list: string[]) => (list.join(" ").match(/\d+(?:[.:]\d+)*/g) || []).sort().join(",");
+  if (swimmer.length !== notes.length || nums(swimmer) !== nums(notes) || /\b(shit|crap|bad|poor|wrong|terrible|failed|useless|lazy)\b/i.test(swimmer.join(" "))) swimmer = [];
+  return { notes, swimmer_notes: swimmer, requestId: result.requestId, model: result.model };
 }
 
 function bytesToBase64(bytes: Uint8Array) {
@@ -423,10 +435,11 @@ Deno.serve(async (req: Request) => {
       if (purpose === "coach_voice_note" && sourceType !== "photo") {
         const audio = await transcribeAudio(file, file.name);
         let notes: string[] = [];
+        let swimmerNotes: string[] = [];
         let model = audio.model;
-        try { const b = await voiceNoteBullets(audio.text); notes = b.notes; model = `${audio.model} + ${b.model}`; }
+        try { const b = await voiceNoteBullets(audio.text); notes = b.notes; swimmerNotes = b.swimmer_notes; model = `${audio.model} + ${b.model}`; }
         catch (error) { console.warn("Bullet notes failed; returning transcript only", error); }
-        return jsonResponse({ raw_text: audio.text, notes, structured_blocks: [], structured_data: {}, provider: "openai", model, request_id: audio.requestId });
+        return jsonResponse({ raw_text: audio.text, notes, swimmer_notes: swimmerNotes, structured_blocks: [], structured_data: {}, provider: "openai", model, request_id: audio.requestId });
       }
       let rawText = "";
       let result: { payload: any; requestId: string; model: string };

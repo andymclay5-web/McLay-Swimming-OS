@@ -1425,13 +1425,14 @@
     const result=await M.intake.transcribe(blob,'voice',{purpose:'coach_voice_note'});
     const transcript=text(result?.rawText||result?.raw_text||'');
     if(!transcript)throw new Error('No transcript returned.');
-    const notes=(result?.notes||[]).map(text).filter(Boolean);
-    return{transcript,notes,noteText:(notes.length&&M.intake.bulletText?.(notes))||transcript,provider:text(result?.provider||''),model:text(result?.model||'')};
+    const notes=(result?.notes||[]).map(text).filter(Boolean),swimmerNotes=(result?.swimmerNotes||[]).map(text).filter(Boolean);
+    return{transcript,notes,swimmerText:(swimmerNotes.length&&swimmerNotes.length===notes.length&&M.intake.bulletText?.(swimmerNotes))||'',noteText:(notes.length&&M.intake.bulletText?.(notes))||transcript,provider:text(result?.provider||''),model:text(result?.model||'')};
   };
   C.applyVoiceTranscript=(cap,tr)=>{
     cap.text_content=tr.noteText||tr.transcript;
     cap.transcript_text=tr.transcript;
     cap.transcript_notes=tr.notes||[];
+    cap.swimmer_text=tr.swimmerText||'';/* the swimmer's positive version of the same points; the coach's frank bullets stay as written */
     cap.transcript_provider=tr.provider||null;
     cap.transcript_model=tr.model||null;
     cap.transcribed_at=now();cap.updated_at=now();
