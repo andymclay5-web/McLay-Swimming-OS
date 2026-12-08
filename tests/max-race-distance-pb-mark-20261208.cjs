@@ -3,6 +3,7 @@
 // 100 #1 max on 3.30" -- TIMES opened with every swimmer's stroke and no times: "Why no times showing"). A MAX swim of
 // a whole race distance shows the swimmer's PB for it as the mark; part distances, kick, drill, underwater and
 // equipment MAX work stay untimed.
+// Andy, 9 Dec: "Let's go 1.7 across the board" -- push start = PB + 1.7s.
 // Andy, same night: "We need to take into account push start, it's only from a dive if dive or dive start is mentioned".
 const assert=require('node:assert/strict');const{chromium}=require('playwright');
 const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
@@ -18,8 +19,8 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     const all=[];const walk=xs=>{for(const x of xs||[]){if(x.kind==='set')all.push(x);walk(x.items);}};walk(s.blocks.flatMap(bl=>bl.items||[]));
     const at=re=>all.find(x=>re.test(x.raw||''));const t=it=>E.Coordinator.prescription(s,it,a,M.state).target;
     return{total:M.parser.totalDistance?.(s)??null,m50:t(at(/^50 #1 max @/i)),dive:t(at(/max dive/i)),m100:t(at(/^100 #1 max/i)),bands:t(at(/bands only max/i)).status,tiny:t(at(/12\.5/)).status,kick:t(at(/kick max/i)).status,uw:t(at(/under water/i)).status};});
-  assert.equal(r.m50.status,'ok',JSON.stringify(r.m50));assert.ok(r.m50.seconds>26.5&&r.m50.seconds<30,'push start: slower than the dive PB '+r.m50.seconds);assert.match(r.m50.source,/push/);
-  assert.equal(r.m100.status,'ok',JSON.stringify(r.m100));assert.ok(r.m100.seconds>57.8&&r.m100.seconds<62,'push start 100 '+r.m100.seconds);assert.match(r.m100.source,/push/);
+  assert.equal(r.m50.status,'ok',JSON.stringify(r.m50));assert.equal(r.m50.seconds,28.2,'push start: PB + 1.7');assert.match(r.m50.source,/push/);
+  assert.equal(r.m100.status,'ok',JSON.stringify(r.m100));assert.equal(r.m100.seconds,59.5,'push start 100: PB + 1.7');assert.match(r.m100.source,/push/);
   assert.equal(r.dive.status,'ok',JSON.stringify(r.dive));assert.equal(r.dive.seconds,26.5,'dive start written: the PB itself');assert.match(r.dive.source,/dive/);
   for(const k of ['bands','tiny','kick','uw'])assert.notEqual(r[k],'ok',`${k} MAX work stays untimed`);
   assert.deepEqual(errors,[],errors.join('\n'));console.log('MAX_RACE_DISTANCE_PB_MARK_PASS');
