@@ -47,6 +47,6 @@ assert.match(R.coachHtml(state),/2026 Jasi Christmas Cracker/);
 // wired in: Hub report, swimmer payload, portal, loaded and cached
 assert.match(fs.readFileSync('engines/hub-panels.js','utf8'),/\['meet','Meets'\]/);
 assert.match(fs.readFileSync('engines/swimmer-invite-bn.js','utf8'),/out\.meetReport=M\.meetReport\?\.forSwimmer\?\.\(a,M\.state\)/);
-assert.match(fs.readFileSync('swimmer-portal.js','utf8'),/let h=meetReportCard\(r\.meetReport\);/);
+assert.match(fs.readFileSync('swimmer-portal.js','utf8'),/let h=freshResultsCard\(p\)\+meetReportCard\(r\.meetReport\);/);
 assert.match(fs.readFileSync('index.html','utf8'),/engines\/meet-report\.js\?v=/);assert.match(fs.readFileSync('sw.js','utf8'),/engines\/meet-report\.js\?v=/);
 console.log('meet report auto: ok');

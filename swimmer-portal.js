@@ -168,7 +168,22 @@
       ${m.events.map(e=>`<div class="sp-race-result"><span>${esc(e.event)} <small>${esc([e.course,e.place?`Place ${e.place}`:''].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(e.seconds))}</b>${ch(e)}</div>`).join('')}
       ${(m.notes||[]).filter(n=>n.summary||(n.seen||[]).length).map(n=>`<div class="sp-mr-note"><b>${esc(n.event||'Race')}</b><p>${esc([n.summary,...(n.seen||[])].filter(Boolean).join(' · '))}</p></div>`).join('')}
       ${(m.focus||[]).length?`<div class="sp-mr-focus"><b>Taking back to training</b><ul>${m.focus.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}</section>`;}
-  function racing(p){const r=p.races||{},notes=r.notes||[],results=r.results||[];let h=meetReportCard(r.meetReport);
+  /* 8 Dec 2026: the page keeps itself current without the coach's phone -- official results that reached the cloud
+     after this page was last put together come back with the snapshot (scoped to this swimmer on the server) and
+     show here straight away. A PB is a swim faster than the best on this page and any earlier new swim of the same
+     event and course; a first swim in an event is not called a PB. */
+  function freshResults(p){const snap=typeof SNAP==='undefined'?null:SNAP,list=(snap?.fresh_results||[]).filter(x=>x&&Number(x.seconds)>0);if(!list.length)return[];
+    const best=new Map();for(const e of (p.performance?.events||[]))if(e?.key&&Number(e.seconds)>0)best.set(e.key,Number(e.seconds));
+    const asc=[...list].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||Number(b.seconds)-Number(a.seconds));
+    for(const x of asc){const k=`${x.course}|${x.distance}|${x.stroke}`,b=best.get(k);x.event=`${x.distance} ${x.stroke}`;
+      if(b==null){x.first=true;best.set(k,Number(x.seconds));}else{x.change=Number(x.seconds)-b;x.pb=x.change<0;if(x.pb)best.set(k,Number(x.seconds));}}
+    return list;}
+  function freshResultsCard(p){const list=freshResults(p);if(!list.length)return'';const groups=[];
+    for(const x of list){let g=groups.find(m=>m.meet===x.meet);if(!g){g={meet:x.meet,dates:[],rows:[]};groups.push(g);}g.rows.push(x);if(x.date)g.dates.push(x.date);}
+    const ch=e=>e.first?'<em class="sp-mr-first">first time</em>':e.pb?`<em>PB −${Math.abs(e.change).toFixed(2)}</em>`:e.change!=null?`<small>+${Math.abs(e.change).toFixed(2)}</small>`:'';
+    return groups.map(g=>{const pbs=g.rows.filter(x=>x.pb).length,d=[...g.dates].sort();return `<section class="portal-card sp-meet-report sp-fresh"><div class="eyebrow">NEW RESULTS</div><h2>${esc(g.meet||'Your latest swims')}</h2><p class="muted">${esc([d.length?rdate(d[0]):'',g.rows[0]?.course].filter(Boolean).join(' · '))}</p>${pbs?`<p>${pbs} PB${pbs>1?'s':''}.</p>`:''}
+      ${g.rows.map(e=>`<div class="sp-race-result"><span>${esc(e.event)} <small>${esc([e.round,e.place?`Place ${e.place}`:''].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(e.seconds))}</b>${ch(e)}</div>`).join('')}</section>`;}).join('');}
+  function racing(p){const r=p.races||{},notes=r.notes||[],results=r.results||[];let h=freshResultsCard(p)+meetReportCard(r.meetReport);
     if(notes.length){h+=`<section class="portal-card sp-race-hero"><div class="eyebrow">LAST RACE</div>${raceNote(notes[0],true)}</section>`;
       if(notes.length>1)h+=`<section class="portal-card"><div class="eyebrow">MORE RACES</div>${notes.slice(1).map(n=>`<details class="sp-race-more"><summary><span>${esc(n.event)}<small>${esc([n.meet,rdate(n.date)].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(n.seconds))}</b></summary>${raceNote(n,false)}</details>`).join('')}</section>`;}
     if(results.length)h+=`<section class="portal-card"><div class="eyebrow">RESULTS</div><h2>Recent results</h2>${results.map(x=>`<div class="sp-race-result"><span>${esc(x.event)} <small>${esc([x.course,x.meet,rdate(x.date)].filter(Boolean).join(' · '))}</small></span><b>${esc(rclock(x.seconds))}</b>${x.best?'<em>PB</em>':''}</div>`).join('')}</section>`;

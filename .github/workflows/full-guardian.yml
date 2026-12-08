@@ -94,10 +94,13 @@ jobs:
           node tests/sync-refused-visible-20261206.cjs
           node tests/working-on-meet-race-clean-20261207.cjs
           node tests/roll-delivered-and-swimmer-report-20261207.cjs
+          node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
           node tests/portal-data-fixes-20261207.cjs
           node tests/swimmer-racing-tab-20261207.cjs
+          node tests/swimmer-fresh-results-20261208.cjs
+          node tests/race-main-sets-only-20261208.cjs
           node tests/swimmer-positive-wording-20261207.cjs
           node tests/meet-names-and-voice-notes-20261207.cjs
           node tests/video-recorder-in-app-20261207.cjs

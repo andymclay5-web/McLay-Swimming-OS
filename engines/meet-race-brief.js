@@ -21,7 +21,10 @@
   const DAY=864e5;
   function dateOf(s){return t(s?.identity?.date||s?.date||'')}
   function short(d){const x=new Date(`${d}T12:00:00`);return Number.isFinite(x.getTime())?x.toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'}):d}
-  function items(s){const out=[];for(const b of s?.blocks||[])for(const it of b?.items||[]){const raw=t(it?.raw||it?.text||'');if(raw)out.push({raw,block:t(b?.title||b?.type||''),stroke:t(it?.stroke||'')})}return out}
+  /* 8 Dec 2026 (Andy: racing links to the relevant main sets, never warm-up or total metres): only main-set lines
+     count as the training behind a race. */
+  const isMain=b=>/^main/i.test(t(b?.type||''))||/\bmain\b/i.test(t(b?.title||''));
+  function items(s){const out=[];for(const b of s?.blocks||[]){if(!isMain(b))continue;for(const it of b?.items||[]){const raw=t(it?.raw||it?.text||'');if(raw)out.push({raw,block:t(b?.title||b?.type||''),stroke:t(it?.stroke||'')})}}return out}
   // 6 Dec 2026 (Andy: "I'm just seeing the whole transcription ... I just need to see the notes from the transcription
   // there. Brief summary, bullet points, what am I working on, boom, boom, boom"). A race note becomes up to 3 short
   // points: the summary's "seen"/"work on" points when the race has been written up, otherwise the sentences that are

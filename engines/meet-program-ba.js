@@ -123,7 +123,9 @@
       const sm=k=>Number(d.strokes?.[k]?.metres||0),im=sm('IM');stroke+=st==='IM'?im:sm(st)+im/4;rp+=Number(d.systems?.['Race pace']?.metres||0);speed+=Number(d.systems?.['Speed / Max']?.metres||0);}
     const out={n,total,stroke,rp,speed,st};loadCache.set(key,out);return out;}
   function loadText(l){if(!l)return'';if(!l.n)return'No sessions on the Roll for the last 4 weeks on this phone';const st=l.st==='IM'?'IM':l.st.replace(/stroke$/i,'').replace('Butterfly','Fly').replace('Freestyle','Free');
-    return `4 wks: ${l.n} sessions · ${km(l.total)} · ${st} ${km(l.stroke)}${l.st!=='IM'?' incl. IM':''} · race pace ${km(l.rp)} · speed ${km(l.speed)}`;}
+    /* 8 Dec 2026 (Andy: racing links to the relevant main sets, never warm-up or total metres): race pace and speed
+       work only -- total and stroke metres include warm-up and say nothing about this race. */
+    return `4 wks: ${l.n} sessions · race pace ${km(l.rp)} · speed ${km(l.speed)}`;}
   // What the coaches saw travels with the team: each coach's notes for a race go out as one capture (cloud: captures,
   // athlete + meet race in its note), so every coach at the meet sees them and they stay on the swimmer's record.
   const me=()=>{try{return M.teamAccess?.actor?.()||{role:'owner',name:''}}catch{return{role:'owner',name:''}}};
