@@ -50,7 +50,8 @@
     for(const course of ['SCM','LCM']){try{const lad=M.performanceEngine?.pathwayLadderForEvent?.(a,{distance:Number(distance),stroke},{course});for(const s of (lad?.tracks?.[course]||[])){if(!(Number(s.seconds)>0))continue;out.push({distance:Number(distance),stroke,course,label:G.friendly(s.displayLabel||s.label),source:text(s.displayLabel||s.label),kind:s.kind,seconds:Number(s.seconds),targetDate:s.targetDate||null,achieved:!!s.achieved});}}catch{}}
     const seen=new Set();return out.filter(c=>{const k=`${c.course}|${c.label}|${c.seconds.toFixed(2)}`;if(seen.has(k))return false;seen.add(k);return true;}).sort((x,y)=>x.course.localeCompare(y.course)||y.seconds-x.seconds);};
   // the swimmer's own goals (set on their page): active first, retired ones left out
-  G.own=athleteId=>{const r=(M.state.swimmerOwnGoals||{})[athleteId];if(!r)return{goals:[],comments:{}};return{goals:(r.goals||[]).filter(x=>x&&x.status!=='retired').sort((x,y)=>(x.status==='achieved')-(y.status==='achieved')),comments:r.comments||{}};};
+  const shown=x=>!!x&&x.status!=='retired';
+  G.own=athleteId=>{const r=(M.state.swimmerOwnGoals||{})[athleteId];if(!r)return{goals:[],comments:{}};return{goals:(r.goals||[]).filter(shown).sort((x,y)=>(x.status==='achieved')-(y.status==='achieved')),comments:r.comments||{}};};
   // a coach's comment on one of them -- straight to the cloud (the comment function checks the coach can see the swimmer)
   G.comment=async(athleteId,goalId,comment)=>{const c=C();if(!c?.ready?.())throw new Error('Needs a connection to send');
     const out=await c.fetch('/rest/v1/rpc/msos_coach_goal_comment',{method:'POST',body:JSON.stringify({p_athlete_id:athleteId,p_goal_id:goalId,p_comment:text(comment),p_by:who()})});
