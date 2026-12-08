@@ -18,6 +18,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //  6. (Andy: "the coach end can show the clean positive version too. Over time we might find the coach language
 //     changing") the clean positive version is the note everyone sees; the coach's own words are kept as evidence.
 //     action "clean_note" does the same for typed notes (spelling fixed, shorthand read for meaning).
+//  7. (Andy, 8 Dec: talk on the Board mid-set) a voice note also returns `swimmers` (each named swimmer with the swim
+//     times called for them) and `stroke_rates` ("stroke rate Ava, one, two, three" timed from the audio itself).
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -116,7 +118,7 @@ const VOICE_DATA_SCHEMA = {
 };
 const SESSION_RESPONSE_SCHEMA = {type:"object",additionalProperties:false,required:["raw_text","structured_blocks","structured_data"],properties:{raw_text:{type:"string"},structured_blocks:BLOCK_SCHEMA,structured_data:SESSION_DATA_SCHEMA}};
 const NOTE_RESPONSE_SCHEMA = {type:"object",additionalProperties:false,required:["raw_text","structured_blocks","structured_data"],properties:{raw_text:{type:"string"},structured_blocks:BLOCK_SCHEMA,structured_data:VOICE_DATA_SCHEMA}};
-const BULLETS_SCHEMA = {type:"object",additionalProperties:false,required:["notes","swimmer_notes"],properties:{notes:{type:"array",items:{type:"string"}},swimmer_notes:{type:"array",items:{type:"string"}}}};
+const BULLETS_SCHEMA = {type:"object",additionalProperties:false,required:["notes","swimmer_notes","swimmers"],properties:{notes:{type:"array",items:{type:"string"}},swimmer_notes:{type:"array",items:{type:"string"}},swimmers:{type:"array",items:{type:"object",additionalProperties:false,required:["name","times_seconds"],properties:{name:{type:"string"},times_seconds:{type:"array",items:{type:"number"}}}}}}};
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -259,6 +261,42 @@ async function transcribeAudio(blob: Blob, filename: string) {
   return result;
 }
 
+// 8 Dec 2026 (Andy: "stroke rate William, one, two, three on his hand hits ... time those three strokes to give me a
+// strokes per minute number"). The words are not what matters, their timing is: the audio is read again with a
+// timestamp on every word, and the rate is worked out from when the coach said the first and last count. Each count
+// marks one hand hit of the same hand, i.e. one stroke cycle, so 3 counts = 2 cycles. Kept only when it is a believable
+// swimming rate (15-90 cycles a minute); otherwise nothing is reported rather than a wrong number.
+const COUNT_WORDS: Record<string, number> = { one: 1, won: 1, "1": 1, two: 2, to: 2, too: 2, "2": 2, three: 3, tree: 3, "3": 3, four: 4, for: 4, "4": 4, five: 5, "5": 5, six: 6, "6": 6 };
+async function strokeRates(blob: Blob, filename: string) {
+  if (!OPENAI_KEY) return [];
+  const form = new FormData();
+  form.append("file", blob, audioFilename(blob, filename));
+  form.append("model", "whisper-1");
+  form.append("response_format", "verbose_json");
+  form.append("timestamp_granularities[]", "word");
+  const response = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { "Authorization": `Bearer ${OPENAI_KEY}` }, body: form });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !Array.isArray(data?.words)) return [];
+  const words = data.words.map((w: any) => ({ w: String(w.word || "").toLowerCase().replace(/[^a-z0-9]/g, ""), start: Number(w.start) })).filter((w: any) => w.w && Number.isFinite(w.start));
+  return strokeRatesFromWords(words);
+}
+function strokeRatesFromWords(words: { w: string; start: number }[]) {
+  const out: { name: string; rate: number; counts: number; seconds: number }[] = [];
+  for (let i = 0; i < words.length - 1; i++) {
+    if (!(words[i].w === "stroke" && /^rates?$/.test(words[i + 1].w))) continue;
+    let j = i + 2; const name: string[] = [];
+    while (j < words.length && COUNT_WORDS[words[j].w] !== 1 && name.length < 3) { name.push(words[j].w); j++; }
+    const hits: number[] = []; let want = 1;
+    while (j < words.length && COUNT_WORDS[words[j].w] === want) { hits.push(words[j].start); want++; j++; }
+    if (hits.length >= 3) {
+      const span = hits[hits.length - 1] - hits[0], rate = span > 0 ? (hits.length - 1) * 60 / span : 0;
+      if (rate >= 15 && rate <= 90) out.push({ name: name.join(" "), rate: Math.round(rate * 10) / 10, counts: hits.length, seconds: Math.round(span * 100) / 100 });
+    }
+    i = Math.max(i, j - 1);
+  }
+  return out;
+}
+
 // 7 Dec 2026: a poolside voice note becomes a few short bullet points, not the whole talk-through.
 async function voiceNoteBullets(rawText: string, typed = false) {
   // 7 Dec 2026 (Andy: "briefer notes like it does at the meet"): same shape as the meet race notes -- what was
@@ -274,6 +312,7 @@ swimmer_notes: the SAME points in the SAME order (same count as notes), rewritte
 - Warm, plain NZ English, positive: each fault becomes what to do ("No push off the wall" -> "Push hard off every wall"); strengths stay strengths.
 - Talk to the swimmer as "you" when the note is about one swimmer; otherwise use first names. Keep every name, time and number exactly.
 - Never swear; never use "bad", "poor", "wrong", "shit", "terrible" or "failed". Never add a point. Keep a "Work on: " point starting "Work on: ".
+swimmers: every swimmer the coach named, as said (first name is fine), with the swim TIMES the coach called for them in seconds, in order ("William 1:05, 1:04" -> times_seconds [65, 64]; "32.5" -> 32.5). Only clock times of swims -- never stroke counts, stroke-rate counting ("one, two, three"), distances, reps or send-offs. A named swimmer with no time gets times_seconds []. Never invent a name or a time.
 ${COACH_LINGO}`;
   const input = [
     { role: "developer", content: [{ type: "input_text", text: "You write short, faithful pool-deck coaching notes for McLay Swimming OS, plus a positive version of the same notes for the swimmer. Never add anything the coach did not say." }] },
@@ -291,7 +330,8 @@ ${COACH_LINGO}`;
   // The swimmer version is used only when it is the same points: same count, same numbers, no harsh words.
   const nums = (list: string[]) => (list.join(" ").match(/\d+(?:[.:]\d+)*/g) || []).sort().join(",");
   if (swimmer.length !== notes.length || nums(swimmer) !== nums(notes) || /\b(shit|crap|bad|poor|wrong|terrible|failed|useless|lazy)\b/i.test(swimmer.join(" "))) swimmer = [];
-  return { notes, swimmer_notes: swimmer, requestId: result.requestId, model: result.model };
+  const swimmers = (Array.isArray(result.payload?.swimmers) ? result.payload.swimmers : []).map((s: any) => ({ name: String(s?.name || "").trim(), times_seconds: (Array.isArray(s?.times_seconds) ? s.times_seconds : []).map(Number).filter((t: number) => t > 5 && t < 3600) })).filter((s: any) => s.name).slice(0, 20);
+  return { notes, swimmer_notes: swimmer, swimmers, requestId: result.requestId, model: result.model };
 }
 
 function bytesToBase64(bytes: Uint8Array) {
@@ -439,10 +479,14 @@ Deno.serve(async (req: Request) => {
         const audio = await transcribeAudio(file, file.name);
         let notes: string[] = [];
         let swimmerNotes: string[] = [];
+        let swimmers: any[] = [];
+        let rates: any[] = [];
         let model = audio.model;
-        try { const b = await voiceNoteBullets(audio.text); notes = b.notes; swimmerNotes = b.swimmer_notes; model = `${audio.model} + ${b.model}`; }
-        catch (error) { console.warn("Bullet notes failed; returning transcript only", error); }
-        return jsonResponse({ raw_text: audio.text, notes, swimmer_notes: swimmerNotes, structured_blocks: [], structured_data: {}, provider: "openai", model, request_id: audio.requestId });
+        const [bullets, sr] = await Promise.allSettled([voiceNoteBullets(audio.text), /stroke\s*rate/i.test(audio.text) ? strokeRates(file, file.name) : Promise.resolve([])]);
+        if (bullets.status === "fulfilled") { notes = bullets.value.notes; swimmerNotes = bullets.value.swimmer_notes; swimmers = bullets.value.swimmers; model = `${audio.model} + ${bullets.value.model}`; }
+        else console.warn("Bullet notes failed; returning transcript only", bullets.reason);
+        if (sr.status === "fulfilled") rates = sr.value; else console.warn("Stroke rate timing failed", sr.reason);
+        return jsonResponse({ raw_text: audio.text, notes, swimmer_notes: swimmerNotes, swimmers, stroke_rates: rates, structured_blocks: [], structured_data: {}, provider: "openai", model, request_id: audio.requestId });
       }
       let rawText = "";
       let result: { payload: any; requestId: string; model: string };

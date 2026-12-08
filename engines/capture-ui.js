@@ -48,7 +48,7 @@
   }
   document.addEventListener('click',e=>{const b=e.target.closest?.('[data-msos-capture]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();openEvidence(b.dataset.msosCapture);},true);
 
-  const applyDeckChrome=()=>{const sticky=document.querySelector('.sticky-actions');if(!sticky)return;const cap=sticky.querySelector('[data-sticky-note]'),voice=sticky.querySelector('[data-sticky-voice]'),video=sticky.querySelector('[data-sticky-video]');if(cap)cap.textContent='Capture';if(voice)voice.hidden=true;if(video)video.hidden=true;sticky.style.gridTemplateColumns='repeat(3,1fr)';};
+  const applyDeckChrome=()=>{const sticky=document.querySelector('.sticky-actions');if(!sticky)return;const cap=sticky.querySelector('[data-sticky-note]'),voice=sticky.querySelector('[data-sticky-voice]'),video=sticky.querySelector('[data-sticky-video]');if(cap)cap.textContent='Capture';/* 8 Dec 2026 (Andy: "a button on the board where you can just push and talk"): Talk is back on the Board beside Capture */if(voice){voice.hidden=false;if(!/Stop|…/.test(voice.textContent))voice.textContent='Talk';}if(video)video.hidden=true;const n=[...sticky.children].filter(x=>!x.hidden).length;sticky.style.gridTemplateColumns=`repeat(${Math.min(5,Math.max(3,n))},1fr)`;};
   if(baseChrome)UI.configureRoleChrome=()=>{const r=baseChrome();applyDeckChrome();return r;};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyDeckChrome,{once:true});else applyDeckChrome();
   C.openEvidence=openEvidence;C.hydrateBoardEvidence=hydrateBoardEvidence;C.activeBoardContext=activeBoardContext;C.captureTitle=captureTitle;
