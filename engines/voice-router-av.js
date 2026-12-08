@@ -62,6 +62,18 @@
     // cloud storage, not just the transcript, with zero app.js changes. parsed.mediaId is undefined for
     // every existing call site (live browser STT never had an audio file), so this is purely additive.
     if(parsed.mediaId)cap.media_id=parsed.mediaId;
+    // 8 Dec 2026 (Andy: talk on the Board mid-set -- "William 1:05, 1:04 ... stroke rate Ava, one, two, three ...
+    // Luke's breathing late"): every swimmer named is on the note, the swim times called go into the live set's times
+    // for that swimmer, and a stroke rate timed from the counting is kept on the note for that swimmer.
+    const named=new Map();const who=n=>{const a=C.resolveAthlete?.(n,state);if(a)named.set(a.id,a);return a;};
+    for(const s of parsed.swimmers||[])who(s?.name);const rates=[];for(const r of parsed.strokeRates||[]){const a=r?.name?who(r.name):(parsed.athlete||null);if(a&&Number(r.rate)>0)rates.push({athlete_id:a.id,name:athleteName(a),rate:Number(r.rate),counts:Number(r.counts)||null,seconds:Number(r.seconds)||null});}
+    if(named.size){const ids=[...new Set([...(cap.athlete_ids||[]),...named.keys()])];cap.athlete_ids=ids;cap.athlete_id=cap.athlete_id||ids[0];}
+    if(rates.length){cap.stroke_rates=rates;if(rates.length===1)cap.stroke_rate=rates[0].rate;const line=rates.map(r=>`${r.name.split(' ')[0]} · stroke rate ${Math.round(r.rate)}`);cap.text_content=[cap.text_content,...line.map(l=>`• ${l}`)].filter(Boolean).join('\n');}
+    try{const item=(session?.blocks||[]).flatMap(b=>(b.items||[]).map(i=>({b,i}))).find(x=>x.i.id===cap.item_id)||null;const timed=[];
+      for(const s of parsed.swimmers||[]){const a=C.resolveAthlete?.(s?.name,state);const t=(s?.times_seconds||[]).map(Number).filter(x=>x>5);if(!a||!t.length||!session?.id)continue;
+        const rows=M.timing.saveLive({session_id:session.id,athlete_ids:[a.id],laps:{[a.id]:t},block_id:cap.block_id||null,item_id:cap.item_id||null,distance:Number(item?.i?.distance)||0,stroke:item?.i?.stroke||'',label:item?.i?.raw||cap.context_label||'Voice times',send_off:''},state);
+        for(const row of rows){row.source='msos_v4_voice_times';timed.push(row);try{M.cloud?.stageTimedSet?.(row)}catch{}}}
+      if(timed.length)cap.timed_set_ids=timed.map(r=>r.id);}catch(e){cap.timing_error=String(e?.message||e).slice(0,120);}
     state.captures=state.captures||[];state.captures.push(cap);M.store?.save?.(state);M.cloud?.stageCapture?.(cap);notifyOwnerIfAssistant(cap,parsed);if(state===M.state)setTimeout(()=>M.inputData?.offerFromNote?.(cap),0);return{ok:true,speak:`Saved${parsed.athlete?` for ${athleteName(parsed.athlete)}`:cap.squad?` for ${cap.squad}`:''}.`,data:cap};
   }
   // 2 Oct 2026 (Andy, after the South Island Champs garbled-transcript report, and his own explicit
@@ -114,7 +126,7 @@
   // unchanged. parsed.context is rebuilt from the moment the coach actually spoke (pending.createdAt), not
   // from whenever a delayed retry happens to finish, so a note that took two minutes to get back online
   // still attaches to the set the coach was actually talking about.
-  let lastNotes=[],lastSwimmer=[];
+  let lastNotes=[],lastSwimmer=[],lastSwimmers=[],lastRates=[];
   async function transcribeVoiceNote(blob){
     const url=M.intake?.functionUrl?.();if(!url)throw new Error('Cloud sync is not configured yet.');
     const auth=M.store?.auth?.();if(!auth?.access_token)throw new Error('Sign in before automatic transcription.');
@@ -123,7 +135,7 @@
     const data=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(data.error||`Transcription failed (${r.status}).`);
     const raw=text(data.raw_text);if(!raw)throw new Error('No transcript returned.');
-    lastNotes=Array.isArray(data.notes)?data.notes.map(text).filter(Boolean):[];lastSwimmer=Array.isArray(data.swimmer_notes)?data.swimmer_notes.map(text).filter(Boolean):[];
+    lastNotes=Array.isArray(data.notes)?data.notes.map(text).filter(Boolean):[];lastSwimmer=Array.isArray(data.swimmer_notes)?data.swimmer_notes.map(text).filter(Boolean):[];lastSwimmers=Array.isArray(data.swimmers)?data.swimmers:[];lastRates=Array.isArray(data.stroke_rates)?data.stroke_rates:[];
     return raw;
   }
   async function attemptTranscription(pending,{state=M.state,session=current()}={}){
@@ -132,8 +144,8 @@
     if(!blobRow?.blob){pending.status='failed';pending.error='Recording is no longer available locally.';M.store?.save?.(state);return{ok:false,pending,networkError:false,error:new Error(pending.error)};}
     try{
       const rawText=await transcribeVoiceNote(blobRow.blob);
-      pending.status='transcribed';pending.rawText=rawText;pending.notes=lastNotes;pending.swimmerNotes=lastSwimmer.length===lastNotes.length?lastSwimmer:[];pending.error='';M.store?.save?.(state);
-      const parsed=C.parseVoice(rawText,{session,state});parsed.notes=pending.notes;parsed.swimmerNotes=pending.swimmerNotes;parsed.context=C.now(session,new Date(pending.createdAt));parsed.mediaId=pending.mediaId;
+      pending.status='transcribed';pending.rawText=rawText;pending.notes=lastNotes;pending.swimmers=lastSwimmers;pending.strokeRates=lastRates;pending.swimmerNotes=lastSwimmer.length===lastNotes.length?lastSwimmer:[];pending.error='';M.store?.save?.(state);
+      const parsed=C.parseVoice(rawText,{session,state});parsed.notes=pending.notes;parsed.swimmers=pending.swimmers||[];parsed.strokeRates=pending.strokeRates||[];parsed.swimmerNotes=pending.swimmerNotes;parsed.context=C.now(session,new Date(pending.createdAt));parsed.mediaId=pending.mediaId;
       return{ok:true,pending,rawText,parsed};
     }catch(e){
       if(M.cloud?.networkError?.(e)){pending.status='pending';M.store?.save?.(state);return{ok:false,pending,networkError:true,error:e};}
