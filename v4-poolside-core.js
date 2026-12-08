@@ -83,6 +83,10 @@
     // naming the IM stroke isn't silently dropped just because of the same autocorrect substitution.
     const t=txt(line);if(/\b(?:individual\s+medley|medley|IM|i[’']m)\b/i.test(t))return'IM';if(/\b(?:freestyle|free)\b/i.test(t))return'Freestyle';if(/\b(?:backstroke|back)\b/i.test(t))return'Backstroke';if(/\b(?:breaststroke|breast|br)\b/i.test(t))return'Breaststroke';if(/\b(?:butterfly|fly)\b/i.test(t))return'Butterfly';return'';
   }
+  function maxEffortIntent(item){const raw=txt(item?.raw||item?.text||''),d=Number(item?.distance);
+    if(![50,100,200].includes(d)||!/\b(?:max|sprint|all[\s-]*out)\b/i.test(raw))return null;
+    if(/\b(?:kick|drill|scull|under\s*-?\s*water|uw|pull|pads?|paddles?|bands?|fins?|snorkel|build|easy|choice|technique|dive|starts?|turns?|breakouts?|half|first|last|\d{2,3}\s*m?\s*max)\b/i.test(raw.replace(new RegExp(`^\\s*(?:\\d+\\s*[x×]\\s*)?${d}\\b`,'i'),'')))return null;
+    return{distance:d,eventStroke:null,workingStroke:cueStroke(raw)||null,effort:'max'};}
   function cueRaceIntent(line){
     const raw=txt(line),normal=raw.replace(/\b(50|100|200|400|800|1500)\s*m\b/gi,'$1');
     const direct=M.parser.raceIntent?.(normal);if(direct)return direct;
@@ -118,6 +122,11 @@
       const whole=lines.filter(line=>!hashRange(line,reps)).map(cueRaceIntent).find(Boolean);
       if(whole){item.raceIntent=whole;changed++}
     }
+    /* 8 Dec 2026 (Andy, Tue PM Board: "50 #1 max on 2.30" / "100 #1 max on 3.30" opened TIMES with every swimmer's
+       stroke but no times -- "Why no times showing"). A MAX/sprint swim of a whole race distance (50, 100, 200) is a
+       race effort at that event: its mark is the swimmer's PB for it. Kick, drill, underwater, equipment and part
+       distances (12.5, 25, 75) stay untimed. */
+    if(!item.raceIntent&&!item.zone&&!item.repInstructions?.some(x=>x.raceIntent)){const max=maxEffortIntent(item);if(max){item.raceIntent=max;changed++}}
     return changed;
   }
   function enhanceTargetSemantics(session){let changed=0;S.walkSets(session,item=>{changed+=enhanceSetTargets(item)});return changed}
