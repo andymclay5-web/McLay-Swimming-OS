@@ -137,3 +137,7 @@
 .away-saved{font-weight:700}.away-saved.saved{color:#1d6b3a}.away-saved.missing,.away-saved.unsaved{color:#8a5a00}.away-acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.away-acts button{padding:8px 12px}.away-panel footer{display:flex;gap:8px;padding:10px 16px 16px;border-top:1px solid var(--line,#e2eaee)}.away-panel footer button{padding:12px 16px;font-weight:700;border-radius:12px}.away-ok{flex:1;background:var(--navy,#0d4566);color:#fff}
 /* 27 Oct 2026 cloud status dot */
 .sync-dot{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700;background:#fff;border:1px solid var(--line,#c7d8df);color:var(--navy,#0d4566)}.sync-dot i{width:9px;height:9px;border-radius:50%;background:#9aa9b1;display:inline-block}.sync-dot[data-k="ok"] i{background:#1f9d55}.sync-dot[data-k="wait"] i{background:#e0a000}.sync-dot[data-k="local"] i{background:#9aa9b1}.sync-dot[data-k="bad"]{border-color:#c0392b;color:#a82315}.sync-dot[data-k="bad"] i{background:#c0392b}.sync-why{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+/* 8 Dec 2026: the swimmer's own goals on the coach Goal tab */
+.sb-own-goal{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.08)}
+.sb-own-goal small{opacity:.7}
+.sb-own-goal.done b{color:#1a7f4b}

@@ -101,6 +101,7 @@ jobs:
           node tests/swimmer-racing-tab-20261207.cjs
           node tests/swimmer-fresh-results-20261208.cjs
           node tests/race-main-sets-only-20261208.cjs
+          node tests/swimmer-own-goals-20261208.cjs
           node tests/swimmer-positive-wording-20261207.cjs
           node tests/meet-names-and-voice-notes-20261207.cjs
           node tests/video-recorder-in-app-20261207.cjs

@@ -195,3 +195,22 @@ body.sp-deep .sp-event>summary .sp-time{display:flex;flex-direction:column;align
 body.sp-deep .sp-event>summary .sp-time strong{color:#3DD6D0;font-family:"Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;font-size:1.15rem;line-height:1.1}
 body.sp-deep .sp-event>summary .sp-time em{font-style:normal;font-size:12px;color:#9FB3C8}
 body.sp-deep .sp-event .sp-main small{white-space:normal}
+/* 8 Dec 2026: My goals */
+.sp-goals .sp-goal{display:grid;gap:3px;padding:12px 0;border-top:1px solid #1F3A57}
+.sp-goals .sp-goal:first-of-type{border-top:0}
+.sp-goals .sp-goal b{font-size:15.5px;font-weight:700;color:#EAF2F8}
+.sp-goals .sp-goal small{font-size:13px;color:#9FB3C8}
+.sp-goals .sp-goal.coach b::before{content:'Coach goal · ';color:#9CC3FF;font-weight:600}
+.sp-goals .sp-goal-prog.hit{color:#5BE49B;font-weight:700}
+.sp-goals .sp-goal.done b{color:#5BE49B}
+.sp-goals .sp-goal-coach{margin:6px 0 0;padding:8px 10px;border-radius:12px;background:#14304B;font-size:13.5px;color:#EAF2F8}
+.sp-goals .sp-goal-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sp-goals .sp-goal-acts button,.sp-goals .sp-goal-kind button{appearance:none;border:1px solid #2A4A6B;background:transparent;color:#EAF2F8;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600}
+.sp-goals .sp-goal-acts button.primary,.sp-goals .sp-goal-kind button.on{background:#EAF2F8;color:#06101C;border-color:#EAF2F8}
+.sp-goals .sp-goal-add{appearance:none;width:100%;margin-top:10px;border:1px dashed #2A4A6B;background:transparent;color:#EAF2F8;border-radius:14px;padding:12px;font:inherit;font-weight:700}
+.sp-goals .sp-goal-form{display:grid;gap:10px;margin-top:12px}
+.sp-goals .sp-goal-form label{display:grid;gap:4px;font-size:13px;color:#9FB3C8}
+.sp-goals .sp-goal-form input,.sp-goals .sp-goal-form select{font:inherit;font-size:16px;padding:10px;border-radius:12px;border:1px solid #2A4A6B;background:#0A1828;color:#EAF2F8}
+.sp-goals .sp-goal-kind{display:flex;gap:8px}
+.sp-goals .sp-goal-err{color:#FF9B9B;margin:0;font-size:13px}
+.sp-goals .sp-goal-done summary{margin-top:10px;color:#9FB3C8;font-weight:600;cursor:pointer}

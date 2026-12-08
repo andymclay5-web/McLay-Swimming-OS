@@ -25,8 +25,13 @@
     try{const org=C()?.org?.();if(org)C().queue('msos_swimmer_goals',{id:athleteId,organisation_id:org,athlete_id:athleteId,goal:row.goal,set_by_name:row.set_by_name,updated_at:row.updated_at});}catch{}
     return row;};
   // the other coaches' goals (newer wins; this phone's unsent change wins)
-  G.pull=async()=>{const c=C();if(!c?.ready?.()||!c.org?.())return 0;let rows=[];try{rows=await c.fetch(`/rest/v1/msos_swimmer_goals?select=athlete_id,goal,set_by_name,updated_at&organisation_id=eq.${encodeURIComponent(c.org())}`)||[];}catch{return 0;}
+  G.pull=async()=>{const c=C();if(!c?.ready?.()||!c.org?.())return 0;let rows=[];try{rows=await c.fetch(`/rest/v1/msos_swimmer_goals?select=athlete_id,goal,set_by_name,updated_at,swimmer_goals,swimmer_goals_at,coach_goal_comments&organisation_id=eq.${encodeURIComponent(c.org())}`)||[];}catch{return 0;}
     const pending=new Set((M.state.pending||[]).filter(p=>p.table==='msos_swimmer_goals').map(p=>p.record?.id));let n=0;
+    /* 8 Dec 2026: the swimmer's own goals and the coaches' comments on them arrive with the same row; the swimmer and
+       the comment function are their only writers, so the cloud copy always wins here. */
+    const own=M.state.swimmerOwnGoals||(M.state.swimmerOwnGoals={});
+    for(const r of Array.isArray(rows)?rows:[]){const g=Array.isArray(r.swimmer_goals)?r.swimmer_goals:[],c=r.coach_goal_comments&&typeof r.coach_goal_comments==='object'?r.coach_goal_comments:{};
+      const prev=own[r.athlete_id];if(g.length||Object.keys(c).length||prev){const next={goals:g,comments:c,at:r.swimmer_goals_at||null};if(JSON.stringify(prev)!==JSON.stringify(next)){own[r.athlete_id]=next;n++;}}}
     for(const r of Array.isArray(rows)?rows:[]){if(pending.has(r.athlete_id))continue;const cur=store()[r.athlete_id];if(cur&&Date.parse(cur.updated_at||0)>=Date.parse(r.updated_at||0))continue;store()[r.athlete_id]={goal:r.goal||null,set_by_name:r.set_by_name||'',updated_at:r.updated_at};n++;}
     if(n)M.store?.save?.(M.state);G.pulledAt=Date.now();return n;};
   // where the swimmer is against the goal: PB in that course, the gap, and the pathway steps on the way
@@ -44,5 +49,12 @@
   G.choices=(athleteId,distance,stroke)=>{const a=(M.state.athletes||[]).find(x=>x.id===athleteId);if(!a)return[];const out=[];
     for(const course of ['SCM','LCM']){try{const lad=M.performanceEngine?.pathwayLadderForEvent?.(a,{distance:Number(distance),stroke},{course});for(const s of (lad?.tracks?.[course]||[])){if(!(Number(s.seconds)>0))continue;out.push({distance:Number(distance),stroke,course,label:G.friendly(s.displayLabel||s.label),source:text(s.displayLabel||s.label),kind:s.kind,seconds:Number(s.seconds),targetDate:s.targetDate||null,achieved:!!s.achieved});}}catch{}}
     const seen=new Set();return out.filter(c=>{const k=`${c.course}|${c.label}|${c.seconds.toFixed(2)}`;if(seen.has(k))return false;seen.add(k);return true;}).sort((x,y)=>x.course.localeCompare(y.course)||y.seconds-x.seconds);};
+  // the swimmer's own goals (set on their page): active first, retired ones left out
+  const shown=x=>!!x&&x.status!=='retired';
+  G.own=athleteId=>{const r=(M.state.swimmerOwnGoals||{})[athleteId];if(!r)return{goals:[],comments:{}};return{goals:(r.goals||[]).filter(shown).sort((x,y)=>(x.status==='achieved')-(y.status==='achieved')),comments:r.comments||{}};};
+  // a coach's comment on one of them -- straight to the cloud (the comment function checks the coach can see the swimmer)
+  G.comment=async(athleteId,goalId,comment)=>{const c=C();if(!c?.ready?.())throw new Error('Needs a connection to send');
+    const out=await c.fetch('/rest/v1/rpc/msos_coach_goal_comment',{method:'POST',body:JSON.stringify({p_athlete_id:athleteId,p_goal_id:goalId,p_comment:text(comment),p_by:who()})});
+    const own=M.state.swimmerOwnGoals||(M.state.swimmerOwnGoals={});own[athleteId]={goals:out?.goals||own[athleteId]?.goals||[],comments:out?.comments||{},at:own[athleteId]?.at||null};M.store?.save?.(M.state);return out;};
   // fetched when a swimmer screen opens (engines/tv-display.js), never in the background
 })(globalThis);
