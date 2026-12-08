@@ -85,7 +85,7 @@
   }
   function maxEffortIntent(item){const raw=txt(item?.raw||item?.text||''),d=Number(item?.distance);
     if(![50,100,200].includes(d)||!/\b(?:max|sprint|all[\s-]*out)\b/i.test(raw))return null;
-    if(/\b(?:kick|drill|scull|under\s*-?\s*water|uw|pull|pads?|paddles?|bands?|fins?|snorkel|build|easy|choice|technique|dive|starts?|turns?|breakouts?|half|first|last|\d{2,3}\s*m?\s*max)\b/i.test(raw.replace(new RegExp(`^\\s*(?:\\d+\\s*[x×]\\s*)?${d}\\b`,'i'),'')))return null;
+    if(/\b(?:kick|drill|scull|under\s*-?\s*water|uw|pull|pads?|paddles?|bands?|fins?|snorkel|build|easy|choice|technique|turns?|breakouts?|half|first|last|\d{2,3}\s*m?\s*max)\b/i.test(raw.replace(new RegExp(`^\\s*(?:\\d+\\s*[x×]\\s*)?${d}\\b`,'i'),'')))return null;
     return{distance:d,eventStroke:null,workingStroke:cueStroke(raw)||null,effort:'max'};}
   function cueRaceIntent(line){
     const raw=txt(line),normal=raw.replace(/\b(50|100|200|400|800|1500)\s*m\b/gi,'$1');
