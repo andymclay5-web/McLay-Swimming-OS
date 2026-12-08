@@ -103,6 +103,7 @@ jobs:
           node tests/meet-report-auto-20261207.cjs
           node tests/base-build-late-heal-20261208.cjs
           node tests/simple-squads-20261208.cjs
+          node tests/coach-shorthand-mike-20261208.cjs
       - name: Architecture regression
         run: |
           node architecture/architecture.test.js

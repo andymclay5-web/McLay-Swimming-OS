@@ -352,7 +352,10 @@
      // doesn't relate to the parent by a clean whole repeat -- is a genuine separate/additive swim (e.g. a
      // 400/300/200/100 stroke ladder, which never sums or divides evenly into the 400) and must be promoted to
      // its own fully-counted item instead of silently vanishing from every distance total in the app.
-     const repeats=sum>0&&comps.every(c=>U.text(c.text))&&Number.isInteger(parent.distance/sum)&&(parent.distance/sum)>=2;
+     // 8 Dec 2026 (Mike's session: "WARM-UP / 200 choice / 100 BR" counted 200, not 300): a breakdown has parts. One
+     // smaller line on its own under a swim ("200 choice" then "100 BR") is the next swim, not a breakdown of the 200,
+     // even though 100 goes into 200 twice; the repeat reading needs at least two lines (e.g. 75 Drill + 25 Swim).
+     const repeats=comps.length>=2&&sum>0&&comps.every(c=>U.text(c.text))&&Number.isInteger(parent.distance/sum)&&(parent.distance/sum)>=2;
      if(!repeats){for(let k=0;k<comps.length;k++){const whole=comps[k]._wholeSwim;if(whole)items[i+1+k]=whole}}
    }
  }

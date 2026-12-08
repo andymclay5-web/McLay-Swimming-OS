@@ -45,7 +45,9 @@
   function normaliseCycle(line){
     return everyCycle(leadingKind(String(line||'')))
       .replace(/\bon\s+(\d{2,3})\s*$/i,(_,n)=>{n=Number(n);return n>=20&&n<=599?`@ ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`:_})
-      .replace(/\bon\s+(\d{1,2})[.:]([0-5]\d)\s*$/i,'@ $1:$2');
+      .replace(/\bon\s+(\d{1,2})[.:]([0-5]\d)\s*$/i,'@ $1:$2')
+      /* 8 Dec 2026 (Mike's sessions: "3x100 IM ON 2"): a single digit after "on" is whole minutes */
+      .replace(/\bon\s+([1-9])\s*$/i,'@ $1:00');
   }
   function headingRounds(line){
     const m=String(line||'').trim().match(/^(warm\s*up|pre\s*set|main\s*set|post\s*set|warm\s*down|cool\s*down|test)\s*(?:[-—–:·]\s*)?(\d{1,2})\s*rounds?\s*:?(.*)$/i);
