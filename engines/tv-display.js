@@ -167,7 +167,7 @@
         ${sw.msg?`<p class="muted" data-sw-msg>${esc(sw.msg)}</p>`:''}
         ${sw.results.map((v,i)=>`<div class="sb-yt-row">${v.thumbnail?`<img src="${esc(v.thumbnail)}" alt="">`:''}<span><b>${esc(v.title||v.url)}</b><small>${esc(v.channel||'')}</small></span><span class="tv-cap-acts"><button type="button" data-sw-yt="${i}" data-m="corner">Corner</button><button type="button" data-sw-yt="${i}" data-m="full">Full</button></span></div>`).join('')}</div>`;}
     else if(sw.tab==='videos'){const rows=B?.captureRows?.(a)||[];body=rows.length?rows.map(v=>`<div class="tv-cap-row"><span><b>${esc(v.type==='note'?'Note':v.type[0].toUpperCase()+v.type.slice(1))}</b> · ${esc(v.date)}<small>${esc(v.text||v.context||'')}</small></span><span class="tv-cap-acts"><button type="button" data-sw-cap="${esc(v.id)}" data-m="corner">Corner</button><button type="button" data-sw-cap="${esc(v.id)}" data-m="full">Full</button></span></div>`).join(''):'<p class="muted">No videos, photos or notes tagged to this swimmer yet.</p>';}
-    else if(sw.tab==='goal')body=`<div class="sb-preview">${B?B.html(B.page(a.id,'goal')):''}</div>${goalPicker(a)}`;
+    else if(sw.tab==='goal')body=`<div class="sb-preview">${B?B.html(B.page(a.id,'goal')):''}</div>${ownGoals(a)}${goalPicker(a)}`;
     else body=`<div class="sb-preview">${B?B.html(B.page(a.id,sw.tab)):'Swimmer pages not loaded'}</div>`;
     host.innerHTML=`<div class="modal-backdrop" data-tv-swimmer-screen><section class="modal sb-modal"><header><h2>📺 ${esc(a.full_name)}</h2><button data-sw-close>×</button></header>
       <nav class="sb-tabs">${TABS.map(([k,l])=>`<button type="button" data-sw-tab="${k}" class="${sw.tab===k?'on':''}">${l}</button>`).join('')}</nav>
@@ -186,6 +186,7 @@
     host.querySelectorAll('[data-goal-pick]').forEach(b=>b.onclick=()=>{const c=(sw.goalChoices||[])[Number(b.dataset.goalPick)];if(!c)return;try{M.swimmerGoals.set(a.id,c);M.toast?.(`Goal set: ${c.label}`);T.showSwimmer(a.id,T.current()?.mode||'corner','goal');}catch(e){M.toast?.(e.message);}paintSwimmer();});
     host.querySelector('[data-goal-own]')?.addEventListener('click',()=>{const [d,st]=String(sw.goalEvent||'').split('|');const t=host.querySelector('[data-goal-time]')?.value,course=host.querySelector('[data-goal-course]')?.value||'SCM';const sec=M.util?.seconds?.(t)??Number(t);
       try{M.swimmerGoals.set(a.id,{distance:d,stroke:st,course,label:text(host.querySelector('[data-goal-label]')?.value)||'Goal time',kind:'coach',seconds:sec});M.toast?.('Goal set');T.showSwimmer(a.id,T.current()?.mode||'corner','goal');}catch(e){M.toast?.(e.message);}paintSwimmer();});
+    host.querySelectorAll('[data-own-goal-send]').forEach(b=>b.onclick=async()=>{const id=b.dataset.ownGoalSend,v=host.querySelector(`[data-own-goal-comment="${id}"]`)?.value||'';b.disabled=true;try{await M.swimmerGoals.comment(a.id,id,v);M.toast?.(v.trim()?'Sent to their page':'Note removed');}catch(e){M.toast?.(e.message||String(e));}b.disabled=false;paintSwimmer();});
     host.querySelector('[data-goal-clear]')?.addEventListener('click',()=>{try{M.swimmerGoals.set(a.id,null);M.toast?.('Goal cleared');}catch(e){M.toast?.(e.message);}paintSwimmer();});
     host.querySelectorAll('[data-sw-cap]').forEach(b=>b.onclick=()=>{try{const r=T.showCapture(b.dataset.swCap,b.dataset.m);r.from=sw.id;M.store?.save?.(M.state);M.toast?.('On the TV');paintSwimmer();}catch(e){M.toast?.(e.message);}});
     host.querySelectorAll('[data-sw-yt]').forEach(b=>b.onclick=()=>{const v=sw.results[Number(b.dataset.swYt)];if(!v)return;try{const r=T.showLink(v.url,b.dataset.m,v.title||'YouTube video');r.from=sw.id;M.store?.save?.(M.state);M.toast?.('On the TV');paintSwimmer();}catch(e){M.toast?.(e.message);}});
@@ -196,6 +197,13 @@
       sw.results=[{url:m[0],title:youtubeId(m[0])?'YouTube video (pasted link)':'Pasted link',channel:''}];sw.msg='Link pasted — tap Corner or Full to show it.';paintSwimmer();});}
   // 19 Oct 2026 (Andy / William's mum: "win a gold medal at New Zealand age groups"): pick the swimmer's goal from their
   // own pathway ladder (qualifying, final, medal standards) or type a time. engines/swimmer-goals.js keeps it.
+  // 8 Dec 2026 (Andy: swimmers set and evolve their own goals and liaise with the coach): what the swimmer has set on
+  // their page, with a comment box under each one that goes straight back to their page.
+  function ownGoals(a){const own=M.swimmerGoals?.own?.(a.id);if(!own||!own.goals.length)return'';const fmt=v=>M.util?.clock?M.util.clock(v):String(v);
+    const row=g=>{const c=own.comments[g.id];const head=g.kind==='time'?`${g.distance} ${g.stroke} ${g.course||''} · ${fmt(g.target_seconds)}`:g.text;
+      return`<div class="sb-own-goal${g.status==='achieved'?' done':''}"><b>${g.status==='achieved'?'✓ ':''}${esc(head)}</b>${g.kind==='time'&&g.text?`<small>${esc(g.text)}</small>`:''}${g.by_date?`<small>By ${esc(g.by_date)}</small>`:''}
+        <div class="tv-pair-row"><input data-own-goal-comment="${esc(g.id)}" maxlength="400" placeholder="Note back to ${esc(String(a.preferred_name||a.full_name||'').split(/\s+/)[0])}" value="${esc(c?.text||'')}"><button type="button" data-own-goal-send="${esc(g.id)}">${c?.text?'Update':'Send'}</button></div></div>`;};
+    return`<section class="sb-goal-pick sb-own-goals"><h3>Their own goals</h3>${own.goals.map(row).join('')}</section>`;}
   function goalPicker(a){const G=M.swimmerGoals,B=M.swimmerBrief;if(!G)return'';const evs=(B?.eventTable?.(a)||[]).map(e=>({key:`${e.distance}|${e.stroke}`,label:e.event}));
     const cur=G.get(a.id)?.goal;if(!sw.goalEvent)sw.goalEvent=cur?`${cur.distance}|${cur.stroke}`:evs[0]?.key||'';
     const [d,st]=String(sw.goalEvent).split('|');sw.goalChoices=d?G.choices(a.id,d,st):[];
