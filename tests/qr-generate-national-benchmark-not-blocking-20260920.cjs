@@ -91,8 +91,10 @@ function bootFixture(fromPath=ciPath,{athletes=[matthew]}={}){
 {
   assert.match(portalSrc,/e\.next\?`\$\{esc\(e\.next\.label\)\}.*:'Tap for pathway'/,
     'swimmer-portal.js\'s event summary line must fall back to "Tap for pathway" when an event has no linked national target');
-  assert.match(portalSrc,/No pathway marks loaded\./,
-    'swimmer-portal.js\'s expanded pathway detail must fall back to "No pathway marks loaded." when there is nothing to show');
+  // 8 Dec 2026: the fallback is now to leave the pathway heading out entirely (swimmer screens show nothing rather
+  // than an empty "No pathway marks loaded." line); still graceful, no assumption that marks exist.
+  assert.match(portalSrc,/\$\{useful\.length\?`<h4>\$\{esc\(c\)\} pathway<\/h4>/,
+    'swimmer-portal.js\'s expanded pathway detail must leave the pathway out when there is nothing to show');
 }
 
 // 4. Fail-before/pass-after on the exact source change.

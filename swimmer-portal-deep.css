@@ -187,3 +187,11 @@ body.sp-deep .sp-mr-note{margin:10px 0 0;padding:10px 12px;border-radius:12px;ba
 body.sp-deep .sp-mr-note p{margin:4px 0 0;color:#D6E2EE;font-size:14px}
 body.sp-deep .sp-mr-focus{margin-top:12px}
 body.sp-deep .sp-mr-focus ul{margin:6px 0 0;padding-left:18px}
+
+/* 8 Dec 2026 (Andy: on Performance the time was covered by the information under it): one clear row -- rank, event
+   (with the next step under it), and the time on the right with its points under it. Nothing wraps under the time. */
+body.sp-deep .sp-event>summary{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px}
+body.sp-deep .sp-event>summary .sp-time{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right;white-space:nowrap}
+body.sp-deep .sp-event>summary .sp-time strong{color:#3DD6D0;font-family:"Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;font-size:1.15rem;line-height:1.1}
+body.sp-deep .sp-event>summary .sp-time em{font-style:normal;font-size:12px;color:#9FB3C8}
+body.sp-deep .sp-event .sp-main small{white-space:normal}
