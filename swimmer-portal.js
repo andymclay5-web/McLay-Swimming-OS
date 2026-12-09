@@ -400,11 +400,11 @@
           showAccountScreen({step:'accepting',busy:true});
           await accountRpc('mclay_accept_swimmer_invite',{invite_token:u.inviteToken});
           SNAP=await accountRpc('mclay_swimmer_portal_snapshot',{});
-          await reloadActions();draw();return;
+          await mergeNewShared();await reloadActions();draw();return;
         }
         if(u.joinCode){return loadJoinRoster(u.joinCode);}
         SNAP=await accountRpc('mclay_swimmer_portal_snapshot',{});
-        await reloadActions();draw();
+        await mergeNewShared();await reloadActions();draw();
       }catch(err){showAccountScreen({step:'code',busy:false,error:err?.message||String(err)});}
     });
     ROOT.querySelector('[data-account-change-email]')?.addEventListener('click',()=>showAccountScreen({step:'email',error:''}));
@@ -415,7 +415,7 @@
       try{
         await accountRpc('mclay_accept_swimmer_invite',{invite_token:token});
         SNAP=await accountRpc('mclay_swimmer_portal_snapshot',{});
-        await reloadActions();draw();
+        await mergeNewShared();await reloadActions();draw();
       }catch(err){showAccountScreen({busy:false,error:err?.message||String(err)});}
     });
     ROOT.querySelectorAll('[data-join-pick]').forEach(b=>b.onclick=async()=>{
@@ -447,7 +447,7 @@
       try{
         await accountRpc('mclay_accept_swimmer_invite',{invite_token:inviteToken});
         SNAP=await accountRpc('mclay_swimmer_portal_snapshot',{});
-        await reloadActions();draw();return;
+        await mergeNewShared();await reloadActions();draw();return;
       }catch(err){
         clearAccountSession();
         showAccountScreen({step:'email',inviteToken,email:'',busy:false,error:err?.message||String(err)});
@@ -456,6 +456,16 @@
     }
     showAccountScreen({step:'email',inviteToken,email:'',busy:false,error:''});
   }
+  /* 9 Dec 2026 (Andy: the swimmer page keeps itself current without his phone). Coach notes and clips shared with this
+     swimmer since the page was last put together come straight from the cloud (whoever's phone made them), go to the
+     top of "From your coaches", and each clip gets its own short-lived link (msos-swimmer-media checks it is theirs). */
+  async function mergeNewShared(){const p=SNAP?.payload;const fresh=(SNAP?.new_shared||[]).filter(x=>x&&x.id);if(!p||!fresh.length)return;
+    const have=new Map((p.sharedEvidence||[]).map(x=>[String(x.id),x]));const add=[];
+    for(const x of fresh){const old=have.get(String(x.id));if(old){if(!old.text&&x.text)old.text=x.text;continue;}add.push({id:x.id,title:x.title||'',type:x.type==='text'?'note':x.type,text:x.text||'',created_at:x.created_at,url:null,_media:!!x.has_media});}
+    if(!add.length)return;p.sharedEvidence=[...add,...(p.sharedEvidence||[])];
+    const url=`${String(CFG.supabaseUrl||'').replace(/\/$/,'')}/functions/v1/msos-swimmer-media`,key=CFG.supabaseAnonKey||'';
+    const bearer=DEVICE?key:(loadAccountSession()?.access_token||key);
+    await Promise.all(add.filter(x=>x._media&&['video','photo','voice'].includes(x.type)).slice(0,6).map(async x=>{try{const r=await fetch(url,{method:'POST',headers:{apikey:key,Authorization:`Bearer ${bearer}`,'Content-Type':'application/json'},body:JSON.stringify({device_token:DEVICE||null,capture_id:x.id})});const d=await r.json();if(d?.url)x.url=d.url;}catch{}}));}
   async function start(){
     try{
       injectStyle();
@@ -468,12 +478,12 @@
       if(joinCode){history.replaceState({},'',location.pathname);return startJoinRequestFlow(joinCode);}
       if(invite){const claimed=await rpc('msos_claim_swimmer_invite',{p_invite_token:invite,p_device_label:[navigator.platform,navigator.userAgent].filter(Boolean).join(' · ').slice(0,120)});DEVICE=claimed?.device_token||'';if(!DEVICE)throw new Error('The QR code could not be claimed.');localStorage.setItem(DEVICE_KEY,DEVICE);if(claimed?.athlete_id)localStorage.setItem(ATHLETE_KEY,claimed.athlete_id);history.replaceState({},'',location.pathname);}
       if(!DEVICE&&loadAccountSession()?.access_token){
-        try{SNAP=await accountRpc('mclay_swimmer_portal_snapshot',{});await reloadActions();draw();return;}
+        try{SNAP=await accountRpc('mclay_swimmer_portal_snapshot',{});await mergeNewShared();await reloadActions();draw();return;}
         catch(err){return showAccountScreen({step:'manual-code',email:loadAccountSession()?.email||'',error:err?.message||String(err)});}
       }
       if(!DEVICE)throw new Error('No swimmer access is set up on this phone yet.');
       SNAP=await rpc('msos_swimmer_portal_snapshot',{p_device_token:DEVICE});
-      await reloadActions();draw();
+      await mergeNewShared();await reloadActions();draw();
     }catch(err){
       if(/invalid|revoked/i.test(String(err?.message||''))){localStorage.removeItem(DEVICE_KEY);localStorage.removeItem(ATHLETE_KEY);}
       fail(err);

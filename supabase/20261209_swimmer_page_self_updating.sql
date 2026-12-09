@@ -1,0 +1,6 @@
+-- 9 Dec 2026 (APPLIED live as swimmer_page_self_updating_20261209).
+-- msos_publish_swimmer_payload: owner OR an active coach who can see the swimmer (mclay_can_view_athlete) -- so a
+--   session an assistant coach writes reaches the swimmers.
+-- msos_swimmer_new_shared(athlete, since): notes/clips shared with the swimmer since the page was published (internal).
+-- msos_swimmer_media_path(device_token, capture_id): the storage path of one capture shared with that swimmer, else null.
+-- Both portal snapshots return 'new_shared'. Edge function msos-swimmer-media signs the path for 3 days.
