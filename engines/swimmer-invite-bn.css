@@ -25,4 +25,8 @@
    every access-related screen in this file) -- only the pieces that are genuinely new get their own rules
    here: the pending-count badge on the button itself, and the per-request row in the review list. */
 .bn-access-btn{position:relative}.bn-link-badge{position:absolute;top:-7px;right:-7px;background:#a22d2d;color:#fff;font-size:.68rem;font-weight:800;line-height:1;border-radius:999px;padding:3px 6px;min-width:1.1em;text-align:center}
-.bn-link-requests{display:grid;gap:8px;margin-top:4px}.bn-link-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f4f8fa;border-radius:10px;padding:9px}.bn-link-row-name{font-weight:800}.bn-link-row-email{font-size:.78rem}.bn-link-row-actions{display:flex;gap:6px}.bn-link-row-actions button{border:0;border-radius:9px;padding:7px 10px;font-weight:800;font-size:.8rem}.bn-link-row-actions .primary{background:#0d4566;color:#fff}.bn-link-row-actions .danger{background:#fff0f0;color:#8f2525}
+.bn-link-requests{display:grid;gap:8px;margin-top:4px}.bn-link-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f4f8fa;border-radius:10px;padding:9px}.bn-link-row-name{font-weight:800}.bn-link-row-email{font-size:.78rem}.bn-link-row-actions{display:flex;gap:6px}.bn-link-row-actions button{border:0;border-radius:9px;padding:7px 10px;font-weight:800;font-size:.8rem}.bn-link-row-actions .primary{background:#0d4566;color:#fff}.bn-link-row-actions .danger{background:#fff0f0;color:#8f2525}/* 9 Dec 2026: parent links */
+.bn-parent{margin-top:16px;padding-top:12px;border-top:1px solid rgba(0,0,0,.1);display:grid;gap:8px}
+.bn-parent h3{margin:0}
+.bn-parent-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
+.bn-parent-row small{opacity:.7}

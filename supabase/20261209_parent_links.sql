@@ -1,0 +1,6 @@
+-- 9 Dec 2026 (APPLIED live as parent_links_20261209, snapshot body updated after): parent links.
+-- msos_parent_links (hash only, 1-year expiry, revocable; RLS on, no direct access).
+-- Owner: msos_owner_create_parent_link(athlete,label) -> token shown once; msos_owner_parent_links(athlete);
+--        msos_owner_revoke_parent_link(id). Max 6 live links per swimmer.
+-- Parent: msos_parent_snapshot(token) -> athlete name/squad, performance, meetReport, workingOn, reports, goalLinks,
+--        goals (with coach notes), fresh_results, recent_races. Never sessions, captures, clips or other swimmers.
