@@ -1523,6 +1523,11 @@
        is filed to the swimmers named on it; a clip the coach already tagged keeps its swimmers. */
     if(!cap.athlete_id&&!(cap.athlete_ids||[]).length&&tr.swimmers?.length){const R=M.contextEngineAV?.resolveAthlete;const ids=[...new Set(tr.swimmers.map(n=>R?.(n)?.id).filter(Boolean))];
       if(ids.length){cap.athlete_ids=ids;if(ids.length===1)cap.athlete_id=ids[0];cap.named_by_voice=true;cap.updated_at=now();M.store.save(M.state);M.cloud?.stageCapture?.(cap);}}
+    /* 10 Dec 2026 (Andy: "capture, pick up the name I'm saying, pick up the notes ... backup to no name recognised"):
+       a clip with no title takes a short one from the first point said, and a group clip with no name heard is marked
+       so the Board offers "Add swimmer". */
+    if(!title){const first=text(String(cap.original_text||cap.text_content||'').split('\n').map(l=>l.replace(/^[•\-\s]+/,'')).find(Boolean)||'');if(first){cap.title=first.length>40?`${first.slice(0,38).replace(/\s+\S*$/,'')}…`:first;cap.updated_at=now();M.store.save(M.state);}}
+    cap.needs_swimmer=!cap.athlete_id&&!(cap.athlete_ids||[]).length;if(cap.needs_swimmer){M.store.save(M.state);}
     if(title){cap.title=title;cap.text_content=`${title}\n${cap.text_content}`;if(cap.original_text)cap.original_text=`${title}\n${cap.original_text}`;cap.updated_at=now();M.store.save(M.state);M.cloud?.stageCapture?.(cap);}
     return'ok';
   };
