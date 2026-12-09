@@ -173,8 +173,10 @@
           drafts[kind]={done:msg,defaults:readDefaults(card)};paint(kind);M.toast?.(msg);}catch(err){status.textContent=err.message||String(err);btn.disabled=false;}});}}
   function paint(kind){const host=current;if(!host)return;const old=host.querySelector(`[data-id-card="${kind}"]`);if(!old)return render(host);const tmp=document.createElement('div');tmp.innerHTML=cardHtml(kind);const fresh=tmp.firstElementChild;old.replaceWith(fresh);bindCard(fresh);}
   // 19 Oct 2026: meet results found by the results sync sit at the top, for the head coach (engines/results-inbox.js)
-  function render(host){current=host;host.innerHTML=html();bind(host);try{M.resultsInbox?.render?.(host.querySelector('[data-results-inbox]'));}catch{}}
+  function render(host){current=host;host.innerHTML=html();bind(host);if(focusKind){const k=focusKind;focusKind='';const t=host.querySelector(`[data-id-card="${k}"] [data-id-text]`);if(t){try{t.scrollIntoView({block:'center'});}catch{}t.focus();try{t.setSelectionRange(t.value.length,t.value.length)}catch{}}}try{M.resultsInbox?.render?.(host.querySelector('[data-results-inbox]'));}catch{}}
   ID.render=render;ID.KINDS=KINDS;
+  /* 9 Dec 2026: "Add a T400 / Add a result" from a swimmer's details opens here with their name already typed */
+  let focusKind='';ID.prefill=(kind,txt)=>{if(!KINDS[kind])return;drafts[kind]={...(drafts[kind]||{}),text:txt,done:'',rows:null};focusKind=kind;};
 
   // ---------- times inside a poolside note (12 Oct 2026) ----------
   // Andy: "if something happens in training ... William T400 is 4:24.2, a new PB -- add it" and "if they do a dive
