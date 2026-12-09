@@ -101,6 +101,7 @@ jobs:
           node tests/swimmer-page-self-updating-20261209.cjs
           node tests/live-set-timeline-20261209.cjs
           node tests/simple-swimmer-details-20261209.cjs
+          node tests/swimmer-plain-words-20261209.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
