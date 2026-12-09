@@ -14,7 +14,7 @@ assert.ok(portal.includes('msos_claim_swimmer_invite'),'one-time invite claim mi
 assert.ok(portal.includes('msos_swimmer_portal_snapshot'),'device-token snapshot missing');
 assert.ok(portal.includes("history.replaceState({},'',location.pathname)"),'invite token is not removed from URL after claim');
 assert.ok(portal.includes("TAB='today'"),'swimmer portal must open on the swimmer session'); // 6 Dec 2026 revamp: Today = latest focus, then the session
-assert.ok(portal.includes('function pathwayDetail')&&portal.includes("kind=k=>({qualifying:'QT',finalist:'Final',medal:'Medal',winner:'Win'"),'swimmer portal lost QT-to-final-to-medal-to-win pathway semantics');
+assert.ok(portal.includes('function pathwayDetail')&&/* 9 Dec 2026: plain words on the swimmer page -- QT is now said as "Qualifying time"; same four steps */(portal.includes("kind=k=>({qualifying:'QT',finalist:'Final',medal:'Medal',winner:'Win'")||portal.includes("kind=k=>({qualifying:'Qualifying time',finalist:'Final',medal:'Medal',winner:'Win'")),'swimmer portal lost QT-to-final-to-medal-to-win pathway semantics');
 assert.ok(portal.includes("otherC=c==='SCM'?'LCM':'SCM'")&&portal.includes('sp-outlook'),'swimmer portal lost the second-course outlook');
 assert.ok(portal.includes('Strongest performance first.')&&portal.includes('Tap an event for the full pathway, PB race and splits.'),'Performance must remain compact and event-led behind the Session home');
 assert.ok(portal.includes('Finish session with Andy')||portal.includes('Finish session with your coach'),'session finish action missing');
