@@ -27,7 +27,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const SNAP={recent_races:[{date:'2026-11-20',meet:'Canterbury Champs',course:'SCM',distance:100,stroke:'Freestyle',seconds:57.9,splits:[{metres:50,cumulative:26.84},{metres:100,cumulative:57.9}]}],fresh_results:[],
     goals:{goals:[{id:'g2',kind:'process',text:'Out in 27.0 on my 100 Free',status:'active'},{id:'g1',kind:'time',course:'SCM',distance:50,stroke:'Freestyle',target_seconds:25.5,status:'active'}],comments:{}}};
-  const ctx={esc,Date,Math,Number,String,SNAP,Map,Set,JSON,Object,meet:()=>''};vm.createContext(ctx);vm.runInContext(src+';this.goalsCard=goalsCard;',ctx);
+  const ctx={esc,Date,Math,Number,String,SNAP,Map,Set,JSON,Object,PARENT:false,meet:()=>''};vm.createContext(ctx);vm.runInContext(src+';this.goalsCard=goalsCard;',ctx);
   const html=ctx.goalsCard({performance:{events:[]},goalLinks:r.forSw});
   assert.match(html,/Done in a race: out in 26\.84 at Canterbury Champs/,'the real split meets the process goal');
   assert.match(html,/Trained for it: 1 session in 4 weeks · .*50 free max @ 2:30/);

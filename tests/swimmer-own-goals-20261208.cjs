@@ -11,7 +11,7 @@ const SNAP={fresh_results:[{date:'2026-12-14',meet:'Jasi',course:'LCM',distance:
            {id:'g2',kind:'process',text:'Out in 57.3 on my 100 Free',status:'active'},
            {id:'g3',kind:'process',text:'Hold 7 kicks off every wall',status:'achieved'}],
     comments:{g2:{text:'Good one -- we will build it into Thursday race pace',by:'Andy'}}}};
-const ctx={esc,Date,Math,Number,String,SNAP,Map,Set,JSON,meet:()=>''};vm.createContext(ctx);
+const ctx={esc,Date,Math,Number,String,SNAP,Map,Set,JSON,PARENT:false,meet:()=>''};vm.createContext(ctx);
 vm.runInContext(src+';this.goalsCard=goalsCard;this.parseClock=parseClock;',ctx);
 const p={performance:{events:[{key:'LCM|100|Freestyle',course:'LCM',distance:100,stroke:'Freestyle',seconds:65.2}]}};
 const html=ctx.goalsCard(p);
