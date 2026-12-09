@@ -95,6 +95,7 @@ jobs:
           node tests/working-on-meet-race-clean-20261207.cjs
           node tests/roll-delivered-and-swimmer-report-20261207.cjs
           node tests/max-race-distance-pb-mark-20261208.cjs
+          node tests/video-commentary-transcribed-20261209.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs

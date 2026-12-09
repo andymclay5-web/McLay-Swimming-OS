@@ -1484,6 +1484,54 @@
     if(done)M.toast?.(`${done} voice note${done===1?'':'s'} written up`);
     return done;
   };
+  /* 9 Dec 2026 (Andy: "This transcription from the video isn't working. Jordan's phone said did not transcribe ...
+     Mine didn't even say anything about a transcription"). Training videos were never written up -- only voice
+     notes were. Now what the coach says on a video becomes its note, the same way as a voice note: the sound is
+     taken off the clip on the phone (16 kHz mono WAV, small enough to send even for a long clip), sent as a voice
+     note, and the clean bullets go under the video's title. A clip whose sound cannot be read on the phone is sent
+     as it is when it is small enough. No speech heard is said plainly, never left blank. */
+  C.videoAudioWav=async blob=>{
+    const AC=typeof window!=='undefined'&&(window.AudioContext||window.webkitAudioContext),OAC=typeof window!=='undefined'&&(window.OfflineAudioContext||window.webkitOfflineAudioContext);
+    if(!AC||!OAC||!blob)return null;
+    const ctx=new AC();let decoded;
+    try{const buf=await blob.arrayBuffer();decoded=await new Promise((ok,bad)=>{const p=ctx.decodeAudioData(buf,ok,bad);if(p?.then)p.then(ok,bad);});}catch{return null;}finally{try{ctx.close?.()}catch{}}
+    if(!decoded?.length)return null;
+    const rate=16000,frames=Math.max(1,Math.ceil(decoded.duration*rate)),off=new OAC(1,frames,rate),src=off.createBufferSource();src.buffer=decoded;src.connect(off.destination);src.start(0);
+    const out=await off.startRendering(),data=out.getChannelData(0),view=new DataView(new ArrayBuffer(44+data.length*2));
+    const str=(o,t)=>{for(let i=0;i<t.length;i++)view.setUint8(o+i,t.charCodeAt(i));};
+    str(0,'RIFF');view.setUint32(4,36+data.length*2,true);str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,data.length*2,true);
+    for(let i=0;i<data.length;i++){const v=Math.max(-1,Math.min(1,data[i]));view.setInt16(44+i*2,v<0?v*0x8000:v*0x7fff,true);}
+    return new Blob([view],{type:'audio/wav'});
+  };
+  // The clip that is kept on the phone and shared is the smaller copy, which carries no sound -- so the sound is
+  // taken from the original clip at save (keepVideoAudio) and kept on the phone beside it for writing up later.
+  C.keepVideoAudio=async(cap,original)=>{if(!cap||!original)return null;let wav=null;try{wav=await C.videoAudioWav(original);}catch{}
+    if(wav&&M.media?.save){try{cap.audio_media_id=await M.media.save(wav,{kind:'video-commentary',capture_id:cap.id});cap.updated_at=now();M.store.save(M.state);}catch{}}
+    return wav;};
+  C.transcribeVideoCapture=async(cap,{original=null,wav=null}={})=>{
+    if(!cap||!M.intake?.transcribe)return'unavailable';
+    let audio=wav;
+    if(!audio&&cap.audio_media_id){try{audio=(await M.media?.get?.(cap.audio_media_id))?.blob||null;}catch{}}
+    if(!audio&&original){if(original.size>24*1024*1024)return'too-big';audio=new Blob([original],{type:'audio/mp4'});}
+    if(!audio)return'no-audio';
+    cap.transcript_tries=(cap.transcript_tries||0)+1;M.store.save(M.state);
+    let tr;try{tr=await C.transcribePoolsideVoice(audio);}catch(e){if(/no transcript/i.test(String(e?.message||e))){cap.no_speech=true;cap.updated_at=now();M.store.save(M.state);return'no-speech';}throw e;}
+    const title=text(cap.title||cap.text_content||'');
+    C.applyVoiceTranscript(cap,tr);
+    if(title){cap.title=title;cap.text_content=`${title}\n${cap.text_content}`;if(cap.original_text)cap.original_text=`${title}\n${cap.original_text}`;cap.updated_at=now();M.store.save(M.state);M.cloud?.stageCapture?.(cap);}
+    return'ok';
+  };
+  C.retryUntranscribedVideo=async()=>{
+    if(C._videoRetryRunning||!M.intake?.transcribe||!M.store?.auth?.()?.access_token)return 0;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return 0;
+    C._videoRetryRunning=true;let done=0;
+    try{const since=Date.now()-14*864e5;
+      const due=(M.state.captures||[]).filter(c=>String(c.capture_type||'').toLowerCase()==='video'&&c.audio_media_id&&!c.meet_race&&!c.no_speech&&!text(c.transcript_text)&&(c.transcript_tries||0)<3&&Date.parse(c.created_at||0)>since);
+      for(const cap of due){try{if(await C.transcribeVideoCapture(cap)==='ok')done++;}catch{}}
+    }finally{C._videoRetryRunning=false;}
+    if(done)M.toast?.(`${done} video${done===1?'':'s'} written up`);
+    return done;
+  };
   if(M.actions){
     M.actions.recordVoice=async(mod,save)=>{
       const btn=mod.querySelector('[data-capture-voice]'),status=mod.querySelector('#captureStatus');
@@ -1522,7 +1570,7 @@
     };
   }
 
-  if(typeof setTimeout==='function'&&typeof document!=='undefined'){const sweep=()=>{C.retryUntranscribedVoice().catch(()=>{}).then(()=>C.cleanNotesSweep()).catch(()=>{});};setTimeout(sweep,8000);const iv=setInterval(()=>{C.cleanNotesSweep().catch(()=>{});},45000);iv?.unref?.();g.addEventListener?.('online',sweep);}
+  if(typeof setTimeout==='function'&&typeof document!=='undefined'){const sweep=()=>{C.retryUntranscribedVoice().catch(()=>{}).then(()=>C.retryUntranscribedVideo()).catch(()=>{}).then(()=>C.cleanNotesSweep()).catch(()=>{});};setTimeout(sweep,8000);const iv=setInterval(()=>{C.cleanNotesSweep().catch(()=>{});},45000);iv?.unref?.();g.addEventListener?.('online',sweep);}
 
   // ---------- Validated-base safety banner ----------
   C.renderBaseMismatch=()=>{
