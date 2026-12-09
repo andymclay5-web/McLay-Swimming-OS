@@ -1125,7 +1125,8 @@
     if(firstVisit)M.state.settings.boardFocusMode=true;
     const nav=document.createElement('div');
     nav.className='v4-block-nav';
-    nav.innerHTML=cards.map(c=>`<button data-v4-block="${esc(c.dataset.blockId)}">${esc(blockLabel(c))}</button>`).join('')+`<button data-v4-all>Whole</button>`;
+    nav.innerHTML=cards.map(c=>`<button data-v4-block="${esc(c.dataset.blockId)}">${esc(blockLabel(c))}</button>`).join('')+`<button data-v4-all>Whole</button><span class="v4-now" data-v4-now hidden></span>`;
+    C.markLiveSet(nav,session);
     const context=host.querySelector('.context-strip')||host.querySelector('.session-summary');
     context?.insertAdjacentElement('afterend',nav);
     host.querySelector('.v4-board-plan-cue')?.remove();
@@ -1536,6 +1537,13 @@
     if(done)M.toast?.(`${done} video${done===1?'':'s'} written up`);
     return done;
   };
+  /* 9 Dec 2026 (Andy: the Board works out where we are from the clock): the block chip for "now" is marked and a small
+     "Now ≈ ..." line names the set. Only the chip's class and that line change -- never the selected block, the scroll
+     or the Board itself -- and it refreshes once a minute while the Board is open. */
+  C.markLiveSet=(nav,session)=>{if(!nav)return;let live=null;try{live=M.contextEngineAV?.liveNow?.(session);}catch{}
+    nav.querySelectorAll('[data-v4-block]').forEach(b=>b.classList.toggle('is-now',!!live&&b.dataset.v4Block===live.blockId));
+    const label=nav.querySelector('[data-v4-now]');if(label){label.hidden=!live;label.textContent=live?`Now ≈ ${text(live.itemLabel).slice(0,48)}`:'';label.title=live?`Worked out from the ${live.source} -- say "starting the ..." on Talk to set it`:'';}};
+  if(typeof setInterval==='function'&&typeof document!=='undefined'){const tick=()=>{try{const nav=document.querySelector('#boardView .v4-block-nav');if(nav&&!document.hidden)C.markLiveSet(nav,M.currentSession?.());}catch{}};const h=setInterval(tick,60e3);h?.unref?.();}
   if(M.actions){
     M.actions.recordVoice=async(mod,save)=>{
       const btn=mod.querySelector('[data-capture-voice]'),status=mod.querySelector('#captureStatus');

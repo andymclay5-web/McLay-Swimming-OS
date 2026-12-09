@@ -72,5 +72,19 @@
   // the app silently drop anything.
   function looksGarbled(raw){const words=String(raw||'').toLowerCase().split(/\s+/).filter(Boolean);if(words.length<6)return false;const counts={};for(const w of words)counts[w]=(counts[w]||0)+1;const top=Math.max(...Object.values(counts));return top/words.length>=0.4;}
   function compactContext(ctx=nowContext()){if(!ctx||ctx.status!=='active')return'No live session context';const bits=[ctx.blockLabel,ctx.itemLabel,ctx.rep?`rep ${ctx.rep}`:'',ctx.driftSeconds?`${ctx.driftSeconds>0?'+':''}${Math.round(ctx.driftSeconds/60)} min drift`:'',`${Math.round(ctx.confidence*100)}% context`].filter(Boolean);return bits.join(' · ');}
+  /* 9 Dec 2026 (Andy: the Board works out where we are in the session from the clock). Only for today's session, and
+     only once it has a start: its written start time, else when Roll was first taken (the first swimmer marked here).
+     The latest coach anchor ("starting the main set" on Talk) moves the whole timeline. Returns null before the start,
+     after the planned end (+20 min), or for any other day -- the Board then shows nothing rather than a guess. */
+  function rollStart(session,state=M.state){const ts=(state?.attendance||[]).filter(a=>a.session_id===session?.id&&a.status==='present').map(a=>Date.parse(a.created_at||a.updated_at||'')).filter(Number.isFinite);return ts.length?new Date(Math.min(...ts)):null;}
+  function liveNow(session=current(),now=new Date(),state=M.state){
+    if(!session)return null;const day=session?.identity?.date||session?.session_date||'';const nowD=now instanceof Date?now:new Date(now);if(!day||day!==nzDate(nowD))return null;
+    const start=sessionStart(session)||rollStart(session,state);if(!start)return null;
+    const tl=plannedTimeline(session,{startAt:start});if(!tl.rows.length)return null;const anchor=latestAnchor(session);let drift=0;
+    if(anchor){const ai=indexFromAnchor(tl,anchor);if(ai>=0)drift=Date.parse(anchor.at)-Date.parse(tl.rows[ai].plannedStart);}
+    const t=nowD.getTime()-drift;if(t<Date.parse(tl.start)-5*60e3||t>Date.parse(tl.end)+20*60e3)return null;
+    let idx=tl.rows.findIndex(r=>t>=Date.parse(r.plannedStart)&&t<Date.parse(r.plannedEnd));if(idx<0)idx=t<Date.parse(tl.rows[0].plannedStart)?0:tl.rows.length-1;
+    const r=tl.rows[idx],it=ordered(session).find(x=>x.item.id===r.itemId)?.item;return{blockId:r.blockId,itemId:r.itemId,blockLabel:r.blockLabel,itemLabel:text(it?.raw||it?.text||r.itemLabel),index:idx,of:tl.rows.length,source:anchor?'anchor':sessionStart(session)?'start time':'Roll',endsAt:tl.end};}
+  C.liveNow=liveNow;C.rollStart=rollStart;
   C.plannedTimeline=plannedTimeline;C.addAnchor=addAnchor;C.latestAnchor=latestAnchor;C.now=nowContext;C.resolveAthlete=resolveAthlete;C.resolveSquadMention=resolveSquadMention;C.squadsFromRoster=squadsFromRoster;C.parseVoice=parseVoice;C.looksGarbled=looksGarbled;C.compact=compactContext;C.ordered=ordered;C.swimEstimate=swimEstimate;
 })(globalThis);
