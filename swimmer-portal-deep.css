@@ -214,3 +214,4 @@ body.sp-deep .sp-event .sp-main small{white-space:normal}
 .sp-goals .sp-goal-kind{display:flex;gap:8px}
 .sp-goals .sp-goal-err{color:#FF9B9B;margin:0;font-size:13px}
 .sp-goals .sp-goal-done summary{margin-top:10px;color:#9FB3C8;font-weight:600;cursor:pointer}
+.sp-goals .sp-goal-link{color:#9CC3FF}

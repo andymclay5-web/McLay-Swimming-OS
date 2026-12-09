@@ -1,0 +1,3 @@
+-- 9 Dec 2026 (APPLIED live as swimmer_recent_races_20261209): msos_swimmer_recent_races(athlete) -- the swimmer's own
+-- official races from the last 120 days with splits (internal; not callable by anon/authenticated). Both portal
+-- snapshots now also return 'recent_races' so the swimmer page checks process goals ("out in 57.3") on its own.

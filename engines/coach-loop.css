@@ -141,3 +141,6 @@
 .sb-own-goal{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.08)}
 .sb-own-goal small{opacity:.7}
 .sb-own-goal.done b{color:#1a7f4b}
+/* 9 Dec 2026: goals in play on the brief */
+.msos-goals-in-play{margin-top:8px;display:grid;gap:3px;font-size:14px}
+.msos-goals-in-play small{opacity:.7}
