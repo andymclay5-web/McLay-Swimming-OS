@@ -1426,7 +1426,7 @@
     const transcript=text(result?.rawText||result?.raw_text||'');
     if(!transcript)throw new Error('No transcript returned.');
     const notes=(result?.notes||[]).map(text).filter(Boolean),swimmerNotes=(result?.swimmerNotes||[]).map(text).filter(Boolean);
-    return{transcript,notes,swimmerText:(swimmerNotes.length&&swimmerNotes.length===notes.length&&M.intake.bulletText?.(swimmerNotes))||'',noteText:(notes.length&&M.intake.bulletText?.(notes))||transcript,provider:text(result?.provider||''),model:text(result?.model||'')};
+    return{transcript,notes,swimmerText:(swimmerNotes.length&&swimmerNotes.length===notes.length&&M.intake.bulletText?.(swimmerNotes))||'',noteText:(notes.length&&M.intake.bulletText?.(notes))||transcript,provider:text(result?.provider||''),model:text(result?.model||''),swimmers:(result?.swimmers||[]).map(x=>text(x?.name||x)).filter(Boolean)};
   };
   C.applyVoiceTranscript=(cap,tr)=>{
     // 7 Dec 2026 (Andy: "the coach end can show the clean positive version too"): the clean positive version is the
@@ -1518,6 +1518,10 @@
     let tr;try{tr=await C.transcribePoolsideVoice(audio);}catch(e){if(/no transcript/i.test(String(e?.message||e))){cap.no_speech=true;cap.updated_at=now();M.store.save(M.state);return'no-speech';}throw e;}
     const title=text(cap.title||cap.text_content||'');
     C.applyVoiceTranscript(cap,tr);
+    /* 9 Dec 2026 (Andy: video works like Talk -- the name said on the clip files it). A clip saved to the whole group
+       is filed to the swimmers named on it; a clip the coach already tagged keeps its swimmers. */
+    if(!cap.athlete_id&&!(cap.athlete_ids||[]).length&&tr.swimmers?.length){const R=M.contextEngineAV?.resolveAthlete;const ids=[...new Set(tr.swimmers.map(n=>R?.(n)?.id).filter(Boolean))];
+      if(ids.length){cap.athlete_ids=ids;if(ids.length===1)cap.athlete_id=ids[0];cap.named_by_voice=true;cap.updated_at=now();M.store.save(M.state);M.cloud?.stageCapture?.(cap);}}
     if(title){cap.title=title;cap.text_content=`${title}\n${cap.text_content}`;if(cap.original_text)cap.original_text=`${title}\n${cap.original_text}`;cap.updated_at=now();M.store.save(M.state);M.cloud?.stageCapture?.(cap);}
     return'ok';
   };
