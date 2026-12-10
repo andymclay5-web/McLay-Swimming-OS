@@ -43,17 +43,22 @@
   function blockMetres(b){try{return M.session?.blockDistance?.(b)||0}catch{return 0}}
   function brief(s){try{const b=M.sessionMethodology?.brief?.(s);if(!b||b.source==='none')return'';return uniq([text(b.system),text(b.sessionFocus),text(b.technical)]).join(' · ');}catch{return''}}
   function uniq(parts){const seen=new Set(),out=[];for(const x of parts)for(const bit of String(x||'').split(/\s*·\s*/)){const k=bit.trim().toLowerCase();if(k&&!seen.has(k)){seen.add(k);out.push(bit.trim());}}return out;}
+  function purposeHtml(p){const bits=String(p||'').split(/\s*·\s*/).filter(Boolean);return bits.length?`<div class="sp-chips"><span class="lbl">Today</span>${bits.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:'';}
   function itemLines(item){try{return String(M.session?.itemText?.(item)||item.raw||item.text||'').split('\n');}catch{return[String(item?.raw||item?.text||'')]}}
   function title(s){const i=s.identity||{};return text(i.title)||[SLOT[i.dayPart]||i.dayPart,(i.squads||[]).join(' + ')].filter(Boolean).join(' · ')||'Session';}
   function athletesIn(squads){const want=new Set((squads||[]).map(x=>text(x).toLowerCase()));return(M.state?.athletes||[]).filter(a=>a&&a.active!==false&&text(a.squad).toLowerCase().split(/[,/]+/).map(x=>x.trim()).some(x=>want.has(x))).sort((a,b)=>text(a.full_name).localeCompare(text(b.full_name)));}
   const yieldTurn=()=>new Promise(r=>setTimeout(r,0));
 
   // ---------- page builders ----------
-  function headerHtml(s,who){const i=s.identity||{};return`<header class="sp-pg-head"><div><small>${esc([dayLong(i.date),SLOT[i.dayPart]||i.dayPart,i.course].filter(Boolean).join(' · '))}</small><h2>${esc(title(s))}</h2>${who?`<p class="sp-pg-who">${esc(who)}</p>`:''}</div><strong>${num(total(s))}m</strong></header>`;}
+  const initials=n=>text(n).split(' ').filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('');
+  // 10 Dec 2026 (Andy: "raz it up a bit to reflect the swimmer portal"): the pages wear the swimmer app's Deep Water
+  // look (swimmer-portal-deep.css) -- deep-navy hero with the aqua metres, cards per block, aqua targets, warm cues --
+  // on white paper so a printed pack does not burn a cartridge of ink.
+  function headerHtml(s,who,metres,mod){const i=s.identity||{};return`<header class="sp-hero">${who?`<span class="sp-ava">${esc(initials(who))}</span>`:''}<div class="sp-hero-main"><small>${esc([dayLong(i.date),SLOT[i.dayPart]||i.dayPart,i.course].filter(Boolean).join(' · '))}</small><h2>${esc(title(s))}</h2>${who?`<p class="sp-pg-who">${esc(who)}${mod?` <em>${esc(mod)}</em>`:''}</p>`:''}</div><div class="sp-hero-m"><strong>${num(metres)}</strong><span>metres</span></div></header>`;}
   function squadPage(s){
     const purpose=brief(s);
     const blocks=(s.blocks||[]).map(b=>`<section class="sp-pg-block"><h3><span>${esc(b.title||'Block')}</span><span>${num(blockMetres(b))}m</span></h3><div class="sp-pg-lines">${(b.items||[]).flatMap(it=>itemLines(it).map(l=>{const ind=(l.match(/^\s*/)||[''])[0].length;const t=l.trim();if(!t)return'';return`<p class="${it.kind==='cue'?'cue':''}" style="padding-left:${Math.min(ind,8)*6}px">${esc(t)}</p>`;})).join('')}</div></section>`).join('');
-    return`<article class="sp-pg">${headerHtml(s,'')}${purpose?`<p class="sp-pg-purpose">${esc(purpose)}</p>`:''}${blocks}</article>`;
+    return`<article class="sp-pg">${headerHtml(s,'',total(s))}${purposeHtml(purpose)}${blocks}</article>`;
   }
   function targetText(t){if(!t)return'';if(t.status==='ok')return[t.seconds?`Target ${clock(t.seconds)}`:'',t.sendOff?`leave ${clock(t.sendOff)}`:''].filter(Boolean).join(' · ');if(t.status==='pattern'||t.status==='pattern_fallback'){const seen=[];for(const r of t.rows||[]){const v=r.seconds?`${r.zone||''} ${clock(r.seconds)}`.trim():r.hr?`${r.zone||''} HR ${r.hr}${r.sr?` / SR ${r.sr}`:''}`.trim():'';if(v&&!seen.includes(v))seen.push(v);}return seen.join(' · ');}if(t.status==='rep_race')return(t.rows||[]).filter(r=>r.status==='ok'&&r.seconds).map(r=>`#${r.rep} ${clock(r.seconds)}`).join(' · ');if(t.status==='hr_sr')return[`HR ${t.hr||'—'}`,t.sr?`SR ${t.sr}`:''].filter(Boolean).join(' · ');return'';}
   function swimmerPage(a,s,v){
@@ -61,13 +66,12 @@
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
     const mod=v.modification?.finishLabel&&v.modification.finishSource&&v.modification.finishSource!=='planned'?`Your version · ${text(v.modification.finishLabel)}`:'';
     const purpose=v.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
-    const blocks=(v.blocks||[]).map(b=>`<section class="sp-pg-block"><h3><span>${esc(b.label||'Block')}</span><span>${num(b.metres)}m</span></h3><div class="sp-pg-lines">${(b.notes||[]).map(n=>`<p class="cue">${esc(n)}</p>`).join('')}${(b.items||[]).map(i=>{const h=i.how||{},extra=[...(h.composition||[]),...(h.pattern||[])].map(x=>text(x)).filter(Boolean),cues=(h.cues||[]).map(x=>text(x)).filter(Boolean),tt=targetText(i.target);return`<div class="sp-pg-item"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(i.metres)}m</span></p>${extra.length?`<p class="sub">${esc(extra.join(' · '))}</p>`:''}${h.rest?`<p class="sub">${esc(h.rest)}s rest</p>`:''}${cues.length?`<p class="cue">${esc(cues.join(' · '))}</p>`:''}${tt?`<p class="tgt">${esc(tt)}</p>`:''}</div>`;}).join('')}</div></section>`).join('');
-    const i=s.identity||{};
-    return`<article class="sp-pg"><header class="sp-pg-head"><div><small>${esc([dayLong(i.date),SLOT[i.dayPart]||i.dayPart,i.course].filter(Boolean).join(' · '))}</small><h2>${esc(title(s))}</h2><p class="sp-pg-who">${esc(a.full_name||'')}${mod?` · ${esc(mod)}`:''}</p></div><strong>${num(v.metres||total(s))}m</strong></header>${purpose?`<p class="sp-pg-purpose">${esc(purpose)}</p>`:''}${blocks}</article>`;
+    const blocks=(v.blocks||[]).map(b=>`<section class="sp-pg-block"><h3><span>${esc(b.label||'Block')}</span><span>${num(b.metres)}m</span></h3><div class="sp-pg-lines">${(b.notes||[]).map(n=>`<p class="cue">${esc(n)}</p>`).join('')}${(b.items||[]).map(i=>{const h=i.how||{},extra=[...(h.composition||[]),...(h.pattern||[])].map(x=>text(x)).filter(Boolean),cues=(h.cues||[]).map(x=>text(x)).filter(Boolean),tt=targetText(i.target);return`<div class="sp-pg-item"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(i.metres)}m</span></p>${extra.length?`<p class="sub">${esc(extra.join(' · '))}</p>`:''}${h.rest?`<p class="sub">${esc(h.rest)}s rest</p>`:''}${cues.length?`<p class="cue">${esc(cues.join(' · '))}</p>`:''}${tt?`<p class="tgt"><span>${esc(tt)}</span></p>`:''}</div>`;}).join('')}</div></section>`).join('');
+    return`<article class="sp-pg">${headerHtml(s,a.full_name||'',v.metres||total(s),mod)}${purposeHtml(purpose)}${blocks}</article>`;
   }
   function coverPage(heading,who,list,from,to){
     const metres=list.reduce((n,s)=>n+total(s),0);
-    return`<article class="sp-pg sp-cover"><small>${esc(`${dayShort(from)} – ${dayShort(to)}`)}</small><h1>${esc(heading)}</h1>${who?`<p class="sp-pg-who">${esc(who)}</p>`:''}<table><thead><tr><th>Day</th><th>Session</th><th>Metres</th></tr></thead><tbody>${list.map(s=>`<tr><td>${esc(dayShort(s.identity.date))}${s.identity.dayPart?` ${esc(s.identity.dayPart)}`:''}</td><td>${esc(title(s))}</td><td>${num(total(s))}m</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">${list.length} session${list.length===1?'':'s'}</td><td>${num(metres)}m</td></tr></tfoot></table><p class="sp-cover-app">Your sessions are also on the swimmer app — open your link from your coach.</p></article>`;
+    return`<article class="sp-pg sp-cover"><header class="sp-hero sp-hero-cover">${who?`<span class="sp-ava">${esc(initials(who))}</span>`:''}<div class="sp-hero-main"><small>${esc(`${dayShort(from)} – ${dayShort(to)}`)}</small><h1>${esc(heading)}</h1>${who?`<p class="sp-pg-who">${esc(who)}</p>`:''}</div></header><div class="sp-stats"><div><strong>${list.length}</strong><span>sessions</span></div><div><strong>${num(metres)}</strong><span>metres</span></div><div><strong>${num(list.length?metres/list.length:0)}</strong><span>avg per session</span></div></div><table><thead><tr><th>Day</th><th>Session</th><th>Metres</th></tr></thead><tbody>${list.map(s=>`<tr><td>${esc(dayShort(s.identity.date))}${s.identity.dayPart?` <small>${esc(s.identity.dayPart)}</small>`:''}</td><td>${esc(title(s))}</td><td>${num(total(s))}m</td></tr>`).join('')}</tbody></table><p class="sp-cover-app"><b>Your sessions are also on the swimmer app.</b> Open the link from your coach — each session is your own version, and you can tell your coach how it went.</p></article>`;
   }
   P.squadPackHtml=({from,to,squads})=>{const list=sessionsBetween(from,to,squads);return list.length?coverPage('Holiday training',(squads||[]).join(' · '),list,from,to)+list.map(squadPage).join(''):'';};
   // One swimmer's pack (or several, one after another). Async: one session projection per turn, never one long freeze.
@@ -88,25 +92,33 @@
   };
 
   // ---------- print view ----------
-  const CSS=`#msos-print-root{position:fixed;inset:0;z-index:99990;background:#e9eef2;overflow:auto;-webkit-overflow-scrolling:touch}
-#msos-print-root .sp-print-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:10px 12px;background:#0d4566;color:#fff}
-#msos-print-root .sp-print-bar b{flex:1;font-size:14px}#msos-print-root .sp-print-bar button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px}
-#msos-print-root .sp-print-bar [data-print-go]{background:#3DD6D0;color:#06101C}#msos-print-root .sp-print-bar [data-print-close]{background:#fff;color:#0d4566}
-#msos-print-root .sp-print-pages{max-width:800px;margin:12px auto;padding:0 8px}
-.sp-pg{background:#fff;color:#10202c;font:13px/1.35 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:18px 20px;margin:0 0 12px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.sp-pg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #0d4566;padding-bottom:8px;margin-bottom:10px}
-.sp-pg-head small{color:#4b6474;font-size:12px}.sp-pg-head h2{margin:2px 0 0;font-size:19px;color:#0d4566}.sp-pg-head strong{font-size:20px;color:#0d4566;white-space:nowrap}
-.sp-pg-who{margin:3px 0 0;font-weight:700;font-size:13px}.sp-pg-note{margin:0 0 6px;color:#4b6474;font-size:12px}
-.sp-pg-purpose{margin:0 0 10px;padding:6px 9px;background:#eef6f8;border-left:3px solid #3DD6D0;font-size:12px}
-.sp-pg-block{margin:0 0 10px;break-inside:avoid}.sp-pg-block h3{display:flex;justify-content:space-between;margin:0 0 4px;padding:3px 0;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#0d4566;border-bottom:1px solid #cbdde5}
-.sp-pg-lines p{margin:2px 0}.sp-pg-lines p.cue{color:#4b6474;font-style:italic}.sp-pg-item{margin:0 0 5px;break-inside:avoid}.sp-pg-item .m{color:#4b6474;font-size:12px}
-.sp-pg-item .sub{color:#33505f;font-size:12px;margin-left:10px}.sp-pg-item .cue{margin-left:10px}.sp-pg-item .tgt{margin-left:10px;font-weight:700;color:#0d4566;font-size:12px}
-.sp-cover h1{margin:2px 0 4px;font-size:26px;color:#0d4566}.sp-cover small{color:#4b6474}.sp-cover table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
-.sp-cover th,.sp-cover td{text-align:left;padding:5px 6px;border-bottom:1px solid #dbe6ec}.sp-cover td:last-child,.sp-cover th:last-child{text-align:right;white-space:nowrap}.sp-cover tfoot td{font-weight:700;border-top:2px solid #0d4566}
-.sp-cover-app{color:#4b6474;font-size:12px}
-@media print{@page{size:A4;margin:12mm}body.msos-printing>*:not(#msos-print-root){display:none!important}body.msos-printing{background:#fff!important}
+  const CSS=`#msos-print-root{position:fixed;inset:0;z-index:99990;background:#0A1626;overflow:auto;-webkit-overflow-scrolling:touch}
+#msos-print-root .sp-print-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#12233A;border-bottom:1px solid #1F3A57;color:#EAF2F8}
+#msos-print-root .sp-print-bar b{flex:1;font-size:14px}#msos-print-root .sp-print-bar button{border:0;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
+#msos-print-root .sp-print-bar [data-print-go]{background:#3DD6D0;color:#06101C}#msos-print-root .sp-print-bar [data-print-close]{background:#1F3A57;color:#EAF2F8}
+#msos-print-root .sp-print-pages{max-width:800px;margin:14px auto;padding:0 10px}
+.sp-pg{background:#fff;color:#0F2033;font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 16px;margin:0 0 14px;border-radius:22px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sp-pg h1,.sp-pg h2,.sp-pg h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em}
+.sp-hero{display:flex;align-items:center;gap:14px;background:#0A1626;background-image:linear-gradient(135deg,#12304A 0%,#0A1626 70%);color:#EAF2F8;padding:18px 20px;margin:0 0 12px}
+.sp-hero small{color:#9FB3C8;font-size:12px;font-weight:600;letter-spacing:.02em}.sp-hero h2{margin:3px 0 0;font-size:21px;line-height:1.15;color:#EAF2F8}.sp-hero h1{margin:4px 0 0;font-size:30px;line-height:1.1;color:#EAF2F8}
+.sp-hero-main{flex:1;min-width:0}.sp-pg-who{margin:4px 0 0;font-weight:700;font-size:14px;color:#BFD3E4}.sp-pg-who em{font-style:normal;font-weight:600;color:#FFB37A;font-size:12px;margin-left:6px}
+.sp-ava{width:46px;height:46px;flex:0 0 46px;border-radius:50%;background:#12304A;border:1px solid #2A5577;color:#3DD6D0;display:flex;align-items:center;justify-content:center;font:700 16px "Space Grotesk",Inter,sans-serif}
+.sp-hero-m{text-align:right}.sp-hero-m strong{display:block;font:700 30px/1 "Space Grotesk",Inter,sans-serif;color:#3DD6D0}.sp-hero-m span{font-size:11px;color:#9FB3C8;text-transform:uppercase;letter-spacing:.08em}
+.sp-pg>.sp-chips,.sp-pg>.sp-pg-block,.sp-pg>.sp-pg-note,.sp-cover>.sp-stats,.sp-cover>table,.sp-cover>.sp-cover-app{margin-left:20px;margin-right:20px}
+.sp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.sp-chips span{background:#E8F8F7;color:#0F4F52;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600}.sp-chips .lbl{background:#0F2033;color:#3DD6D0}
+.sp-pg-note{color:#5A7084;font-size:12px}
+.sp-pg-block{margin-bottom:10px;border:1px solid #D7E3EC;border-left:4px solid #3DD6D0;border-radius:14px;padding:8px 12px 6px;break-inside:avoid}
+.sp-pg-block h3{display:flex;justify-content:space-between;margin:0 0 5px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#12304A}.sp-pg-block h3 span:last-child{color:#0F8E8A}
+.sp-pg-lines p{margin:2px 0}.sp-pg-lines p.cue{color:#B8621B;font-style:italic}.sp-pg-item{margin:0 0 6px;break-inside:avoid}.sp-pg-item b{font-size:13.5px}.sp-pg-item .m{color:#5A7084;font-size:12px;margin-left:4px}
+.sp-pg-item .sub{color:#33505F;font-size:12px;margin-left:10px}.sp-pg-item .cue{margin-left:10px;font-size:12px}
+.sp-pg-item .tgt{margin:3px 0 0 10px}.sp-pg-item .tgt span{display:inline-block;background:#0F2033;color:#3DD6D0;border-radius:8px;padding:2px 8px;font:700 12px "Space Grotesk",Inter,sans-serif}
+.sp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.sp-stats div{background:#0F2033;border-radius:14px;padding:10px 12px}.sp-stats strong{display:block;font:700 22px/1.1 "Space Grotesk",Inter,sans-serif;color:#3DD6D0}.sp-stats span{font-size:11px;color:#9FB3C8;text-transform:uppercase;letter-spacing:.06em}
+.sp-cover table{width:calc(100% - 40px);border-collapse:collapse;font-size:13px}.sp-cover th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#5A7084;padding:6px;border-bottom:2px solid #0F2033}
+.sp-cover td{padding:6px;border-bottom:1px solid #E1EAF0}.sp-cover td small{color:#5A7084}.sp-cover td:last-child,.sp-cover th:last-child{text-align:right;white-space:nowrap;font-weight:700;color:#0F8E8A}
+.sp-cover-app{margin-top:14px;padding:10px 12px;border-radius:14px;background:#FFF4EA;color:#7A3F0E;font-size:12.5px}.sp-cover-app b{color:#7A3F0E}
+@media print{@page{size:A4;margin:10mm}body.msos-printing>*:not(#msos-print-root){display:none!important}body.msos-printing,html:has(body.msos-printing){background:#fff!important}
 #msos-print-root{position:static!important;overflow:visible!important;background:#fff!important}#msos-print-root .sp-print-bar{display:none!important}
-#msos-print-root .sp-print-pages{max-width:none;margin:0;padding:0}.sp-pg{box-shadow:none;border-radius:0;margin:0;padding:0;break-after:page;page-break-after:always}.sp-pg:last-child{break-after:auto;page-break-after:auto}}`;
+#msos-print-root .sp-print-pages{max-width:none;margin:0;padding:0}.sp-pg{border-radius:0;margin:0;break-after:page;page-break-after:always}.sp-pg:last-child{break-after:auto;page-break-after:auto}.sp-hero{border-radius:16px}}`;
   function ensureStyle(){if(document.getElementById('msos-print-style'))return;const st=document.createElement('style');st.id='msos-print-style';st.textContent=CSS;document.head.append(st);}
   P.showPrintView=(html,label)=>{
     ensureStyle();document.getElementById('msos-print-root')?.remove();
