@@ -695,7 +695,11 @@ function safeMeet(a){return(M.state.meetEntries||[]).filter(x=>String(x.athlete_
   async function publishSessionsToSquads(squads,onProgress){return publishSessionsToAthletes(athletesForSquads(squads),onProgress);}
   // 10 Dec 2026 (Andy: "a squad or a group or individuals in one go"): the same send for any chosen swimmers.
   async function publishSessionsToAthletes(list,onProgress){const athletes=(list||[]).map(x=>typeof x==='object'?x:(M.state?.athletes||[]).find(a=>String(a.id)===String(x))).filter(a=>a&&a.active!==false);let ok=0,failed=0,sessionsMax=0;for(const[i,a]of athletes.entries()){try{onProgress?.({done:i,total:athletes.length,name:a.full_name||''})}catch{}await new Promise(r=>setTimeout(r,0));try{const n=await publishSessionsFor(a);sessionsMax=Math.max(sessionsMax,n);ok++;}catch{failed++;}}try{onProgress?.({done:athletes.length,total:athletes.length,name:''})}catch{}return{ok,failed,total:athletes.length,sessionsMax};}
-  async function autoPublishSessionToSwimmers(session){
+  // 10 Dec 2026 (bulk session planner: up to 6 weeks of sessions saved in one go). While a batch runs, each save only
+  // notes its squads; when the batch ends every swimmer in those squads gets ONE publish (their whole window).
+  let batchSquads=null;
+  X.batchPublish=async fn=>{const own=!batchSquads;if(own)batchSquads=new Set();try{return await fn();}finally{if(own){const squads=[...batchSquads];batchSquads=null;if(squads.length)publishSessionsToSquads(squads).catch(()=>{});}}};
+  async function autoPublishSessionToSwimmers(session){if(batchSquads){for(const q of session?.identity?.squads||[])batchSquads.add(q);return;}
     try{
       const athletes=athletesForSquads(session?.identity?.squads);
       for(const a of athletes){
