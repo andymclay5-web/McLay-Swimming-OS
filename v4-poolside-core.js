@@ -84,9 +84,11 @@
     const t=txt(line);if(/\b(?:individual\s+medley|medley|IM|i[’']m)\b/i.test(t))return'IM';if(/\b(?:freestyle|free)\b/i.test(t))return'Freestyle';if(/\b(?:backstroke|back)\b/i.test(t))return'Backstroke';if(/\b(?:breaststroke|breast|br)\b/i.test(t))return'Breaststroke';if(/\b(?:butterfly|fly)\b/i.test(t))return'Butterfly';return'';
   }
   function maxEffortIntent(item){const raw=txt(item?.raw||item?.text||''),d=Number(item?.distance);
-    if(![50,100,200].includes(d)||!/\b(?:max|sprint|all[\s-]*out)\b/i.test(raw))return null;
+    // A max effort of 15-49m (dive 15 / 25 / 35 max) is timed from the swimmer's 50 pace (Andy, 11 Dec 2026); the 12.5s
+    // stay untimed (8 Dec).
+    if(!([50,100,200].includes(d)||(d>=15&&d<50))||!/\b(?:max|sprint|all[\s-]*out)\b/i.test(raw))return null;
     if(/\b(?:kick|drill|scull|under\s*-?\s*water|uw|pull|pads?|paddles?|bands?|fins?|snorkel|build|easy|choice|technique|turns?|breakouts?|half|first|last|\d{2,3}\s*m?\s*max)\b/i.test(raw.replace(new RegExp(`^\\s*(?:\\d+\\s*[x×]\\s*)?${d}\\b`,'i'),'')))return null;
-    return{distance:d,eventStroke:null,workingStroke:cueStroke(raw)||null,effort:'max'};}
+    return{distance:d<50?50:d,eventStroke:null,workingStroke:cueStroke(raw)||null,effort:'max'};}
   function cueRaceIntent(line){
     const raw=txt(line),normal=raw.replace(/\b(50|100|200|400|800|1500)\s*m\b/gi,'$1');
     const direct=M.parser.raceIntent?.(normal);if(direct)return direct;
@@ -170,6 +172,10 @@
       // distance) so it only fires in this swim-notation context, never touching a genuine English
       // contraction that happened to appear in free-text session notes.
       line=line.replace(/(\d)\s+i[’']m\b/gi,'$1 IM');
+      // 11 Dec 2026 (Andy's Board: "4x dive #1 15 max / 3x dive #1 25 max / 2x dive #1 35 max / 1x dive #1 50 max" showed 0m
+      // and no times). Reps, then words, then the distance is his shorthand for "4 x 15 dive #1 max" -- written that way.
+      // "1x Dive start 50 #1 max" keeps its own reading (21 Nov: a dive start line is its own swim, shown as written).
+      {const w=String(line).match(/^(\s*)(\d{1,2})\s*[x×]\s+((?:[a-z#][\w#]*\s+){1,3}?)(\d{2,3}(?:\.5)?)(?:\s*m\b)?(.*)$/i);if(w&&Number(w[4])>=10&&Number(w[4])<=400&&!/\b(?:rounds?|sets?)\b/i.test(w[3])&&!(Number(w[2])===1&&/\bstart\b/i.test(w[3])))line=`${w[1]}${Number(w[2])>1?`${w[2]} x `:''}${w[4]} ${w[3].trim()} ${w[5].trim()}`.replace(/\s+$/,'');}
       const hr=headingRounds(line);
       if(hr){stage.push(hr.heading,`${hr.rounds} Rounds:`);if(hr.tail)stage.push(hr.tail);continue}
       // 27 Nov 2026 (Andy: "12 x 25 @ 0:45 (1- 15m MAX, 2- Underwater)" headlined "12×25 Underwater 15m MAX" -- a bit of

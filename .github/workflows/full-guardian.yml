@@ -111,6 +111,7 @@ jobs:
           node tests/roster-edits-survive-reopen-20261210.cjs
           node tests/bulk-sessions-20261210.cjs
           node tests/own-session-drafts-20261211.cjs
+          node tests/dive-max-shorthand-20261211.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
