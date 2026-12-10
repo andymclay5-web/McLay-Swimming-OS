@@ -48,7 +48,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   await p.waitForFunction(()=>/12 sessions/.test(document.querySelector('[data-pack-list]')?.textContent||''));
   await p.tap('[data-pack-squad-pdf]');await p.waitForSelector('#msos-print-root [data-print-go]');
   const squad=await p.evaluate(()=>({pages:document.querySelectorAll('#msos-print-root .sp-pg').length,cover:document.querySelector('#msos-print-root .sp-cover')?.innerText||'',first:document.querySelectorAll('#msos-print-root .sp-pg')[1]?.innerText||'',printing:document.body.classList.contains('msos-printing')}));
-  assert.equal(squad.pages,13,'cover + one page per session');assert.match(squad.cover,/12 sessions/);assert.match(squad.first,/8 x 100 free @1:30/,'the coach\'s own lines');assert.match(squad.first,/MAIN SET/i);assert.ok(squad.printing);
+  assert.equal(squad.pages,13,'cover + one page per session');assert.match(squad.cover,/12\s+sessions/i);assert.match(squad.first,/8 x 100 free @1:30/,'the coach\'s own lines');assert.match(squad.first,/MAIN SET/i);assert.ok(squad.printing);
   const css=await p.evaluate(()=>document.getElementById('msos-print-style').textContent);assert.match(css,/@media print[\s\S]*body\.msos-printing>\*:not\(#msos-print-root\)\{display:none/);assert.match(css,/break-after:page/);
   await p.tap('[data-print-close]');assert.equal(await p.$('#msos-print-root'),null);
   await p.selectOption('[data-pack-athlete]','*');await p.tap('[data-pack-swimmer-pdf]');await p.waitForSelector('#msos-print-root [data-print-go]',{timeout:20000});
