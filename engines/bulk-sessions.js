@@ -13,7 +13,7 @@
 // sends the swimmers' app once at the end. This file writes sessions only on Apply.
 (function(g){
   const M=g.MSOS4;if(!M?.state)return;
-  const B=M.bulkSessions={build:'v4-bulk-sessions-20261210',MAX_DAYS:42};
+  const B=M.bulkSessions={build:'v4-bulk-sessions-20261211-own',MAX_DAYS:42};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const text=v=>String(v??'').replace(/\s+/g,' ').trim(),lc=v=>text(v).toLowerCase();
   const nzToday=()=>{try{return new Date().toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'})}catch{return new Date().toISOString().slice(0,10)}};
@@ -39,6 +39,9 @@
     const want=new Set((squads||[]).map(lc)),out=[];let n=0;
     const all=days(from,to).flatMap(d=>slotsFor(d).filter(s=>!want.size||want.has(lc(s.squad))).map(s=>({date:d,slot:s})));
     all.sort((a,b)=>a.date.localeCompare(b.date)||rank(a.slot.squad)-rank(b.slot.squad)||String(a.slot.dayPart).localeCompare(String(b.slot.dayPart)));
+    // 11 Dec 2026: variety -- no warm-up, pre-set, post set or main piece repeated within a week (Monday to Sunday).
+    const weekOf=d=>{const t=Date.parse(`${d}T12:00:00Z`),wd=(new Date(t).getUTCDay()+6)%7;return addDay(d,-wd);};const weekAvoid=new Map();const avoidFor=d=>{const w=weekOf(d);if(!weekAvoid.has(w))weekAvoid.set(w,new Set());return weekAvoid.get(w);};
+    const SM=M.sessionMethodology;
     for(const{date,slot}of all){n++;try{onProgress?.({done:n,total:all.length,label:`${dayShort(date)} ${slot.dayPart||''} ${slot.squad||''}`})}catch{}await yieldTurn();
       const identity=M.calendar.identityFromSlot(slot,`${slot.dayPart||''} · ${slot.squad}`.trim());identity.id=idOf(identity);
       const existing=writtenFor(slot)||M.state.canonicalSessions?.[identity.id]||null;
@@ -47,8 +50,11 @@
       try{
         let master=null;
         if(versions&&isLower(slot.squad)){const cands=out.filter(r=>r.date===date&&!r.error&&rank(r.squad)<rank(slot.squad)&&!isLower(r.squad));/* the master is the top squad's session that day (National first), same AM/PM when it has two */const pick=cands.slice().sort((a,b)=>rank(a.squad)-rank(b.squad)||(a.dayPart===slot.dayPart?0:1)-(b.dayPart===slot.dayPart?0:1))[0];if(pick)master=pick;}
-        if(master){const ms=master.existing?writtenFor(master.slot):M.parser.parse(master.text,{...master.identity,id:`bulk-master-${master.key}`});if(ms){const v=M.squadVersion.derive({...ms,identity:{...ms.identity,squads:[master.squad]}},{squad:slot.squad});row.text=v.text;row.metres=v.metres;row.source=`${slot.squad} version of ${master.dayPart||''} ${master.squad} (${Math.round(v.ratio*100)}%)`;}}
-        if(!row.text){const d=M.sessionMethodology.draftFromBrief(identity,M.state);row.text=d.text;row.metres=d.metres;row.minutes=d.minutes;row.source=d.named?`From the brief · ${d.named}`:'From the brief';}
+        if(master){const ms=master.existing?writtenFor(master.slot):M.parser.parse(master.text,{...master.identity,id:`bulk-master-${master.key}`});if(ms){const v=M.squadVersion.derive({...ms,identity:{...ms.identity,squads:[master.squad]}},{squad:slot.squad});row.text=v.text;row.metres=v.metres;row.source=`${slot.squad} version of ${master.dayPart||''} ${master.squad} (${Math.round(v.ratio*100)}%)`;
+          // A younger squad keeps its own skills feel (Andy, 11 Dec: Intermediate is skills-led -- streamline, push-offs,
+          // dives, UWK): its pre-set comes from that squad's own sessions (Kaleb's, Mike's), with the scaled main set.
+          if(M.squadVersion?.youngerFor?.(slot.squad)&&SM?.chooseOwnSection){const av=avoidFor(date);const sk=SM.chooseOwnSection({...identity,squads:[slot.squad]},'PRE SET',{avoid:av});if(sk){row.text=SM.replaceSection(row.text,'PRE SET',sk.text);av.add(lc(sk.text));try{row.metres=total(M.parser.parse(row.text,{...identity,id:'bulk-probe'}));}catch{}row.source+=` · skills from your ${slot.squad} sessions`;}}}}
+        if(!row.text){const av=avoidFor(date);const d=SM.draftFromBrief(identity,M.state,{avoid:av});for(const t of d.used||[])av.add(lc(t));row.text=d.text;row.metres=d.metres;row.minutes=d.minutes;row.source=(d.source==='yours'?'From your sessions':'From the brief')+(d.named?` · ${d.named}`:'');}
       }catch(e){row.error=e?.message||String(e);row.include=false;}
       out.push(row);}
     return out;};
