@@ -91,6 +91,48 @@
     return parts.join('');
   };
 
+  // ---------- one swimmer's programme as an email (10 Dec 2026: "send individual programs ... in one go") ----------
+  // Email programs strip <style> and most layout, so this is tables and inline styles only, in the same Deep Water
+  // colours as the PDF and the swimmer app. Each swimmer's own version (safeSession), sessions of their own squads.
+  function sessionsFor(a,from,to,squads){const mine=text(a.squad).toLowerCase().split(/[,/]+/).map(x=>x.trim()).filter(Boolean);const want=(squads||[]).length?(squads||[]).filter(q=>mine.includes(text(q).toLowerCase())):mine;return sessionsBetween(from,to,want.length?want:mine);}
+  P.sessionsFor=sessionsFor;
+  const E={navy:'#0A1626',card:'#0F2033',aqua:'#3DD6D0',aquaDark:'#0F8E8A',quiet:'#5A7084',warm:'#B8621B',line:'#D7E3EC',font:'font-family:Helvetica,Arial,sans-serif;'};
+  function emailSession(a,s,v){const i=s.identity||{},metres=v?.metres||total(s);
+    const blocks=v?(v.blocks||[]).map(b=>({title:b.label||'Block',metres:b.metres,lines:[...(b.notes||[]).map(n=>({cue:n})),...(b.items||[]).map(it=>{const h=it.how||{};return{main:it.label||'Set',m:it.metres,sub:[...(h.composition||[]),...(h.pattern||[])].map(text).filter(Boolean).join(' · ')+(h.rest?`${(h.composition||[]).length||(h.pattern||[]).length?' · ':''}${h.rest}s rest`:''),cue:(h.cues||[]).map(text).filter(Boolean).join(' · '),tgt:targetText(it.target)};})]}))
+      :(s.blocks||[]).map(b=>({title:b.title||'Block',metres:blockMetres(b),lines:(b.items||[]).flatMap(it=>itemLines(it).map(l=>text(l)).filter(Boolean).map(l=>it.kind==='cue'?{cue:l}:{main:l}))}));
+    const purpose=v?.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
+    return`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;border:1px solid ${E.line};border-radius:14px;${E.font}">
+<tr><td style="background:${E.card};color:#EAF2F8;padding:12px 14px;border-radius:14px 14px 0 0"><div style="font-size:12px;color:#9FB3C8">${esc([dayLong(i.date),SLOT[i.dayPart]||i.dayPart,i.course].filter(Boolean).join(' · '))}</div><div style="font-size:17px;font-weight:bold;color:#EAF2F8">${esc(title(s))}</div></td><td align="right" style="background:${E.card};padding:12px 14px;border-radius:0 14px 0 0;white-space:nowrap"><span style="font-size:22px;font-weight:bold;color:${E.aqua}">${num(metres)}</span><span style="font-size:11px;color:#9FB3C8"> m</span></td></tr>
+${purpose?`<tr><td colspan="2" style="padding:8px 14px 0;font-size:12px;color:#0F4F52">${esc(purpose)}</td></tr>`:''}
+${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-left:4px solid ${E.aqua}"><tr><td style="padding:2px 8px;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#12304A">${esc(b.title)}</td><td align="right" style="padding:2px 8px;font-size:11px;font-weight:bold;color:${E.aquaDark}">${num(b.metres)}m</td></tr>${b.lines.map(l=>l.cue&&!l.main?`<tr><td colspan="2" style="padding:1px 8px;font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</td></tr>`:`<tr><td colspan="2" style="padding:2px 8px;font-size:14px;color:#0F2033"><b>${esc(l.main)}</b>${l.m?` <span style="font-size:12px;color:${E.quiet}">${num(l.m)}m</span>`:''}${l.sub?`<div style="font-size:12px;color:#33505F">${esc(l.sub)}</div>`:''}${l.cue?`<div style="font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</div>`:''}${l.tgt?`<div style="margin-top:2px"><span style="display:inline-block;background:${E.card};color:${E.aqua};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:bold">${esc(l.tgt)}</span></div>`:''}</td></tr>`).join('')}</table></td></tr>`).join('')}
+<tr><td colspan="2" style="height:10px"></td></tr></table>`;}
+  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{
+    const X=M.swimmerInviteBN||null,project=X?.safeSession||null,list=sessionsFor(a,from,to,squads);if(!list.length)return null;
+    const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
+    const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
+    const html=`<!doctype html><html><body style="margin:0;padding:0;background:#EEF3F7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3F7"><tr><td align="center" style="padding:16px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:18px;${E.font}">
+<tr><td style="background:${E.navy};padding:22px 20px;border-radius:18px 18px 0 0"><div style="font-size:12px;color:#9FB3C8">${esc(`${dayShort(from)} – ${dayShort(to)}`)}</div><div style="font-size:26px;font-weight:bold;color:#EAF2F8">${esc(heading)}</div><div style="font-size:15px;font-weight:bold;color:#BFD3E4">${esc(a.full_name||'')}</div><div style="margin-top:10px;font-size:13px;color:#9FB3C8"><span style="font-size:20px;font-weight:bold;color:${E.aqua}">${list.length}</span> sessions &nbsp;·&nbsp; <span style="font-size:20px;font-weight:bold;color:${E.aqua}">${num(metres)}</span> metres</div></td></tr>
+<tr><td style="padding:18px 20px 4px;font-size:15px;line-height:1.5;color:#0F2033">${intro?esc(intro).replace(/\n/g,'<br>'):`Hi ${esc(first)}, here's your programme. Each session is your own version.`}</td></tr>
+<tr><td style="padding:10px 16px">${parts.join('')}</td></tr>
+<tr><td style="padding:4px 20px 20px;font-size:12px;color:${E.quiet}">Reply to this email to reach your coach. Your sessions are also on the swimmer app.</td></tr>
+</table></td></tr></table></body></html>`;
+    const plain=[`${heading} — ${a.full_name||''}`,`${dayShort(from)} – ${dayShort(to)}`,'',intro||`Hi ${first}, here's your programme.`,'',...list.map(s=>`${dayShort(s.identity.date)} ${s.identity.dayPart||''} · ${title(s)} · ${num(total(s))}m\n${(s.blocks||[]).map(b=>`${b.title||'Block'}\n${(b.items||[]).flatMap(itemLines).map(l=>`  ${l.trim()}`).filter(l=>l.trim()).join('\n')}`).join('\n')}`),'','Reply to this email to reach your coach.'].join('\n');
+    return{html,text:plain,sessions:list.length};
+  };
+  // Sends through supabase/functions/msos-send-programmes (head coach only; it looks up the addresses itself).
+  const fnUrl=()=>`${String((M.store?.config?.()||g.MCLAY_CONFIG||{}).supabaseUrl||'').replace(/\/$/,'')}/functions/v1/msos-send-programmes`;
+  async function callSend(body){const c=M.store?.config?.()||g.MCLAY_CONFIG||{},t=M.store?.auth?.()?.access_token;if(!t)throw new Error('Sign in first (Coach Hub › Coaches & devices).');
+    const res=await fetch(fnUrl(),{method:'POST',headers:{apikey:c.supabaseAnonKey,Authorization:`Bearer ${t}`,'Content-Type':'application/json'},body:JSON.stringify({organisation_id:M.cloud?.org?.()||M.state?.settings?.organisationId||'',...body})});
+    const d=await res.json().catch(()=>({}));if(!res.ok){const e=new Error(d?.message||d?.error||`Send failed (${res.status})`);e.code=d?.error;throw e;}return d;}
+  P.emailReady=()=>callSend({check:true}).then(d=>!!d.ready).catch(()=>null);
+  P.emailProgrammes=async({athletes,from,to,squads,audience='parents',subject,subjectFor,intro,onProgress})=>{
+    const items=[],skipped=[];let i=0;
+    for(const a of athletes){i++;try{onProgress?.({stage:'build',done:i,total:athletes.length,name:a.full_name||''})}catch{}const e=await P.emailFor(a,{from,to,squads,intro});if(!e){skipped.push(a.full_name);continue;}items.push({athlete_id:String(a.id),audience,subject:(subjectFor&&subjectFor(a))||subject||`Holiday training: ${a.full_name}`,html:e.html,text:e.text});}
+    const results=[];for(let k=0;k<items.length;k+=40){try{onProgress?.({stage:'send',done:k,total:items.length})}catch{}const r=await callSend({items:items.slice(k,k+40)});results.push(...(r.results||[]));}
+    const by=st=>results.filter(r=>r.status===st);const name=id=>(M.state?.athletes||[]).find(a=>String(a.id)===String(id))?.full_name||id;
+    return{sent:by('sent').length,failed:by('failed').map(r=>name(r.athlete_id)),noAddress:by('no_address').map(r=>name(r.athlete_id)),noSessions:skipped,error:by('failed')[0]?.error||''};
+  };
+
   // ---------- print view ----------
   const CSS=`#msos-print-root{position:fixed;inset:0;z-index:99990;background:#0A1626;overflow:auto;-webkit-overflow-scrolling:touch}
 #msos-print-root .sp-print-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#12233A;border-bottom:1px solid #1F3A57;color:#EAF2F8}
@@ -134,7 +176,13 @@
   };
 
   // ---------- Coach Hub screen ----------
-  let ui={from:'',to:'',squads:null,athlete:''};
+  // 10 Dec 2026 (Andy: "send individual programs to all swimmers, a squad or a group or individuals in one go"): one
+  // "who gets it" choice -- everyone in the ticked squads, or picked swimmers (saved as named groups on this phone) --
+  // drives the Swimmer PDF, the swimmers' app send and the email send alike.
+  const GROUPS_KEY='msos_send_groups_v1';
+  const readGroups=()=>{try{const v=JSON.parse(localStorage.getItem(GROUPS_KEY)||'{}');return v&&typeof v==='object'?v:{}}catch{return{}}};
+  const writeGroups=v=>{try{localStorage.setItem(GROUPS_KEY,JSON.stringify(v))}catch{}};
+  let ui={from:'',to:'',squads:null,mode:'squads',picked:new Set(),find:'',audience:'parents',subject:'',intro:''};
   P.render=body=>{
     if(!body)return;
     if(!ui.from){ui.from=nzToday();ui.to=addDay(ui.from,27);}
@@ -142,44 +190,79 @@
     if(!ui.squads)ui.squads=squadsAll.slice();
     const chosen=ui.squads.filter(q=>squadsAll.some(x=>x.toLowerCase()===q.toLowerCase()));
     const list=sessionsBetween(ui.from,ui.to,chosen);
-    const swimmers=athletesIn(chosen),owner=isOwner();
-    const swimmerSendable=!!(M.swimmerInviteBN?.publishSessionsToSquads);
+    const owner=isOwner(),active=(M.state?.athletes||[]).filter(a=>a&&a.active!==false).sort((x,y)=>text(x.squad).localeCompare(text(y.squad))||text(x.full_name).localeCompare(text(y.full_name)));
+    const people=ui.mode==='pick'?active.filter(a=>ui.picked.has(String(a.id))):athletesIn(chosen);
+    const scope=ui.mode==='pick'?[]:chosen;
+    const withSessions=people.filter(a=>sessionsFor(a,ui.from,ui.to,scope).length);
+    const groups=readGroups(),C=M.swimmerContacts;
+    const reach=a=>{const r=C?.get?.(a.id)||{},ok=e=>/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(text(e));return ui.audience==='swimmer'?ok(r.swimmer_email):ui.audience==='both'?[r.swimmer_email,r.parent1_email,r.parent2_email].some(ok):[r.parent1_email,r.parent2_email].some(ok);};
+    const emailable=withSessions.filter(reach).length;
+    const bySquad=new Map();for(const a of active){const q=text(a.squad)||'No squad';if(!bySquad.has(q))bySquad.set(q,[]);bySquad.get(q).push(a);}
+    const f=text(ui.find).toLowerCase();
     body.innerHTML=`<section class="page-card sp-pack"><div class="eyebrow">SESSION PDFs · HOLIDAY PACK</div>
-<p class="muted">Pick the dates and squads. Every session written in that range goes into the PDF and onto the swimmers' app.</p>
+<p class="muted">Pick the dates and squads. Every session written in that range goes into the PDFs, the swimmers' app and the emails.</p>
 <div class="sp-pack-dates" style="display:flex;gap:10px;flex-wrap:wrap"><label style="display:grid;gap:3px;flex:1 1 140px">From <input type="date" data-pack-from value="${esc(ui.from)}"></label><label style="display:grid;gap:3px;flex:1 1 140px">To <input type="date" data-pack-to value="${esc(ui.to)}"></label></div>
 <div class="sp-pack-squads" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">${squadsAll.length?squadsAll.map(q=>`<label style="display:inline-flex;gap:6px;align-items:center;width:auto"><input type="checkbox" style="width:auto;margin:0" data-pack-squad="${esc(q)}" ${chosen.some(x=>x.toLowerCase()===q.toLowerCase())?'checked':''}> ${esc(q)}</label>`).join(''):'<span class="muted">No sessions written in these dates yet.</span>'}</div>
 <div class="sp-pack-list" data-pack-list>${list.length?`<p><b>${list.length} session${list.length===1?'':'s'}</b> · ${num(list.reduce((n,s)=>n+total(s),0))}m</p><ul style="margin:4px 0 0;padding-left:18px">${list.map(s=>`<li>${esc(dayShort(s.identity.date))}${s.identity.dayPart?` ${esc(s.identity.dayPart)}`:''} · ${esc(title(s))} · ${num(total(s))}m</li>`).join('')}</ul>`:'<p class="muted">Write the sessions first (Write session, pick each date), then come back here.</p>'}</div>
 </section>
+<section class="page-card"><div class="eyebrow">WHO GETS IT</div>
+<div style="display:grid;gap:6px"><label style="display:flex;gap:8px;align-items:center"><input type="radio" name="sp-mode" style="width:auto;margin:0" data-pack-mode="squads" ${ui.mode!=='pick'?'checked':''}> Everyone in the ticked squads</label><label style="display:flex;gap:8px;align-items:center"><input type="radio" name="sp-mode" style="width:auto;margin:0" data-pack-mode="pick" ${ui.mode==='pick'?'checked':''}> Pick swimmers or a group</label></div>
+${ui.mode==='pick'?`<div style="margin-top:10px;display:grid;gap:8px">${Object.keys(groups).length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${Object.keys(groups).sort().map(n=>`<button type="button" data-pack-group="${esc(n)}">${esc(n)} (${(groups[n]||[]).length})</button>`).join('')}</div>`:''}
+<input type="search" placeholder="Find a swimmer" data-pack-find value="${esc(ui.find)}">
+<div data-pack-people style="max-height:340px;overflow:auto;border:1px solid #D7E3EC;border-radius:12px;padding:6px 10px">${[...bySquad.entries()].map(([q,as])=>{const shown=as.filter(a=>!f||text(a.full_name).toLowerCase().includes(f));if(!shown.length)return'';return`<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(q)}</b>${f?'':`<button type="button" data-pack-all="${esc(q)}" style="padding:2px 8px">All</button>`}</div>${shown.map(a=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" style="width:auto;margin:0" data-pack-pick="${esc(a.id)}" ${ui.picked.has(String(a.id))?'checked':''}> ${esc(a.full_name)}</label>`).join('')}</div>`;}).join('')}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input type="text" placeholder="Group name" data-pack-group-name style="flex:1 1 140px"><button type="button" data-pack-group-save ${ui.picked.size?'':'disabled'}>Save as group</button>${ui.picked.size?'<button type="button" data-pack-clear>Clear</button>':''}</div></div>`:''}
+<p style="margin-top:10px"><b>${people.length}</b> swimmer${people.length===1?'':'s'} chosen${people.length?` · ${withSessions.length} with sessions in these dates`:''}.</p></section>
 <section class="page-card"><div class="eyebrow">PDF</div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-squad-pdf ${list.length?'':'disabled'}>Squad PDF</button></div>
-<p class="muted" style="margin-top:10px">Swimmer PDF — each swimmer's own version (their modifications and targets):</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select data-pack-athlete><option value="">Choose a swimmer…</option><option value="*" ${ui.athlete==='*'?'selected':''}>Every swimmer in these squads (${swimmers.length})</option>${swimmers.map(a=>`<option value="${esc(a.id)}" ${String(ui.athlete)===String(a.id)?'selected':''}>${esc(a.full_name||'')}${a.squad?` · ${esc(a.squad)}`:''}</option>`).join('')}</select><button type="button" data-pack-swimmer-pdf ${list.length?'':'disabled'}>Swimmer PDF</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-squad-pdf ${list.length&&ui.mode!=='pick'?'':'disabled'}>Squad PDF</button><button type="button" data-pack-swimmer-pdf ${withSessions.length?'':'disabled'}>Swimmer PDF${withSessions.length>1?`s (${withSessions.length})`:''}</button></div>
+<p class="muted" style="margin-top:6px">Swimmer PDF: each chosen swimmer's own version (their modifications and targets), one after another.</p>
 <p class="bn-access-status" data-pack-pdf-status></p></section>
-${owner?`<section class="page-card"><div class="eyebrow">SWIMMERS' APP</div>
-<p class="muted">Puts these sessions on every swimmer's app in the chosen squads (up to 6 weeks ahead), each in their own version. Saving a session also updates it automatically.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-send ${list.length&&swimmerSendable?'':'disabled'}>Send to the swimmers' app</button>${M.swimmerInviteBN?.openJoinRequests?'<button type="button" data-pack-join>Swimmer join link + requests</button>':''}</div>
+${owner?`<section class="page-card"><div class="eyebrow">EMAIL EACH SWIMMER THEIR PROGRAMME</div>
+<p class="muted">One email per swimmer with their own sessions, from MSOS; replies come to you.</p>
+<div style="display:grid;gap:8px"><label style="display:grid;gap:3px">Send to <select data-pack-aud><option value="parents" ${ui.audience==='parents'?'selected':''}>Parents</option><option value="swimmer" ${ui.audience==='swimmer'?'selected':''}>Swimmers</option><option value="both" ${ui.audience==='both'?'selected':''}>Parents + swimmers</option></select></label>
+<label style="display:grid;gap:3px">Subject <input type="text" data-pack-subject placeholder="Holiday training: (swimmer's name)" value="${esc(ui.subject)}"></label>
+<label style="display:grid;gap:3px">Message at the top <textarea rows="3" data-pack-intro placeholder="Hi (first name), here's your programme. Each session is your own version.">${esc(ui.intro)}</textarea></label></div>
+<p style="margin-top:8px"><b>${emailable}</b> of ${withSessions.length} have an email address${withSessions.length-emailable?` · ${withSessions.length-emailable} missing (Coach Hub › Contacts)`:''}.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-email ${emailable?'':'disabled'}>Email ${emailable} programme${emailable===1?'':'s'}</button><button type="button" data-pack-email-preview ${withSessions.length?'':'disabled'}>Preview one</button></div>
+<p class="bn-access-status" data-pack-email-status></p></section>
+<section class="page-card"><div class="eyebrow">SWIMMERS' APP</div>
+<p class="muted">Puts these sessions on each chosen swimmer's app (up to 6 weeks ahead), each in their own version. Saving a session also updates it automatically.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-send ${people.length&&M.swimmerInviteBN?.publishSessionsToAthletes?'':'disabled'}>Send to ${people.length===1?"1 swimmer's":`${people.length} swimmers'`} app</button>${M.swimmerInviteBN?.openJoinRequests?'<button type="button" data-pack-join>Swimmer join link + requests</button>':''}</div>
 <p class="bn-access-status" data-pack-send-status></p></section>`:''}`;
-    const rerender=()=>P.render(body);
+    const rerender=()=>{const y=g.scrollY;P.render(body);try{g.scrollTo(0,y)}catch{}};
     body.querySelector('[data-pack-from]').onchange=e=>{ui.from=e.target.value||ui.from;if(ui.to<ui.from)ui.to=ui.from;ui.squads=null;rerender();};
     body.querySelector('[data-pack-to]').onchange=e=>{ui.to=e.target.value||ui.to;if(ui.to<ui.from)ui.from=ui.to;ui.squads=null;rerender();};
     body.querySelectorAll('[data-pack-squad]').forEach(cb=>cb.onchange=()=>{ui.squads=[...body.querySelectorAll('[data-pack-squad]')].filter(x=>x.checked).map(x=>x.dataset.packSquad);rerender();});
-    const sel=body.querySelector('[data-pack-athlete]');sel.onchange=()=>{ui.athlete=sel.value;};
+    body.querySelectorAll('[data-pack-mode]').forEach(r=>r.onchange=()=>{ui.mode=r.dataset.packMode;rerender();});
+    body.querySelectorAll('[data-pack-pick]').forEach(cb=>cb.onchange=()=>{const id=cb.dataset.packPick;if(cb.checked)ui.picked.add(id);else ui.picked.delete(id);rerender();});
+    body.querySelectorAll('[data-pack-all]').forEach(bt=>bt.onclick=()=>{const as=bySquad.get(bt.dataset.packAll)||[];const all=as.every(a=>ui.picked.has(String(a.id)));for(const a of as){if(all)ui.picked.delete(String(a.id));else ui.picked.add(String(a.id));}rerender();});
+    body.querySelectorAll('[data-pack-group]').forEach(bt=>bt.onclick=()=>{ui.picked=new Set((groups[bt.dataset.packGroup]||[]).map(String));rerender();});
+    const find=body.querySelector('[data-pack-find]');if(find){find.oninput=()=>{ui.find=find.value;const pos=find.selectionStart;rerender();const nf=body.querySelector('[data-pack-find]');nf?.focus();try{nf.setSelectionRange(pos,pos)}catch{}};}
+    body.querySelector('[data-pack-group-save]')?.addEventListener('click',()=>{const n=text(body.querySelector('[data-pack-group-name]')?.value);if(!n)return;const v=readGroups();v[n]=[...ui.picked];writeGroups(v);rerender();});
+    body.querySelector('[data-pack-clear]')?.addEventListener('click',()=>{ui.picked=new Set();rerender();});
     const pdfStatus=body.querySelector('[data-pack-pdf-status]');
     body.querySelector('[data-pack-squad-pdf]').onclick=()=>{const html=P.squadPackHtml({from:ui.from,to:ui.to,squads:chosen});if(!html){pdfStatus.textContent='No sessions in these dates.';return;}P.showPrintView(html,`Holiday training ${chosen.join(' ')} ${ui.from} to ${ui.to}`);};
-    body.querySelector('[data-pack-swimmer-pdf]').onclick=async e=>{
-      const v=sel.value;if(!v){pdfStatus.textContent='Choose a swimmer first.';return;}
-      const ids=v==='*'?swimmers.map(a=>a.id):[v];const btn=e.currentTarget;btn.disabled=true;pdfStatus.textContent='Building…';
-      try{const html=await P.swimmerPackHtml({from:ui.from,to:ui.to,squads:chosen,athleteIds:ids,onProgress:p=>{pdfStatus.textContent=`Building… ${p.done} pages${p.name?` · ${p.name}`:''}`;}});
-        if(!html){pdfStatus.textContent='No sessions for that swimmer in these dates.';return;}
-        const who=v==='*'?chosen.join(' '):(swimmers.find(a=>String(a.id)===String(v))?.full_name||'Swimmer');
-        pdfStatus.textContent='';P.showPrintView(html,`Holiday training ${who} ${ui.from} to ${ui.to}`);
-      }catch(err){pdfStatus.textContent=err?.message||String(err);}finally{btn.disabled=false;}
-    };
+    body.querySelector('[data-pack-swimmer-pdf]').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;pdfStatus.textContent='Building…';
+      try{const html=await P.swimmerPackHtml({from:ui.from,to:ui.to,squads:scope,athleteIds:withSessions.map(a=>a.id),onProgress:p=>{pdfStatus.textContent=`Building… ${p.done} pages${p.name?` · ${p.name}`:''}`;}});
+        if(!html){pdfStatus.textContent='No sessions for those swimmers in these dates.';return;}
+        const who=withSessions.length===1?withSessions[0].full_name:ui.mode==='pick'?`${withSessions.length} swimmers`:chosen.join(' ');pdfStatus.textContent='';P.showPrintView(html,`Holiday training ${who} ${ui.from} to ${ui.to}`);
+      }catch(err){pdfStatus.textContent=err?.message||String(err);}finally{btn.disabled=false;}};
+    const aud=body.querySelector('[data-pack-aud]');if(aud)aud.onchange=()=>{ui.audience=aud.value;rerender();};
+    const subj=body.querySelector('[data-pack-subject]');if(subj)subj.oninput=()=>{ui.subject=subj.value;};
+    const intro=body.querySelector('[data-pack-intro]');if(intro)intro.oninput=()=>{ui.intro=intro.value;};
+    const est=body.querySelector('[data-pack-email-status]');
+    if(est)P.emailReady().then(r=>{if(r===false&&est.isConnected&&!est.textContent){est.className='bn-access-status warn';est.textContent="Email sending isn't switched on yet — it needs the one-off email service setup.";}});
+    body.querySelector('[data-pack-email-preview]')?.addEventListener('click',async()=>{const a=withSessions[0];if(!a)return;const e=await P.emailFor(a,{from:ui.from,to:ui.to,squads:scope,intro:ui.intro});if(!e)return;const inner=(/<body[^>]*>([\s\S]*)<\/body>/i.exec(e.html)||[,e.html])[1];const w=P.showPrintView(`<div data-email-preview>${inner}</div>`,`Email preview · ${a.full_name}`);w.root.querySelector('[data-print-go]').hidden=true;});
+    body.querySelector('[data-pack-email]')?.addEventListener('click',async e=>{const btn=e.currentTarget;btn.disabled=true;est.className='bn-access-status';est.textContent='Building…';
+      try{const subjectFor=ui.subject?a=>ui.subject.replace(/\(swimmer'?s name\)|\{name\}/gi,a.full_name):null;
+        const r=await P.emailProgrammes({athletes:withSessions.filter(reach),from:ui.from,to:ui.to,squads:scope,audience:ui.audience,subject:'',intro:ui.intro,subjectFor,onProgress:p=>{est.textContent=p.stage==='build'?`Building ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`:'Sending…';}});
+        est.className=`bn-access-status ${r.failed.length?'warn':'ok'}`;
+        est.textContent=[`Sent ${r.sent} programme${r.sent===1?'':'s'}.`,r.failed.length?`Didn't go (${r.failed.length}): ${r.failed.join(', ')}${r.error?` — ${r.error}`:''}.`:'',r.noAddress.length?`No address: ${r.noAddress.join(', ')}.`:''].filter(Boolean).join(' ');
+      }catch(err){est.className='bn-access-status warn';est.textContent=err?.code==='not_set_up'?"Email sending isn't switched on yet — it needs the one-off email service setup.":(err?.message||String(err));}finally{btn.disabled=false;}});
     const send=body.querySelector('[data-pack-send]');
     if(send)send.onclick=async()=>{const out=body.querySelector('[data-pack-send-status]');send.disabled=true;out.className='bn-access-status';out.textContent='Sending…';
-      try{const r=await M.swimmerInviteBN.publishSessionsToSquads(chosen,p=>{out.textContent=`Sending… ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`;});
+      try{const r=await M.swimmerInviteBN.publishSessionsToAthletes(people,p=>{out.textContent=`Sending… ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`;});
         out.className=`bn-access-status ${r.failed?'warn':'ok'}`;
-        out.textContent=r.total?`Sent to ${r.ok} of ${r.total} swimmers${r.failed?` · ${r.failed} didn't go (check you're signed in and online, then send again)`:''}.`:'No active swimmers in these squads.';
+        out.textContent=r.total?`Sent to ${r.ok} of ${r.total} swimmers${r.failed?` · ${r.failed} didn't go (check you're signed in and online, then send again)`:''}.`:'No active swimmers chosen.';
       }catch(err){out.className='bn-access-status warn';out.textContent=err?.message||String(err);}finally{send.disabled=false;}};
     body.querySelector('[data-pack-join]')?.addEventListener('click',()=>M.swimmerInviteBN.openJoinRequests());
   };
