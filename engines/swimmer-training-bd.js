@@ -32,10 +32,15 @@
   // their squads (an athlete can carry more than one squad tag), within a sensible window around today so the
   // swimmer-portal picker isn't showing months of unrelated history. Sorted soonest-first; today's own
   // session (if any) sorts first among same-day sessions via its start time.
-  function candidateSessionsFor(ath,{pastDays=2,futureDays=10,limit=8}={}){
+  // 10 Dec 2026 (Andy: Christmas break -- "sessions all loaded in, ready to go" on the swimmers' app). `today`
+  // (an ISO date) anchors the window on the real calendar day instead of the session open on the coach's
+  // device; the swimmer publish passes it with a longer window (engines/swimmer-invite-bn.js PUBLISH_AHEAD) so
+  // sessions written weeks ahead reach the swimmer even when the coach was writing a January session last.
+  function candidateSessionsFor(ath,{pastDays=2,futureDays=10,limit=8,today:todayIso=''}={}){
     const squads=new Set(text(ath?.squad||'').toLowerCase().split(/[,/]+/).map(x=>x.trim()).filter(Boolean));
     if(!squads.size)return[];
-    const today=asOf(),from=new Date(today);from.setDate(from.getDate()-pastDays);const to=new Date(today);to.setDate(to.getDate()+futureDays);
+    const anchored=/^\d{4}-\d{2}-\d{2}$/.test(String(todayIso||''))?new Date(`${todayIso}T12:00:00`):null;
+    const today=anchored&&!isNaN(anchored)?anchored:asOf(),from=new Date(today);from.setDate(from.getDate()-pastDays);const to=new Date(today);to.setDate(to.getDate()+futureDays);
     const inWindow=d=>{if(!d)return false;const dt=new Date(`${d}T12:00:00`);return !isNaN(dt)&&dt>=from&&dt<=to;};
     return allSessions()
       .filter(s=>s?.identity?.date&&inWindow(s.identity.date)&&(s.identity.squads||[]).some(x=>squads.has(text(x).toLowerCase())))
