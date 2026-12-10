@@ -104,6 +104,7 @@ jobs:
           node tests/swimmer-plain-words-20261209.cjs
           node tests/video-compact-and-named-20261210.cjs
           node tests/session-print-holiday-pack-20261210.cjs
+          node tests/swimmer-contacts-20261210.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
