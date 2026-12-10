@@ -23,7 +23,7 @@
   const M=g.MSOS4,E=g.MSOSEngines;
   if(!M?.state||!M?.util||!E?.Modification||!M?.dosageEngine||!M?.boardEngine||!M?.ui)return;
   const U=M.util,D=M.dosageEngine,B=M.boardEngine,UI=M.ui;
-  const SM=M.sessionMethodology={build:'v4-session-methodology-20261027-writer'};
+  const SM=M.sessionMethodology={build:'v4-session-methodology-20261211-own-drafts'};
   const text=v=>String(v??'').replace(/\s+/g,' ').trim();
   const esc=v=>U.escape?U.escape(String(v??'')):text(v);
   const now=()=>new Date().toISOString();
@@ -533,8 +533,116 @@
     if(recent.length>=2){const mins=med(recent.map(x=>planned(x.s))),metres=Math.round(med(recent.map(x=>x.total))/50)*50;return{minutes:Math.round(Math.min(slot*1.45,Math.max(slot,mins||slot*1.2))),metres,slot,basis:`your last ${recent.length} ${dp} sessions`,count:recent.length};}
     return{minutes:Math.round(slot*1.2),metres:0,slot,basis:'slot length',count:0};}
   SM.slotTarget=slotTarget;
-  function draftFromBrief(identity,state=M.state,{focus=null}={}){
+  // ---------------------------------------------------------------------------
+  // 11 Dec 2026 -- drafts from HIS sessions. Andy, looking at the 6-week planner's drafts: "They seem a bit short";
+  // asked to rebuild them from his own sessions: "not exact copies. It's got to be like bits and pieces and
+  // similarities". So when he has enough written sessions for the squad, a draft is put together from his own sections
+  // -- a warm-up from one session, a pre-set from another, main-set pieces of the brief's system from others, and
+  // always a post set like he writes -- in his words, sized to his usual metres for that slot (not just under), and
+  // never repeating a section already used that week (opts.avoid). The stock library remains the fallback.
+  // ---------------------------------------------------------------------------
+  const FAMILY={aerobic:['Development','Regeneration'],threshold:['Threshold','Clearance','Overload'],race:['Race pace'],speed:['Speed / Max']};
+  let secCache={rev:-1,state:null,n:0,list:[]};
+  // His text split at its headings ("Warm up", "PRE-SET", "Post main set", "Main set 3x rounds (fast turns)" -- words
+  // after a heading stay as the first line). TOTAL lines and the parser's "Makeup:"/"rest. ·" echoes are dropped.
+  const HEAD=/^\s*(warm[\s-]*up|pre[\s-]*set|post(?:[\s-]*main)?[\s-]*set|main(?:[\s-]*set)?|warm[\s-]*down|swim[\s-]*down)\b[\s:]*(.*)$/i;
+  function splitSections(src){const out=[];let cur=null;for(const raw of String(src||'').split('\n')){const l=raw.replace(/\s+$/,'');const h=l.match(HEAD);
+      if(h){const k=h[1].toLowerCase().replace(/[\s-]+/g,' ');const sec=/^warm up/.test(k)?'WARM UP':/^pre/.test(k)?'PRE SET':/^post/.test(k)?'POST SET':/down/.test(k)?'WARM DOWN':'MAIN SET';cur={sec,lines:[]};out.push(cur);if(h[2].trim()&&!/^\(/.test(h[2].trim()))cur.lines.push(h[2].trim());continue;}
+      if(/^\s*[A-Z][A-Z /&-]{2,}\s*$/.test(l)&&!/\d/.test(l)){cur=null;continue;}
+      if(!cur||!l.trim()||/^\s*total\b/i.test(l)||/^\s*makeup:/i.test(l)||/^\s*rest\.\s*·/i.test(l))continue;cur.lines.push(l);}
+    return out.map(x=>({sec:x.sec,text:x.lines.join('\n').trim()})).filter(x=>x.text);}
+  // A main set's separate pieces: a line starting with a distance or "N Rounds" begins a piece; indented lines and
+  // pattern lines (#1, 1 fr, Desc, @) belong to the piece above. A rounds block keeps its indented lines.
+  function splitPieces(text){const out=[];let cur=null,inRounds=false,flat=false,first=false;for(const l of String(text).split('\n')){const t=l.trim();if(!t)continue;
+      const rounds=/^\d+\s*x?\s*rounds?\b/i.test(t),indented=/^\s+/.test(l),starts=/^\d+\s*(x\s*)?\d*\s*(x\s*)?\d+/i.test(t)&&!/^\d\s*[-–]?\s*[a-z#]/i.test(t);
+      // "3 rounds" written flat (no indent, as on his phone) runs to the end of the main set.
+      if(inRounds&&first){flat=!indented;first=false;}
+      if(rounds||!cur||(starts&&!(inRounds&&(indented||flat))&&!/^\d+\s*(fr|im|#|bk|br|choice|drill)/i.test(t))){cur=[l];out.push(cur);if(rounds){inRounds=true;first=true;flat=false;}else inRounds=false;continue;}
+      cur.push(l);}
+    return out.map(x=>x.join('\n'));}
+  function mySections(state=M.state){const all=Object.values(state?.canonicalSessions||{});const rev=Number(state?.settings?.storageRevision)||0;
+    if(secCache.state===state&&secCache.rev===rev&&secCache.n===all.length)return secCache.list;
+    const own=all.filter(x=>x?.identity?.date&&(x.blocks||[]).length&&x.metadata?.intakeSource!=='bulk-plan'&&!x.metadata?.draftSource).sort((a,b)=>String(b.identity.date+b.identity.dayPart).localeCompare(String(a.identity.date+a.identity.dayPart))).slice(0,120);
+    const out=[];let probes=0;
+    for(const ses of own){const squads=(ses.identity.squads||[]).map(lc);
+      for(const{sec,text:textAll}of splitSections(ses.currentSource?.text||ses.originalPlan?.text||'')){let metres=0,probe=null;try{probe=M.parser.parse(`${sec}\n${textAll}`,{...ses.identity,id:`sec-${ses.id}`});metres=M.session.total(probe);}catch{}
+        if(metres<100||metres>3200)continue;
+        const row={section:sec,text:textAll,metres,squads,dayPart:String(ses.identity.dayPart||'').toUpperCase(),date:ses.identity.date,sid:ses.id};
+        // Main-set pieces: each top-level set of his (with its own lines), tagged by the dosage engine's systems.
+        if(sec==='MAIN SET'&&probe&&probes<400){row.pieces=[];for(const piece of splitPieces(textAll)){probes++;let fits=[],m=0;try{const ps=M.parser.parse(`MAIN SET\n${piece}`,{...ses.identity,id:`own-${ses.id}-${probes}`});m=M.session.total(ps);const d=D.session(ps,state,{delivered:false});fits=Object.entries(d.systems||{}).filter(([k,v])=>k!=='Unclassified'&&v.metres>0).sort((a,b)=>b[1].metres-a[1].metres).map(([k])=>k);}catch{}
+          if(m>=100)row.pieces.push({text:piece,fits,metres:m});}}
+        out.push(row);}}
+    secCache={rev,state,n:all.length,list:out};return out;}
+  SM.mySections=mySections;
+  const seedOf=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
+  const median=a=>{const b=a.filter(x=>x>0).sort((x,y)=>x-y);return b.length?b[Math.floor((b.length-1)/2)]:0;};
+  // His sections for a squad (any squad overlap; the same AM/PM preferred), newest first.
+  function sectionsFor(identity,state,section){const squads=new Set((identity?.squads||[]).map(lc)),date=String(identity?.date||'9999');
+    return mySections(state).filter(x=>x.section===section&&x.date<=date&&(!squads.size||x.squads.some(q=>squads.has(q))));}
+  // Pick one: close to the metres wanted, not used this week, not from a session already used in this draft; the
+  // date seeds the choice among the closest few so consecutive days differ.
+  function chooseOwn(cands,want,{avoid,usedSessions,seed,dayPart}){const pool=cands.filter(x=>!avoid.has(lc(x.text))&&!usedSessions.has(x.sid));const base=pool.length?pool:cands.filter(x=>!usedSessions.has(x.sid));if(!base.length)return null;
+    const seen=new Set();const uniq=base.filter(x=>{const k=lc(x.text);if(seen.has(k))return false;seen.add(k);return true;});
+    const score=x=>Math.abs(x.metres-want)/Math.max(want,200)+(x.dayPart===dayPart?0:0.15);const top=uniq.sort((a,b)=>score(a)-score(b)).slice(0,5);return top[seed%top.length];}
+  function draftFromOwn(identity,state,{kind,named,combo,target,limit,avoid=new Set()}){
+    const wus=sectionsFor(identity,state,'WARM UP'),posts=sectionsFor(identity,state,'POST SET'),mains=sectionsFor(identity,state,'MAIN SET');
+    if(wus.length<4||posts.length<3||mains.length<4||!target.metres)return null;
+    const pres=sectionsFor(identity,state,'PRE SET'),wds=sectionsFor(identity,state,'WARM DOWN');const dp=String(identity?.dayPart||'').toUpperCase();
+    const sessionsSeen=new Set(wus.map(x=>x.sid));const preShare=sessionsSeen.size?new Set(pres.map(x=>x.sid).filter(s=>sessionsSeen.has(s))).size/sessionsSeen.size:0;
+    const seed=seedOf(`${identity?.date}|${dp}|${(identity?.squads||[]).join('+')}`),usedSessions=new Set(),opts=()=>({avoid,usedSessions,seed,dayPart:dp});
+    const take=(cands,want)=>{const x=chooseOwn(cands,want,opts());if(x)usedSessions.add(x.sid);return x;};
+    // Sizes from the same AM/PM where he has enough of them (his mornings warm up far longer than his evenings).
+    const typical=c=>{const same=c.filter(x=>x.dayPart===dp);return median((same.length>=3?same:c).map(x=>x.metres));};
+    const parts={'WARM UP':[],'PRE SET':[],'MAIN SET':[],'POST SET':[],'WARM DOWN':[]},used=[];
+    const wu=take(wus,typical(wus));if(wu){parts['WARM UP'].push(wu.text);used.push(wu.text);}
+    if(pres.length>=2&&preShare>=0.4){const pre=take(pres,typical(pres));if(pre){parts['PRE SET'].push(pre.text);used.push(pre.text);}}
+    const post=take(posts,typical(posts));if(post){parts['POST SET'].push(post.text);used.push(post.text);}
+    const wd=wds.length?wds.slice().sort((a,b)=>a.metres-b.metres)[seed%Math.min(3,wds.length)]:null;parts['WARM DOWN'].push(wd?wd.text:libById('wd').text);
+    const metres=()=>{try{return M.session.total(M.parser.parse(composeText(parts),{...identity,id:'draft-probe'}));}catch{return 0;}};
+    const dur=()=>{try{return M.contextEngineAV?.plannedTimeline?.(M.parser.parse(composeText(parts),{...identity,id:'draft-probe'}))?.durationSeconds||0;}catch{return 0;}};
+    // Main-set pieces: his, of the brief's system (a combination day needs each), newest sessions first, shuffled by the date.
+    const needs=(combo||[named]).filter(k=>k&&k!=='Skill / Technical');const fam=k=>FAMILY[briefKind(k)]||[k];
+    const pieces=[];const pSeen=new Set();for(const m of mains)for(const p of m.pieces||[]){const k=lc(p.text);if(pSeen.has(k))continue;pSeen.add(k);pieces.push({...p,sid:m.sid});}
+    const rot=(a)=>{if(!a.length)return a;const i=seed%a.length;return[...a.slice(i),...a.slice(0,i)];};
+    const ofSystem=k=>rot(pieces.filter(p=>fam(k).includes(p.fits[0])));
+    const okPiece=p=>!avoid.has(lc(p.text))&&!parts['MAIN SET'].includes(p.text);
+    const add=p=>{parts['MAIN SET'].push(p.text);used.push(p.text);};
+    // The needed piece that best fills the room the other sections leave (a 3,000m main set doesn't go in a 3,750m night).
+    const room=()=>target.metres-metres();
+    for(const k of needs){const c=ofSystem(k).filter(okPiece);let all=c.length?c:ofSystem(k).filter(p=>!parts['MAIN SET'].includes(p.text));
+      // No set of his for this system yet: his written-methodology sets for it (LIB), still with his own warm-up/pre/post.
+      if(!all.length)all=(MAIN_SEQ[briefKind(k)]||[]).map(libById).filter(x=>x&&(x.fits||[]).includes(k)&&!parts['MAIN SET'].includes(x.text)).map(x=>{let m=0;try{m=M.session.total(M.parser.parse(`MAIN SET\n${x.text}`,{...identity,id:'lm'}));}catch{}return{text:x.text,fits:[k],metres:m};});
+      if(!all.length)continue;const r=room();
+      const fit=all.filter(p=>p.metres<=r+250);const p=fit.length?fit.slice(0,4).sort((a,b)=>b.metres-a.metres)[0]:all.slice().sort((a,b)=>a.metres-b.metres)[0];add(p);}
+    if(needs.length&&!parts['MAIN SET'].length)return null;
+    // Fill the main set to his usual total: more of the same system(s) first (13 Oct: the main set stays in its system).
+    const fillFrom=needs.length?rot(pieces.filter(p=>needs.some(k=>fam(k).includes(p.fits[0])))):rot(pieces);
+    // A race or speed night: after his own pieces, his methodology's sequence for it (builds, MAX work, scull resets), as his 6 Nov speed main set.
+    if(['race','speed'].includes(kind))for(const id of MAIN_SEQ[kind]||[]){const x=libById(id);if(!x)continue;let m=0;try{m=M.session.total(M.parser.parse(`MAIN SET\n${x.text}`,{...identity,id:'lm'}));}catch{}if(m>0)fillFrom.push({text:x.text,fits:x.fits||[],metres:m,reset:id==='reset-scull'});}
+    const fill=ok=>{for(const p of fillFrom){if(room()<=200)break;if(!(p.reset&&parts['MAIN SET'].length&&parts['MAIN SET'][parts['MAIN SET'].length-1]!==p.text)&&!ok(p)||p.metres>room()+250)continue;parts['MAIN SET'].push(p.text);if(dur()>limit*1.15||room()<-300){parts['MAIN SET'].pop();continue;}used.push(p.text);}};
+    fill(okPiece);
+    // Everything of his already used this week: repeat a main piece rather than fall back to stock sets.
+    if(!parts['MAIN SET'].length)fill(p=>!parts['MAIN SET'].includes(p.text));
+    // The other sections already fill his usual metres: the main set still goes in (his smallest unused piece) and the pre-set gives way below.
+    if(!parts['MAIN SET'].length&&fillFrom.length){const p=(fillFrom.filter(okPiece).length?fillFrom.filter(okPiece):fillFrom).slice().sort((a,b)=>a.metres-b.metres)[0];add(p);}
+    // Still well over (big warm-up + big main set): his pre-set is the piece to drop; still short: a kick/pull/fins
+    // support piece of his in the post set.
+    const resetText=libById('reset-scull')?.text;while(parts['MAIN SET'].length>1&&parts['MAIN SET'][parts['MAIN SET'].length-1]===resetText)parts['MAIN SET'].pop();
+    if(room()<-400&&parts['PRE SET'].length){const t=parts['PRE SET'].pop();const i=used.indexOf(t);if(i>=0)used.splice(i,1);}
+    if(room()>400&&wu){const big=wus.filter(x=>x.metres>wu.metres&&x.metres<=wu.metres+room()+200&&!avoid.has(lc(x.text))&&!usedSessions.has(x.sid)).sort((a,b)=>b.metres-a.metres)[0];if(big){parts['WARM UP']=[big.text];used.splice(used.indexOf(wu.text),1,big.text);}}
+    if(room()>400){const sup=rot(posts.filter(x=>!avoid.has(lc(x.text))&&!parts['POST SET'].includes(x.text)&&x.metres<=room()+200));if(sup[0]){parts['POST SET'].push(sup[0].text);used.push(sup[0].text);}}
+    if(!parts['MAIN SET'].length)return null;
+    return{text:composeText(parts),kind,named,minutes:Math.round(dur()/60),limit:Math.round(limit/60),metres:metres(),target,used,source:'yours'};}
+  SM.draftFromOwn=draftFromOwn;
+  // Swap one section of a session's text (heading kept; added if missing).
+  function replaceSection(textValue,section,setText){const lines=String(textValue||'').replace(/\s+$/,'').split('\n');const isHead=l=>/^\s*(warm\s*-?\s*up|pre\s*-?\s*set|main(\s*set)?|post\s*-?\s*set|warm\s*-?\s*down|swim\s*down)\s*:?\s*$/i.test(l);
+    const want=new RegExp('^\\s*'+section.replace(/\s+/g,'\\s*-?\\s*')+'\\s*:?\\s*$','i');const at=lines.findIndex(l=>want.test(l));if(at<0)return insertComponent(textValue,section,setText);
+    let end=at+1;while(end<lines.length&&!isHead(lines[end]))end++;lines.splice(at+1,end-(at+1),...String(setText).split('\n'),'');return lines.join('\n').replace(/\n{3,}/g,'\n\n');}
+  SM.replaceSection=replaceSection;
+  SM.chooseOwnSection=(identity,section,{avoid=new Set(),state=M.state}={})=>{const c=sectionsFor(identity,state,section);const dp=String(identity?.dayPart||'').toUpperCase();return chooseOwn(c,median(c.map(x=>x.metres)),{avoid,usedSessions:new Set(),seed:seedOf(`${identity?.date}|${dp}|${section}`),dayPart:dp});};
+  function draftFromBrief(identity,state=M.state,{focus=null,avoid=null,stock=false}={}){
     const probe={id:'draft-probe',identity,blocks:[],metadata:focus?{coachFocus:focus}:{}},b=brief(probe,state),combo=b&&b.source!=='none'&&!b.coachFocus?comboSystems(b.system):null,named=b&&b.source!=='none'?(combo?combo[0]:(namedSystem(b.system)||namedSystem(b.weekFocus))):null,kind=combo?comboKind(combo):briefKind(named);
+    {const t=slotTarget(identity,state);if(!stock){const own=draftFromOwn(identity,state,{kind,named,combo,target:t,limit:t.minutes*60,avoid:avoid||new Set()});if(own)return own;}}
     const parts={'WARM UP':[pick('WARM UP',kind).text],'PRE SET':[pick('PRE SET',kind).text],'MAIN SET':[],'POST SET':[],'WARM DOWN':[libById('wd').text]};
     const target=slotTarget(identity,state),limit=target.minutes*60;const metres=()=>{try{return M.session.total(M.parser.parse(composeText(parts),{...identity,id:'draft-probe'}));}catch{return 0;}};const dur=()=>{try{const s=M.parser.parse(composeText(parts),{...identity,id:'draft-probe'});return M.contextEngineAV?.plannedTimeline?.(s)?.durationSeconds||0;}catch{return 0;}};
     // A component that would overrun the slot is skipped and the next (usually shorter) one is tried.
