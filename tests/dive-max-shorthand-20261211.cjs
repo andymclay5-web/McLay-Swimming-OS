@@ -22,7 +22,8 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   const sec=r.rows.map(x=>x.t.seconds);assert.ok(sec[0]<sec[1]&&sec[1]<sec[2]&&sec[2]<sec[3],`times rise with distance: ${sec}`);
   assert.equal(sec[3],28,'50 from a dive: the PB is the mark');
   // 11 Dec (Andy: "dive 15 isn't 30% the time as it's a curve"): 15m is about a quarter of the 50, 35m two thirds.
-  assert.equal(Math.round(sec[0]*100)/100,7,'15 from a dive on a 28.0 PB: 7.00 (curve, not 28 x 15/50)');assert.equal(Math.round(sec[2]*100)/100,18.62,'35: 18.62');
+  // Later 11 Dec: the 50 takes the shape of the first 50 of John Pike's men's 100 free (dive 25 = .4554 of it).
+  assert.equal(Math.round(sec[1]*100)/100,12.75,'25 from a dive: Pike 100 free dive-25 share of the 50');assert.equal(Math.round(sec[0]*100)/100,6.78,'15: 6.78');assert.equal(Math.round(sec[2]*100)/100,18.36,'35: 18.36');
   assert.ok(r.modeled50?.missing,`50 MAX with no 50 PB (modelled from the 100) asks for the PB: ${JSON.stringify(r.modeled50)}`);assert.match(r.rows[0].t.source,/start segment/,'15 from a dive: race model start segment');
   assert.equal(r.other[0].raw,'4 x Dive & glide','non-distance line untouched');
   const kick=r.other.flatMap(x=>x.items).find(x=>/Kick MAX/.test(x.raw||''));assert.ok(kick&&!kick.intent,'kick MAX is not timed from race pace');
