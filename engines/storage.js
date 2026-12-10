@@ -70,12 +70,27 @@
   async function loadGuardian(){try{const r=await getRecord(GUARDIAN_KEY);if(Array.isArray(r?.payload?.runs)){M.state.guardian=M.state.guardian||{runs:[]};M.state.guardian.runs=r.payload.runs.slice(-3)}}catch(e){S.lastGuardianError=String(e?.message||e)}}
 
   function mergeMissingById(dest,src){const out=Array.isArray(dest)?dest:[],seen=new Set(out.map(x=>x?.id).filter(Boolean));for(const row of src||[])if(row?.id&&!seen.has(row.id)){out.push(safeClone(row));seen.add(row.id)}return out}
+  // 10 Dec 2026 (Andy: "My changes to swimmers squads or active status didn't save ... reverted back"). On a normal
+  // reopen the page is already live when the full copy loads, and the merge above only ADDED rows the quick local copy
+  // lacked -- an existing row always kept the quick copy's version. The quick copy is rewritten only when the meet
+  // signature changes, so it is usually older: every edit to an existing swimmer (squad, Left, name, birth date) --
+  // and to an existing Roll mark, modification profile or override -- came back as it was. Reproduced: edit, wait for
+  // the full write, reopen -> old squad. Now, for a row in both copies, the newer one by its own edit stamp wins; with
+  // no stamps, the full copy wins when it is the newer save overall. A row the coach changed during this page load
+  // carries a newer stamp (and makes the quick copy the newer save), so it is kept.
+  const stampOf=x=>{const v=Date.parse(x?.updated_at||x?.updatedAt||x?.modified_at||x?.marked_at||'');return Number.isFinite(v)?v:0};
+  function mergeNewerById(dest,src,{fullNotOlder=false,keyOf=x=>x?.id}={}){const out=Array.isArray(dest)?dest:[],at=new Map();out.forEach((x,i)=>{const k=keyOf(x);if(k)at.set(k,i)});
+    for(const row of src||[]){const k=keyOf(row);if(!k)continue;if(!at.has(k)){out.push(safeClone(row));at.set(k,out.length-1);continue}
+      const i=at.get(k),cur=out[i],a=stampOf(cur),b=stampOf(row);if(b>a||(b===a&&fullNotOlder&&JSON.stringify(cur)!==JSON.stringify(row)))out[i]=safeClone(row);}
+    return out}
+  S.mergeNewerById=mergeNewerById;
   function mergeAttendanceMissing(dest,src){const out=Array.isArray(dest)?dest:[],seen=new Set(out.map(attendanceKey));for(const row of src||[]){const k=attendanceKey(row);if(k&&!seen.has(k)){out.push(safeClone(row));seen.add(k)}}return out}
   function mergeBackgroundDurable(local,full,{fullNotOlder=false}={}){
     if(full?.settings)for(const k of['activeRole','activeUserAthleteId','assistantId','assistantPermissions','assistantSquads','roleBindingVersion','roleBindingKind','roleBindingAthleteId'])if(full.settings[k]!==undefined){local.settings=local.settings||{};local.settings[k]=safeClone(full.settings[k])}
     local.canonicalSessions=local.canonicalSessions||{};for(const[id,s]of Object.entries(full?.canonicalSessions||{}))if(!local.canonicalSessions[id])local.canonicalSessions[id]=safeClone(s);
-    local.athletes=mergeMissingById(local.athletes,full?.athletes);local.attendance=mergeAttendanceMissing(local.attendance,full?.attendance);
-    for(const key of ['captures','timedSets','trainingTestTypes','trainingTestResults','adaptationProfiles','coachResults','athleteAchievements','adaptationOverrides','meets','meetEntries','meetRaces','meetEvidence','pending','presenceEvents'])local[key]=mergeMissingById(local[key],full?.[key]);
+    local.athletes=mergeNewerById(local.athletes,full?.athletes,{fullNotOlder});local.attendance=mergeNewerById(local.attendance,full?.attendance,{fullNotOlder,keyOf:r=>(r?.session_id||r?.sessionId)&&(r?.athlete_id||r?.athleteId)?attendanceKey(r):''});
+    for(const key of ['captures','timedSets','trainingTestTypes','trainingTestResults','adaptationProfiles','coachResults','athleteAchievements','adaptationOverrides','meets','meetEntries','meetRaces','meetEvidence'])local[key]=mergeNewerById(local[key],full?.[key],{fullNotOlder});
+    for(const key of ['pending','presenceEvents'])local[key]=mergeMissingById(local[key],full?.[key]);
     local.attendanceSnapshots=local.attendanceSnapshots||{};for(const[k,v]of Object.entries(full?.attendanceSnapshots||{}))if(local.attendanceSnapshots[k]===undefined)local.attendanceSnapshots[k]=safeClone(v);
     /* 8 Dec 2026 (the intermittent meet acceptance failure, caught by its diagnostic: after a reopen the current meet
        programme had 1 source while its saved workspace had 2, and switching meets then saved the short one over it).
