@@ -260,11 +260,11 @@
   // Keep the screen awake while the board is up.
   // 12 Dec 2026 (Andy: "my Fire Stick keeps going onto this screensaver ... something that keeps moving on the screen so
   // it doesn't freeze up"). Fire TV's browser has no screen wake lock, but its screensaver waits while a video plays: a
-  // tiny silent clip (tv-keepawake.mp4, 5 KB, black) loops out of sight in the corner. Plus the wake lock where the
+  // tiny silent clip (tv-keepawake.webm / .mp4, a few KB, black) loops out of sight in the corner. Plus the wake lock where the
   // browser has it (asked again whenever it lets go), and a small clock that changes every minute.
   let lock=null;async function wake(){try{if(navigator.wakeLock&&document.visibilityState==='visible'&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener?.('release',()=>{lock=null;setTimeout(wake,1000);});}}catch{lock=null;}}
   document.addEventListener('visibilitychange',()=>{wake();keep();});
-  let keeper=null;function keep(){try{if(!keeper){keeper=document.createElement('video');keeper.className='tv-keepawake';keeper.src='tv-keepawake.mp4';keeper.muted=true;keeper.loop=true;keeper.autoplay=true;keeper.setAttribute('muted','');keeper.setAttribute('playsinline','');keeper.setAttribute('aria-hidden','true');keeper.addEventListener('pause',()=>setTimeout(keep,500));keeper.addEventListener('ended',()=>setTimeout(keep,100));document.body.appendChild(keeper);}
+  let keeper=null;function keep(){try{if(!keeper){keeper=document.createElement('video');keeper.className='tv-keepawake';/* WebM first (every Chromium plays it), MP4 for browsers without VP8 */keeper.innerHTML='<source src="tv-keepawake.webm" type="video/webm"><source src="tv-keepawake.mp4" type="video/mp4">';keeper.muted=true;keeper.loop=true;keeper.autoplay=true;keeper.setAttribute('muted','');keeper.setAttribute('playsinline','');keeper.setAttribute('aria-hidden','true');keeper.addEventListener('pause',()=>setTimeout(keep,500));keeper.addEventListener('ended',()=>setTimeout(keep,100));document.body.appendChild(keeper);}
     if(keeper.paused)keeper.play()?.catch?.(()=>{});}catch{}}
   TV.keepAwake=()=>({playing:!!keeper&&!keeper.paused,lock:!!lock});
   const clock=document.createElement('div');clock.className='tv-clock';document.body.appendChild(clock);
