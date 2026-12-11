@@ -14,11 +14,22 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const RESEND = Deno.env.get("RESEND_API_KEY") || "";
-const GMAIL_USER = (Deno.env.get("GMAIL_USER") || "").trim();
-const GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
+// The Gmail details come from the function's secrets or, failing that, public.msos_private_settings (RLS on, no
+// policies, no grants: only this service-role function can read it -- 11 Dec 2026, the dashboard secret prompt timed out).
+let GMAIL_USER = (Deno.env.get("GMAIL_USER") || "").trim();
+let GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
 const GMAIL_NAME = (Deno.env.get("MSOS_EMAIL_NAME") || "McLay Swimming").trim();
-const FROM = GMAIL_USER && GMAIL_PASS ? `${GMAIL_NAME} <${GMAIL_USER}>` : (Deno.env.get("MSOS_EMAIL_FROM") || "");
-const VIA = GMAIL_USER && GMAIL_PASS ? "gmail" : "resend";
+let FROM = "", VIA = "resend";
+async function loadMailSettings() {
+  if (!(GMAIL_USER && GMAIL_PASS)) {
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/msos_private_settings?select=name,value&name=in.(GMAIL_USER,GMAIL_APP_PASSWORD)`, { headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } });
+      if (r.ok) for (const row of await r.json()) { if (row.name === "GMAIL_USER") GMAIL_USER = String(row.value || "").trim(); if (row.name === "GMAIL_APP_PASSWORD") GMAIL_PASS = String(row.value || "").replace(/\s+/g, ""); }
+    } catch { /* falls back to Resend */ }
+  }
+  VIA = GMAIL_USER && GMAIL_PASS ? "gmail" : "resend";
+  FROM = VIA === "gmail" ? `${GMAIL_NAME} <${GMAIL_USER}>` : (Deno.env.get("MSOS_EMAIL_FROM") || "");
+}
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
@@ -41,6 +52,7 @@ Deno.serve(async (req: Request) => {
   const owner = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mclay_is_owner`, { method: "POST", headers: { apikey: ANON, Authorization: auth, "Content-Type": "application/json" }, body: JSON.stringify({ target_org: org }) });
   if (!owner.ok || (await owner.json()) !== true) return json({ error: "Only the head coach can send programmes" }, 403);
 
+  await loadMailSettings();
   const ready = VIA === "gmail" ? true : !!(RESEND && FROM);
   if (body.check) return json({ ready, from: ready ? FROM : null, via: ready ? VIA : null });
   if (!ready) return json({ error: "not_set_up", message: "Email sending isn't set up yet (GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY and MSOS_EMAIL_FROM)." }, 503);
