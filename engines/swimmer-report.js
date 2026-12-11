@@ -18,7 +18,7 @@
    with the period before it. A part-week is never assessed. */
 (function(g){
   const M=g.MSOS4;if(!M)return;
-  const X=M.swimmerReport={version:'v4-swimmer-report-20261207'};
+  const X=M.swimmerReport={version:'v4-swimmer-report-20261211-range'};
   const TZ='Pacific/Auckland';
   const text=v=>String(v??'').replace(/\s+/g,' ').trim();
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -89,18 +89,21 @@
 
   // ---- the plain-language summary: rules over the numbers above, nothing invented ----
   function story(a,rep){const first=text(a.preferred_name||a.full_name).split(' ')[0]||'This swimmer';const t=rep.training,lines=[];
-    const when=rep.kind==='month'?'in '+rep.label:'last week';
+    const when=rep.kind==='month'?'in '+rep.label:rep.kind==='range'?`between ${dayLabel(rep.start)} and ${dayLabel(rep.end)}`:'last week';
     if(!t.sessions)lines.push(`No sessions are recorded for ${first} ${when}.`);
     else{lines.push(`${first} trained ${plural(t.sessions,'time')} ${when} and swam ${km(t.metres)}.`);
       const top=t.rushton[0];if(top&&t.labelledMetres>=t.metres*0.5)lines.push(`Most of it was ${GROUP_PLAIN[top.group]||top.group.toLowerCase()} (${top.pct}% of the labelled work).`);
-      const p=rep.previous;if(p&&p.sessions){const d=t.metres-p.metres;if(Math.abs(d)>=500)lines.push(`That's ${km(Math.abs(d))} ${d>0?'more':'less'} than the ${rep.kind==='month'?'month':'week'} before.`);}}
+      const p=rep.previous;if(p&&p.sessions){const d=t.metres-p.metres;if(Math.abs(d)>=500)lines.push(`That's ${km(Math.abs(d))} ${d>0?'more':'less'} than the ${rep.kind==='month'?'month':rep.kind==='range'?'same length of time':'week'} before.`);}}
     const r=rep.racing;if(r.races.length){const meets=[...new Set(r.races.map(x=>x.meet).filter(Boolean))];const bests=r.races.filter(x=>x.best);
       lines.push(`Raced ${plural(r.races.length,'time')}${meets.length?` at ${meets.join(' and ')}`:''}${bests.length?`, with ${plural(bests.length,'new best time')} (${bests.map(x=>`${x.event} ${x.time}`).join(', ')})`:''}.`);}
     const better=rep.tests.filter(x=>x.change!=null&&x.change<0);if(better.length)lines.push(`Test sets: ${better.map(x=>`${x.name} ${x.time}, ${Math.abs(x.change).toFixed(1)}s faster than before`).join('; ')}.`);
     return lines;}
 
-  X.build=(a,{kind='week',offset=1,state=M.state,swimmer=false,today,recs}={})=>{
-    const period=X.period(kind,{offset,today}),prevPeriod=X.period(kind,{offset:offset+1,today});recs=recs||records(a);
+  // 11 Dec 2026 (Andy: "a monthly report or a season report ... all of his races and all of his trainings and what we've
+  // been working on"): any date range (kind 'range', {start,end,label}), compared with the same length just before it.
+  X.build=(a,{kind='week',offset=1,state=M.state,swimmer=false,today,recs,range=null}={})=>{
+    let period,prevPeriod;if(range&&range.start&&range.end){kind='range';const len=Math.round((Date.parse(`${range.end}T12:00:00Z`)-Date.parse(`${range.start}T12:00:00Z`))/864e5)+1;period={kind,start:range.start,end:range.end,label:range.label||`${dayLabel(range.start)} – ${dayLabel(range.end)}`};prevPeriod={kind,start:addDay(range.start,-len),end:addDay(range.start,-1)};}
+    else{period=X.period(kind,{offset,today});prevPeriod=X.period(kind,{offset:offset+1,today});}recs=recs||records(a);
     const training=trainingFor(a,period,recs),prev=trainingFor(a,prevPeriod,recs);
     const rep={kind,label:period.label,start:period.start,end:period.end,training,previous:{sessions:prev.sessions,metres:prev.metres},
       racing:racesFor(a,period,state,{swimmer}),tests:testsFor(a,period,state),focus:focusFor(a,state,{swimmer}),builtAt:new Date().toISOString(),version:X.version};
@@ -108,7 +111,7 @@
 
   // what the swimmer's phone gets (plain JSON; the portal has no engines)
   // one training-history pass for both periods (viewFor is the expensive step; see the 20 Sept freeze notes in swimmer-invite-bn.js)
-  X.forSwimmer=(a,state=M.state)=>{try{const recs=records(a);return{week:X.build(a,{kind:'week',state,swimmer:true,recs}),month:X.build(a,{kind:'month',state,swimmer:true,recs})};}catch{return null;}};
+  X.records=records;X.dayLabel=dayLabel;X.forSwimmer=(a,state=M.state)=>{try{const recs=records(a);return{week:X.build(a,{kind:'week',state,swimmer:true,recs}),month:X.build(a,{kind:'month',state,swimmer:true,recs})};}catch{return null;}};
 
   // ---- coach view (Coach Hub > Reports > Per swimmer) ----
   const bar=(pct)=>`<span class="srp-bar"><i style="width:${Math.max(2,Math.min(100,pct))}%"></i></span>`;
