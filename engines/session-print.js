@@ -117,7 +117,8 @@
       const noteOf=c=>{const n0=noteOf0(c);return n0?short(n0):'';};const noteOf0=c=>{const sw=text(c.swimmer_text);if(sw)return sw;const n=text(c.note),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
       notes=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&Date.parse(c.created_at||c.createdAt||0)>=cut).sort((x,y)=>String(y.created_at||y.createdAt||'').localeCompare(String(x.created_at||x.createdAt||''))).map(c=>({id:String(c.id||''),text:noteOf(c),at:String(c.created_at||c.createdAt||'').slice(0,10)})).filter(n=>n.text);
       const seen=new Set();notes=notes.filter(n=>{const k=n.text.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3);}catch{}
-    notes=notes.filter(n=>!working.some(w=>w.head.toLowerCase().includes(n.text.toLowerCase().slice(0,40))));
+    // the same note as a working-on line: keep his note (it is what goes on the sets), drop the line (12 Dec)
+    working=working.filter(w=>!notes.some(n=>w.head.toLowerCase().includes(n.text.toLowerCase().slice(0,40))||n.text.toLowerCase().includes(w.head.toLowerCase().slice(0,40))));
     // a working-on line made from one capture is the same note again: keep the note in his words, drop the line
     {const ids=new Set(notes.map(n=>n.id));working=working.filter(w=>!(w.key.startsWith('clip:')&&ids.has(w.key.slice(5))));}
     return{events,working,notes};}
