@@ -79,16 +79,20 @@
     const extra=[...(h.composition||[]),...(h.pattern||[])].map(x=>text(x)).filter(keep);
     const restLine=/^\s*(rest\b|\d+\s*s(ec(onds?)?)?\s*rest\b)/i;const cues=(h.cues||[]).map(x=>text(x)).filter(x=>!(h.rest&&restLine.test(x))).filter(keep).filter(x=>!text(i.label).toLowerCase().includes(x.toLowerCase()));
     return{extra,cues,rest:h.rest?`${h.rest}s rest`:'',tt:targetText(i.target,i)};}
+  // 11 Dec 2026 (Andy: "the focus stuff should be on the main set"): main-set sets get first pick of the notes, then
+  // pre-set and post-set, warm-up and warm-down last.
+  function placeNotes(notes,v){const map=new Map();if(!notes.length)return map;const used=new Set();const rank=b=>{const l=text(b.label).toLowerCase();return/main/.test(l)?0:/pre|post/.test(l)?1:2;};
+    for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))for(const it of b.items||[]){const n=noteForSet(notes,used,it);if(n)map.set(it,n);}return map;}
   function swimmerPage(a,s,v){
     // v = swimmer-invite-bn.js safeSession(a,s): this swimmer's own version (null = no individual version).
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
     const mod=v.modification?.finishLabel&&v.modification.finishSource&&v.modification.finishSource!=='planned'?`Your version · ${text(v.modification.finishLabel)}`:'';
     const purpose=v.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
-    const notes=setNotesFor(a),used=new Set();
+    const noteMap=placeNotes(setNotesFor(a),v);
     const blocks=(v.blocks||[]).map(b=>{let g=null;return`<section class="sp-pg-block"><h3><span>${esc(b.label||'Block')}</span><span>${num(b.metres)}m</span></h3><div class="sp-pg-lines">${(b.notes||[]).map(n=>`<p class="cue">${esc(n)}</p>`).join('')}${(b.items||[]).map(i=>{const L=lineParts(i);
       // "N Rounds" heads the sets it repeats (each set then shows its metres for one round)
       let head='';const gi=i.group||null;if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);head=`<p class="sp-rounds">${esc(gi.rounds)} Rounds${gi.label&&!/^\d+\s*rounds?$/i.test(gi.label)?` · ${esc(gi.label)}`:''} <span class="m">${num(gm)}m</span></p>`;}g=gi;
-      const per=gi?Math.round((Number(i.metres)||0)/gi.rounds):i.metres;const note=noteForSet(notes,used,i);
+      const per=gi?Math.round((Number(i.metres)||0)/gi.rounds):i.metres;const note=noteMap.get(i)||'';
       return`${head}<div class="sp-pg-item${gi?' in-rounds':''}"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(per)}m</span></p>${L.extra.length?`<p class="sub">${esc(L.extra.join(' · '))}</p>`:''}${L.rest?`<p class="sub">${esc(L.rest)}</p>`:''}${L.cues.length?`<p class="cue">${esc(L.cues.join(' · '))}</p>`:''}${L.tt?`<p class="tgt"><span>${esc(L.tt)}</span></p>`:''}${note?`<p class="sp-setnote">Focus: ${esc(note)}</p>`:''}</div>`;}).join('')}</div></section>`;}).join('');
     return`<article class="sp-pg">${headerHtml(s,a.full_name||'',v.metres||total(s),mod)}${purposeHtml(purpose)}${blocks}</article>`;
   }
@@ -97,16 +101,22 @@
   // focus for the front of their PDF and their email: their best events by points (PB and the next real milestone,
   // from the pathway owner via the swimmer view), and what they are working on -- ONLY what the coach has shared
   // with the swimmer (race-elements-ui portalWorkingOn, the same text the swimmer app shows), never private notes.
-  function swimmerFocus(a){let events=[],working=[];
+  // 11 Dec 2026 (Andy: "it takes a very long time to load"): the swimmer's focus was rebuilt (full training-history
+  // view) for the cover AND every session page and every email part; now once per swimmer per build (30 s memo).
+  const focusMemo=new Map();
+  function swimmerFocus(a){const k=String(a?.id||''),hit=focusMemo.get(k);if(hit&&Date.now()-hit.at<30000)return hit.v;const v=swimmerFocusBuild(a);focusMemo.set(k,{at:Date.now(),v});return v;}
+  function swimmerFocusBuild(a){let events=[],working=[];
     try{const v=(M.swimmerInviteBN||M.swimmerInvite)?.viewFor?.(a)||M.swimmerTrainingBG?.viewFor?.(a);events=(v?.performanceLinks||[]).filter(e=>Number(e?.pbSeconds)>0).slice().sort((x,y)=>(Number(y.points)||0)-(Number(x.points)||0)).slice(0,3).map(e=>({event:text(e.event),course:text(e.course),pb:Number(e.pbSeconds),next:e.next&&Number(e.next.seconds)>0?{label:text(e.next.label),seconds:Number(e.next.seconds)}:null}));}catch{}
     try{const w=M.raceElementsUI?.portalWorkingOn?.(a);working=(w?.lines||[]).slice(0,3).map(l=>({key:text(l.key),head:text(l.head),body:text(l.body),helps:text(l.helps)})).filter(l=>l.head);}catch{}
     // His notes from the last 90 days on captures he SHARED (audience shared/swimmer -- the ones the swimmer app shows;
     // coach-only captures never). 11 Dec (Andy, on the test email: "I'd like to see notes from captures"): the swimmer
     // wording when there is one, otherwise his note on the capture, led by what it's about ("Breaststroke — ...").
     let notes=[];try{const cut=Date.now()-90*864e5,mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
-      const noteOf=c=>{const sw=text(c.swimmer_text);if(sw)return sw;const n=text(c.note),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
+      const short=v=>{v=text(v);const m=v.match(/^(.{20,}?[.!?])\s/);if(m)v=m[1];return v.length>110?`${v.slice(0,107).replace(/\s+\S*$/,'')}…`:v;};
+      // a meet race note is the race report -- too long for a programme (11 Dec: "that's too much"); its first line only
+      const noteOf=c=>{const n0=noteOf0(c);return n0?short(n0):'';};const noteOf0=c=>{const sw=text(c.swimmer_text);if(sw)return sw;const n=text(c.note),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
       notes=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&Date.parse(c.created_at||c.createdAt||0)>=cut).sort((x,y)=>String(y.created_at||y.createdAt||'').localeCompare(String(x.created_at||x.createdAt||''))).map(c=>({id:String(c.id||''),text:noteOf(c),at:String(c.created_at||c.createdAt||'').slice(0,10)})).filter(n=>n.text);
-      const seen=new Set();notes=notes.filter(n=>{const k=n.text.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,4);}catch{}
+      const seen=new Set();notes=notes.filter(n=>{const k=n.text.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3);}catch{}
     notes=notes.filter(n=>!working.some(w=>w.head.toLowerCase().includes(n.text.toLowerCase().slice(0,40))));
     // a working-on line made from one capture is the same note again: keep the note in his words, drop the line
     {const ids=new Set(notes.map(n=>n.id));working=working.filter(w=>!(w.key.startsWith('clip:')&&ids.has(w.key.slice(5))));}
@@ -146,10 +156,10 @@
   P.sessionsFor=sessionsFor;
   const E={navy:'#0A1626',card:'#0F2033',aqua:'#3DD6D0',aquaDark:'#0F8E8A',quiet:'#5A7084',warm:'#B8621B',line:'#D7E3EC',font:'font-family:Helvetica,Arial,sans-serif;'};
   function emailSession(a,s,v){const i=s.identity||{},metres=v?.metres||total(s);
-    const notes=v?setNotesFor(a):[],used=new Set();
+    const noteMap=v?placeNotes(setNotesFor(a),v):new Map();
     const blocks=v?(v.blocks||[]).map(b=>{let g=null;const out=[...(b.notes||[]).map(n=>({cue:n}))];for(const it of b.items||[]){const L=lineParts(it),gi=it.group||null;
         if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);out.push({rounds:`${gi.rounds} Rounds`,m:gm});}g=gi;
-        out.push({main:it.label||'Set',m:gi?Math.round((Number(it.metres)||0)/gi.rounds):it.metres,indent:!!gi,sub:[...L.extra,L.rest].filter(Boolean).join(' · '),cue:L.cues.join(' · '),tgt:L.tt,note:noteForSet(notes,used,it)});}
+        out.push({main:it.label||'Set',m:gi?Math.round((Number(it.metres)||0)/gi.rounds):it.metres,indent:!!gi,sub:[...L.extra,L.rest].filter(Boolean).join(' · '),cue:L.cues.join(' · '),tgt:L.tt,note:noteMap.get(it)||''});}
       return{title:b.label||'Block',metres:b.metres,lines:out};})
       :(s.blocks||[]).map(b=>({title:b.title||'Block',metres:blockMetres(b),lines:(b.items||[]).flatMap(it=>itemLines(it).map(l=>text(l)).filter(Boolean).map(l=>it.kind==='cue'?{cue:l}:{main:l}))}));
     const purpose=v?.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
