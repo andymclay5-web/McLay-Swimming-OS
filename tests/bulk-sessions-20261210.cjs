@@ -40,7 +40,9 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   await p.fill('[data-bk-from]',setup.date);await p.dispatchEvent('[data-bk-from]','change');await p.fill('[data-bk-to]',setup.date);await p.dispatchEvent('[data-bk-to]','change');
   await p.evaluate(()=>{for(const cb of document.querySelectorAll('[data-bk-squad]')){cb.checked=/national|intermediate/i.test(cb.dataset.bkSquad);}document.querySelector('[data-bk-squad]').dispatchEvent(new Event('change'));});
   await p.evaluate(()=>document.querySelector('[data-bk-generate]').click());await p.waitForSelector('[data-bk-apply]',{timeout:30000});
-  const picks=await p.evaluate(()=>[...document.querySelectorAll('[data-bk-pick]:not([disabled])')].map(x=>x.dataset.bkPick));
+  // 12 Dec 2026: pick the Intermediate slot by name -- on some weekdays a National PM slot comes first, and editing that
+  // one (unticking the Intermediate) left no Intermediate swimmer to send to.
+  const picks=await p.evaluate(()=>{const all=[...document.querySelectorAll('[data-bk-pick]:not([disabled])')].map(x=>({k:x.dataset.bkPick,int:/intermediate/i.test(x.closest('label')?.textContent||'')}));return[...all.filter(x=>x.int),...all.filter(x=>!x.int)].map(x=>x.k);});
   assert.ok(picks.length>=1);
   const editKey=picks[0];await p.evaluate(k=>{const d=document.querySelector(`[data-bk-text="${k}"]`);d.closest('details').open=true;d.value='WARM UP\n300 free\nMAIN SET\n6 x 100 free Development @1:45 edited';d.dispatchEvent(new Event('input'));},editKey);
   if(picks.length>1)await p.evaluate(k=>{const c=document.querySelector(`[data-bk-pick="${k}"]`);c.checked=false;c.dispatchEvent(new Event('change'));},picks[1]);
