@@ -114,6 +114,7 @@ jobs:
           node tests/dive-max-shorthand-20261211.cjs
           node tests/planner-rests-redo-20261211.cjs
           node tests/pdf-hr-guide-20261211.cjs
+          node tests/swimmer-focus-pack-20261211.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
