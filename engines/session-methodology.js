@@ -584,6 +584,26 @@
   function chooseOwn(cands,want,{avoid,usedSessions,seed,dayPart}){const pool=cands.filter(x=>!avoid.has(lc(x.text))&&!usedSessions.has(x.sid));const base=pool.length?pool:cands.filter(x=>!usedSessions.has(x.sid));if(!base.length)return null;
     const seen=new Set();const uniq=base.filter(x=>{const k=lc(x.text);if(seen.has(k))return false;seen.add(k);return true;});
     const score=x=>Math.abs(x.metres-want)/Math.max(want,200)+(x.dayPart===dayPart?0:0.15);const top=uniq.sort((a,b)=>score(a)-score(b)).slice(0,5);return top[seed%top.length];}
+  // 11 Dec 2026 (Andy, on the holiday PDF: "Missing rest intervals and or send off times"). Many of his sets are
+  // written without one -- he gives it on deck -- but a programme sent home needs it. A draft adds his usual rest to a
+  // repeat set that has neither a send-off nor a rest: dive or start work up to 25 @ 1:00 (walk back), MAX up to 25 @ 0:45, a 50 MAX or dive 50 @ 2:30, race pace 25 @ 0:45 /
+  // 50 @ 1:15, Regeneration 15sR, 200s and longer 15sR, everything else 10sR. A set with a send-off, rest or
+  // "rest as needed" (on its own lines too) is left as he wrote it.
+  const SET_LINE=/^(\s*)(\d+)\s*[x×]\s*(?:(?:[a-z#][\w#]*\s+){1,3}?)?(\d+(?:\.5)?)\s*m?\b(.*)$/i,SET_START=/^\s*\d+\s*[x×]/i;
+  const HAS_TIMING=/@\s*\d+\s*[:.]\s*\d\d|@\s*\d{1,2}\b|\bon\s*\d|\d+\s*s(?:ec(?:onds?)?)?\s*r(?:est)?\b|\bsr\b|\brest\b|\bsend[\s-]*off\b|\d+\s*[:.]\s*\d\d\b(?!\s*(?:m|max))/i;
+  function addRests(textValue){const lines=String(textValue||'').split('\n');
+    for(let i=0;i<lines.length;i++){const m=lines[i].match(SET_LINE);if(!m||Number(m[2])<2)continue;
+      // The set's own lines: pattern/cue lines until the next set line or a rounds line.
+      let j=i+1;while(j<lines.length&&lines[j].trim()&&!SET_START.test(lines[j])&&!/^\s*\d+\s*x?\s*rounds?\b/i.test(lines[j])&&!/^\s*\d{2,4}\b(?!\s*(?:m\b|max|hbs|drill|scull|build|easy|fast|under|kick|swim))/i.test(lines[j].trim().replace(/^\d+\s*[-–]\s*\d+\s*/,'')))j++;
+      // A rest or send-off on its own line further down (before the next repeat set) covers it: "200 fr / 4x50 imo / 200#1 / 10sr".
+      let k=j;while(k<lines.length&&!SET_START.test(lines[k])&&!/^\s*\d+\s*x?\s*rounds?\b/i.test(lines[k])){if(/^\s*(?:\d+\s*s(?:ec(?:onds?)?)?\s*r(?:est)?|rest\b.*|\d+\s*sec(?:onds?)?\s*rest|on\s*\d.*|@\s*\d.*)\s*$/i.test(lines[k]))break;k++;}
+      if(k<lines.length&&!SET_START.test(lines[k])&&!/^\s*\d+\s*x?\s*rounds?\b/i.test(lines[k]))continue;
+      const whole=[lines[i],...lines.slice(i+1,j)].join(' ');if(HAS_TIMING.test(whole.replace(/\b\d+\s*-\s*\d+\b/g,'')))continue;
+      const d=Number(m[3]);const max=/\b(?:max|sprint)\b/i.test(whole),pace=/\b\d{2,3}\s*p(?:ace)?\b|race\s*pace|@\s*\d{2,3}\s*p/i.test(whole),reg=/\breg(?:en(?:eration)?)?\b/i.test(whole);
+      let add='';if(/\bdive|\bstart(?:ing)?\b/i.test(whole)&&d<=50)add=d<=25?'@ 1:00':'@ 2:30';else if(max&&d<=25)add='@ 0:45';else if(max&&d<=50)add='@ 2:30';else if(max)continue;else if(pace&&d<=25)add='@ 0:45';else if(pace&&d<=50)add='@ 1:15';else if(pace)continue;else add=(reg||d>=200)?'15sR':'10sR';
+      lines[i]=lines[i].replace(/\s+$/,'')+' '+add;}
+    return lines.join('\n');}
+  SM.addRests=addRests;
   function draftFromOwn(identity,state,{kind,named,combo,target,limit,avoid=new Set()}){
     const wus=sectionsFor(identity,state,'WARM UP'),posts=sectionsFor(identity,state,'POST SET'),mains=sectionsFor(identity,state,'MAIN SET');
     if(wus.length<4||posts.length<3||mains.length<4||!target.metres)return null;
@@ -632,6 +652,7 @@
     if(room()>400&&wu){const big=wus.filter(x=>x.metres>wu.metres&&x.metres<=wu.metres+room()+200&&!avoid.has(lc(x.text))&&!usedSessions.has(x.sid)).sort((a,b)=>b.metres-a.metres)[0];if(big){parts['WARM UP']=[big.text];used.splice(used.indexOf(wu.text),1,big.text);}}
     if(room()>400){const sup=rot(posts.filter(x=>!avoid.has(lc(x.text))&&!parts['POST SET'].includes(x.text)&&x.metres<=room()+200));if(sup[0]){parts['POST SET'].push(sup[0].text);used.push(sup[0].text);}}
     if(!parts['MAIN SET'].length)return null;
+    for(const k of Object.keys(parts))parts[k]=parts[k].map(addRests);
     return{text:composeText(parts),kind,named,minutes:Math.round(dur()/60),limit:Math.round(limit/60),metres:metres(),target,used,source:'yours'};}
   SM.draftFromOwn=draftFromOwn;
   // Swap one section of a session's text (heading kept; added if missing).

@@ -33,7 +33,7 @@ const HIST=JSON.parse(fs.readFileSync(__dirname+'/fixtures/andy-sessions-2026121
     if(process.env.SHOW)console.log(d.date,d.part,d.metres,d.target,"\n"+d.text+"\n");assert.ok(d.metres>=d.target*0.85&&d.metres<=d.target+600,`${d.date} ${d.part}: ${d.metres}m vs his usual ${d.target}m`);
     assert.ok(d.post,`${d.date} ${d.part} has a post set`);
     for(const line of d.text.split('\n').filter(l=>l.trim()&&!/^(WARM UP|PRE SET|MAIN SET|POST SET|WARM DOWN)$/.test(l)))
-      if(!/^200 Easy|^\d+ (Easy|Choice)/i.test(line))assert.ok(hisText.includes(norm(line)),`"${line}" is his wording`);
+      if(!/^200 Easy|^\d+ (Easy|Choice)/i.test(line))assert.ok(hisText.includes(norm(line.replace(/\s+(?:@ \d:\d\d|1[05]sR)$/,''))),`"${line}" is his wording`);
     assert.ok(!his.some(h=>norm(h)===norm(d.text)),'not a whole session of his copied');
   }
   assert.equal(new Set(r.out.map(d=>norm(d.wu))).size,r.out.length,`warm-ups all different across the week: ${r.out.map(d=>d.wu.split('\n')[0])}`);

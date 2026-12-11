@@ -13,7 +13,7 @@
 // sends the swimmers' app once at the end. This file writes sessions only on Apply.
 (function(g){
   const M=g.MSOS4;if(!M?.state)return;
-  const B=M.bulkSessions={build:'v4-bulk-sessions-20261211-own',MAX_DAYS:42};
+  const B=M.bulkSessions={build:'v4-bulk-sessions-20261211-redo',MAX_DAYS:42};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const text=v=>String(v??'').replace(/\s+/g,' ').trim(),lc=v=>text(v).toLowerCase();
   const nzToday=()=>{try{return new Date().toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'})}catch{return new Date().toISOString().slice(0,10)}};
@@ -35,7 +35,8 @@
   // Build the drafts (no saving). Top squads first each day, so lower squads can be made as their versions.
   // The timetable can be unloaded (reset after a reopen) until something asks for it -- load it first.
   const ensureCalendar=async()=>{try{if(!M.calendar?.data&&M.calendar?.load)await M.calendar.load();}catch{}};B.ensureCalendar=ensureCalendar;
-  B.generate=async({from,to,squads,versions=true,onProgress}={})=>{await ensureCalendar();
+  B.replaceable=s=>{const md=s?.metadata||{};const today=new Date(Date.now()+13*3600e3).toISOString().slice(0,10);return md.intakeSource==='bulk-plan'&&String(s?.identity?.date||'')>=today&&!(s.changeJournal||[]).length&&!md.finishedAt&&!s.delivered&&!Object.values(M.state.attendance||{}).some(a=>a&&(a.session_id||a.sessionId)===s.id);};
+  B.generate=async({from,to,squads,versions=true,redoPlanned=false,onProgress}={})=>{await ensureCalendar();
     const want=new Set((squads||[]).map(lc)),out=[];let n=0;
     const all=days(from,to).flatMap(d=>slotsFor(d).filter(s=>!want.size||want.has(lc(s.squad))).map(s=>({date:d,slot:s})));
     all.sort((a,b)=>a.date.localeCompare(b.date)||rank(a.slot.squad)-rank(b.slot.squad)||String(a.slot.dayPart).localeCompare(String(b.slot.dayPart)));
@@ -44,8 +45,11 @@
     const SM=M.sessionMethodology;
     for(const{date,slot}of all){n++;try{onProgress?.({done:n,total:all.length,label:`${dayShort(date)} ${slot.dayPart||''} ${slot.squad||''}`})}catch{}await yieldTurn();
       const identity=M.calendar.identityFromSlot(slot,`${slot.dayPart||''} · ${slot.squad}`.trim());identity.id=idOf(identity);
-      const existing=writtenFor(slot)||M.state.canonicalSessions?.[identity.id]||null;
-      const row={key:`${identity.id}`,date,slot,identity,squad:slot.squad,dayPart:slot.dayPart,existing:!!existing,include:!existing,text:'',metres:0,minutes:0,source:'',error:''};
+      const found=writtenFor(slot)||M.state.canonicalSessions?.[identity.id]||null;
+      // 11 Dec 2026: "Redo the planner's own drafts" -- a future session this planner saved that nobody has edited or
+      // swum is drafted again (with the rests the holiday PDF was missing); anything a coach wrote or changed is kept.
+      const redo=!!(redoPlanned&&found&&B.replaceable(found));const existing=redo?null:found;
+      const row={key:`${identity.id}`,date,slot,identity,squad:slot.squad,dayPart:slot.dayPart,existing:!!existing,replaces:redo?found.id:null,include:!existing,text:'',metres:0,minutes:0,source:'',error:''};
       if(existing){row.source='Already written';row.metres=total(existing);out.push(row);continue;}
       try{
         let master=null;
@@ -55,6 +59,7 @@
           // dives, UWK): its pre-set comes from that squad's own sessions (Kaleb's, Mike's), with the scaled main set.
           if(M.squadVersion?.youngerFor?.(slot.squad)&&SM?.chooseOwnSection){const av=avoidFor(date);const sk=SM.chooseOwnSection({...identity,squads:[slot.squad]},'PRE SET',{avoid:av});if(sk){row.text=SM.replaceSection(row.text,'PRE SET',sk.text);av.add(lc(sk.text));try{row.metres=total(M.parser.parse(row.text,{...identity,id:'bulk-probe'}));}catch{}row.source+=` · skills from your ${slot.squad} sessions`;}}}}
         if(!row.text){const av=avoidFor(date);const d=SM.draftFromBrief(identity,M.state,{avoid:av});for(const t of d.used||[])av.add(lc(t));row.text=d.text;row.metres=d.metres;row.minutes=d.minutes;row.source=(d.source==='yours'?'From your sessions':'From the brief')+(d.named?` · ${d.named}`:'');}
+        if(row.replaces&&row.text)row.source+=' · redoes the planner\'s draft';
       }catch(e){row.error=e?.message||String(e);row.include=false;}
       out.push(row);}
     return out;};
@@ -62,16 +67,16 @@
   // Save the ticked drafts. Never over a session already written; one swimmers'-app send at the end.
   B.apply=async(rows,{onProgress}={})=>{const todo=(rows||[]).filter(r=>r.include&&!r.existing&&text(r.text));let saved=0;const failed=[];
     const run=async()=>{for(const[i,r]of todo.entries()){try{onProgress?.({done:i,total:todo.length,label:`${dayShort(r.date)} ${r.dayPart||''} ${r.squad||''}`})}catch{}await yieldTurn();
-      try{if(writtenFor(r.slot)||M.state.canonicalSessions?.[r.identity.id])throw new Error('already written');
+      try{const cur=writtenFor(r.slot)||M.state.canonicalSessions?.[r.identity.id];if(cur&&!(r.replaces&&cur.id===r.replaces&&B.replaceable(cur)))throw new Error('already written');
         const s=M.parser.parse(r.text,{...r.identity});s.identity={...s.identity,...r.identity};s.id=r.identity.id;s.metadata={...(s.metadata||{}),intakeSource:'bulk-plan',bulkSource:r.source,poolsideCoreBuild:B.build};s.updatedAt=M.util?.now?.()||new Date().toISOString();
         try{M.session.authored?.(s,r.text)}catch{}if(!M.session.validate(s).ok||total(s)<=0)throw new Error('could not read the session');
-        M.store.putSession(M.state,s);saved++;}catch(e){failed.push(`${dayShort(r.date)} ${r.dayPart||''} ${r.squad}: ${e?.message||e}`);}}};
+        if(r.replaces)s.id=r.replaces;M.store.putSession(M.state,s);saved++;}catch(e){failed.push(`${dayShort(r.date)} ${r.dayPart||''} ${r.squad}: ${e?.message||e}`);}}};
     if(M.swimmerInviteBN?.batchPublish)await M.swimmerInviteBN.batchPublish(run);else await run();
     try{M.store.save(M.state)}catch{}try{globalThis.dispatchEvent?.(new CustomEvent('msos:data-updated',{detail:{source:'bulk-plan'}}))}catch{}
     return{saved,failed};};
 
   // ---------- Coach Hub > Plan sessions ----------
-  let ui={from:'',to:'',squads:null,versions:true,rows:null,busy:false,msg:'',msgKind:''};
+  let ui={from:'',to:'',squads:null,versions:true,redo:false,rows:null,busy:false,msg:'',msgKind:''};
   B.render=body=>{if(!body)return;if(!M.calendar?.data&&M.calendar?.load&&!B._loading){B._loading=true;ensureCalendar().then(()=>{B._loading=false;if(body.isConnected)B.render(body);});}
     if(!ui.from){ui.from=addDay(nzToday(),1);ui.to=addDay(ui.from,13);}
     const squadsAll=B.squadsBetween(ui.from,ui.to);if(!ui.squads)ui.squads=squadsAll.slice();const chosen=ui.squads.filter(q=>squadsAll.some(x=>lc(x)===lc(q)));
@@ -84,6 +89,7 @@
 ${span>B.MAX_DAYS?`<p class="warn-text">That's ${span} days — up to ${B.MAX_DAYS} (6 weeks) at a time.</p>`:''}
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">${squadsAll.length?squadsAll.map(q=>`<label style="display:inline-flex;gap:6px;align-items:center;width:auto"><input type="checkbox" style="width:auto;margin:0" data-bk-squad="${esc(q)}" ${chosen.some(x=>lc(x)===lc(q))?'checked':''}> ${esc(q)}</label>`).join(''):'<span class="muted">No timetable slots in these dates.</span>'}</div>
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto;margin:0" data-bk-versions ${ui.versions?'checked':''}> Lower squads as versions of the top squad's session (load + younger-squad rules)</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto;margin:0" data-bk-redo ${ui.redo?'checked':''}> Redo sessions this planner made (not yet edited or swum)</label>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="primary" data-bk-generate ${ui.busy||span>B.MAX_DAYS||!chosen.length?'disabled':''}>Generate drafts</button>${rows?'<button type="button" data-bk-clear>Start again</button>':''}</div>
 <p class="bn-access-status ${esc(ui.msgKind)}" data-bk-status>${esc(ui.msg)}</p></section>
 ${rows?`<section class="page-card"><div class="eyebrow">PREVIEW</div><p data-bk-summary><b>${ticked.length}</b> of ${newRows.length} new session${newRows.length===1?'':'s'} ticked · ${ticked.reduce((n,r)=>n+(Number(r.metres)||0),0).toLocaleString()}m${rows.some(r=>r.existing)?` · ${rows.filter(r=>r.existing).length} already written (left alone)`:''}</p>
@@ -95,9 +101,10 @@ ${[...byDay.entries()].map(([d,rs])=>`<div style="margin-top:12px"><b>${esc(dayS
     body.querySelector('[data-bk-to]').onchange=e=>{ui.to=e.target.value||ui.to;if(ui.to<ui.from)ui.from=ui.to;ui.squads=null;ui.rows=null;rer();};
     body.querySelectorAll('[data-bk-squad]').forEach(cb=>cb.onchange=()=>{ui.squads=[...body.querySelectorAll('[data-bk-squad]')].filter(x=>x.checked).map(x=>x.dataset.bkSquad);ui.rows=null;rer();});
     body.querySelector('[data-bk-versions]').onchange=e=>{ui.versions=e.target.checked;ui.rows=null;rer();};
+    body.querySelector('[data-bk-redo]').onchange=e=>{ui.redo=e.target.checked;ui.rows=null;rer();};
     body.querySelector('[data-bk-clear]')?.addEventListener('click',()=>{ui.rows=null;rer();});
     body.querySelector('[data-bk-generate]').onclick=async()=>{ui.msg='';const st=body.querySelector('[data-bk-status]');ui.busy=true;body.querySelector('[data-bk-generate]').disabled=true;
-      try{ui.rows=await B.generate({from:ui.from,to:ui.to,squads:chosen,versions:ui.versions,onProgress:p=>{if(st.isConnected)st.textContent=`Drafting ${p.done}/${p.total} · ${p.label}`;}});}catch(e){st.className='bn-access-status warn';st.textContent=e?.message||String(e);}
+      try{ui.rows=await B.generate({from:ui.from,to:ui.to,squads:chosen,versions:ui.versions,redoPlanned:ui.redo,onProgress:p=>{if(st.isConnected)st.textContent=`Drafting ${p.done}/${p.total} · ${p.label}`;}});}catch(e){st.className='bn-access-status warn';st.textContent=e?.message||String(e);}
       ui.busy=false;rer();};
     const byKey=k=>(ui.rows||[]).find(r=>r.key===k);
     const summary=()=>{const nr=(ui.rows||[]).filter(r=>!r.existing&&!r.error),tk=nr.filter(r=>r.include);const sm=body.querySelector('[data-bk-summary]');if(sm)sm.innerHTML=`<b>${tk.length}</b> of ${nr.length} new session${nr.length===1?'':'s'} ticked · ${tk.reduce((n,r)=>n+(Number(r.metres)||0),0).toLocaleString()}m`;const ap=body.querySelector('[data-bk-apply]');if(ap){ap.textContent=`Apply ${tk.length} session${tk.length===1?'':'s'}`;ap.disabled=!tk.length||ui.busy;}};
