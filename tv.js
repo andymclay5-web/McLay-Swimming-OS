@@ -140,7 +140,11 @@
     if(cur){try{cur.pause();cur.removeAttribute('src');cur.load();}catch{}}startMirror(o,t);}
   function mediaEl(){return mirror?.video||ovl.querySelector('.tvo-frame video');}
   function ytCmd(func,args=[]){const fr=ovl.querySelector('.tvo-frame iframe');try{fr?.contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'*');}catch{}}
-  function applyCtl(o){const c=o?.ctl;if(!c||!c.n||c.n===lastCtlN)return;lastCtlN=c.n;const by=c.cmd==='back'?-10:c.cmd==='fwd'?10:0;
+  // 12 Dec 2026 (Andy: "Can we add a slow mo function"): the coach's phone can slow any clip on the TV to half or quarter
+  // speed and back (speed1 / speed05 / speed025); YouTube clips too.
+  function applyCtl(o){const c=o?.ctl;if(!c||!c.n||c.n===lastCtlN)return;lastCtlN=c.n;
+    const rate={speed1:1,speed05:0.5,speed025:0.25}[c.cmd];if(rate){TV.rate=rate;if(o.kind==='youtube'){ytCmd('setPlaybackRate',[rate]);return;}const v=mediaEl();if(v)try{v.playbackRate=rate;if(v.paused)v.play();}catch{}return;}
+    const by=c.cmd==='back'?-10:c.cmd==='fwd'?10:c.cmd==='back3'?-3:0;
     if(o.kind==='youtube'){if(by)ytCmd('seekTo',[Math.max(0,(yt.t||0)+by),true]);else ytCmd(yt.state===1?'pauseVideo':'playVideo');return;}
     const v=mediaEl();if(!v)return;if(by){try{const d=Number.isFinite(v.duration)?v.duration:Infinity;v.currentTime=Math.max(0,Math.min(d-0.2,v.currentTime+by));}catch{}}else{try{v.paused?v.play():v.pause();}catch{}}}
   TV.applyCtl=applyCtl;TV.yt=yt;

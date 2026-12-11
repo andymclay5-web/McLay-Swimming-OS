@@ -28,6 +28,11 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   await draw('full',{n:2,cmd:'back'});await p.waitForTimeout(300);const back=await vid();assert.ok(back.t<0.2,'back 10s: '+JSON.stringify(back));
   await p.evaluate(()=>document.querySelector('#tvOverlay .tvo-frame video').play());await p.waitForTimeout(300);
   await draw('full',{n:3,cmd:'toggle'});await p.waitForTimeout(200);assert.equal((await vid()).paused,true,'pause');
+  // 12 Dec 2026 (Andy: "Can we add a slow mo function"): the phone slows the clip on the TV to ½ or ¼ and back
+  const rate=()=>p.evaluate(()=>{const v=document.querySelector('#tvOverlay .tvo-frame video');return v?{r:v.playbackRate,paused:v.paused}:null});
+  await draw('full',{n:4,cmd:'speed05'});await p.waitForTimeout(200);let rr=await rate();assert.equal(rr.r,0.5,'slow-mo ½');assert.equal(rr.paused,false,'and it plays');
+  await draw('full',{n:5,cmd:'speed025'});await p.waitForTimeout(200);assert.equal((await rate()).r,0.25,'slow-mo ¼');
+  await draw('full',{n:6,cmd:'speed1'});await p.waitForTimeout(200);assert.equal((await rate()).r,1,'normal speed');
   await p.evaluate(()=>{const v=document.querySelector('#tvOverlay .tvo-frame video');v.currentTime=1.1});await p.waitForTimeout(200);
   await draw('corner',{n:3,cmd:'toggle'});await p.waitForFunction(()=>{const m=window.MSOS_TV.mirror;return m&&!m.stop&&m.video.readyState>=1},null,{timeout:10000});await p.waitForTimeout(600);
   const backCorner=await vid();assert.equal(backCorner.full,false);assert.ok(backCorner.t>=0.9,'back to the corner carries on too: '+JSON.stringify(backCorner));
