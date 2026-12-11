@@ -19,7 +19,7 @@
   }
   function sendOff(target,rest){if(!Number.isFinite(Number(target)))return null;return Math.ceil((Math.floor(Number(target))+Math.max(0,Number(rest)||0))/5)*5}
   function target(anchor,distance,zone,rest=10){const d=Number(distance),base=[50,100,200,400].includes(d)?d:d<50?50:d<100?100:d<200?200:400,t=AEROBIC[base];if(!t||!zone||d<=0||d>400)return null;const authored=Math.max(0,Number(rest)||0),model=authored>=20?30:10,c=t[model]?.[zone];if(!c)return null;const seconds=(Number(anchor)/t.divisor)*c*(d/base);return{seconds,sendOff:sendOff(seconds,authored),authoredRest:authored,modelRest:model,source:`T400 ${base}m ${zone}`}}
-  function fallback(zone,stroke='Freestyle'){const z=RUSHTON[zone];if(!z)return null;const st=E?.stroke?.(stroke)||stroke;return{status:'fallback',kind:'hr_sr',hr:z.hr,sr:st==='Freestyle'?z.sr:'',stroke:st,source:'Rushton Cone'}}
+  function fallback(zone,stroke='Freestyle'){const z=RUSHTON[zone];if(!z)return null;const st=E?.stroke?.(stroke)||stroke;return{status:'fallback',kind:'hr_sr',zone,hr:z.hr,sr:st==='Freestyle'?z.sr:'',stroke:st,source:'Rushton Cone'}}
   function forItem(session,item,ath,state,strokeOverride=''){
     if(!item?.zone&&!item?.repPattern?.length)return{status:'none'};
     const st=E?.stroke?.(strokeOverride||item?.stroke||'Freestyle')||'Freestyle',rest=authoredRest(item,10),course=session?.identity?.course||'';
