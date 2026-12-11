@@ -249,7 +249,7 @@ ${owner?`<section class="page-card"><div class="eyebrow">EMAIL EACH SWIMMER THEI
 <label style="display:grid;gap:3px">Subject <input type="text" data-pack-subject placeholder="Holiday training: (swimmer's name)" value="${esc(ui.subject)}"></label>
 <label style="display:grid;gap:3px">Message at the top <textarea rows="3" data-pack-intro placeholder="Hi (first name), here's your programme. Each session is your own version.">${esc(ui.intro)}</textarea></label></div>
 <p style="margin-top:8px"><b>${emailable}</b> of ${withSessions.length} have an email address${withSessions.length-emailable?` · ${withSessions.length-emailable} missing (Coach Hub › Contacts)`:''}.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-email ${emailable?'':'disabled'}>Email ${emailable} programme${emailable===1?'':'s'}</button><button type="button" data-pack-email-preview ${withSessions.length?'':'disabled'}>Preview one</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-email ${emailable?'':'disabled'}>Email ${emailable} programme${emailable===1?'':'s'}</button><button type="button" data-pack-email-preview ${withSessions.length?'':'disabled'}>Preview one</button><button type="button" data-pack-email-test ${withSessions.length?'':'disabled'}>Send me a test</button></div>
 <p class="bn-access-status" data-pack-email-status></p></section>
 <section class="page-card"><div class="eyebrow">SWIMMERS' APP</div>
 <p class="muted">Puts these sessions on each chosen swimmer's app (up to 6 weeks ahead), each in their own version. Saving a session also updates it automatically.</p>
@@ -279,6 +279,12 @@ ${owner?`<section class="page-card"><div class="eyebrow">EMAIL EACH SWIMMER THEI
     const est=body.querySelector('[data-pack-email-status]');
     if(est)P.emailReady().then(r=>{if(r===false&&est.isConnected&&!est.textContent){est.className='bn-access-status warn';est.textContent="Email sending isn't switched on yet — it needs the one-off email service setup.";}});
     body.querySelector('[data-pack-email-preview]')?.addEventListener('click',async()=>{const a=withSessions[0];if(!a)return;const e=await P.emailFor(a,{from:ui.from,to:ui.to,squads:scope,intro:ui.intro});if(!e)return;const inner=(/<body[^>]*>([\s\S]*)<\/body>/i.exec(e.html)||[,e.html])[1];const w=P.showPrintView(`<div data-email-preview>${inner}</div>`,`Email preview · ${a.full_name}`);w.root.querySelector('[data-print-go]').hidden=true;});
+    // 11 Dec 2026: "send a test to you first" -- the first swimmer's email, to the signed-in head coach only.
+    body.querySelector('[data-pack-email-test]')?.addEventListener('click',async e=>{const btn=e.currentTarget,a=withSessions[0];if(!a)return;btn.disabled=true;est.className='bn-access-status';est.textContent='Sending a test to you…';
+      try{const m=await P.emailFor(a,{from:ui.from,to:ui.to,squads:scope,intro:ui.intro});if(!m)throw new Error('No sessions for that swimmer in these dates.');const subject=`TEST · ${(ui.subject||'Holiday training: (swimmer name)').replace(/\(swimmer'?s? name\)|\{name\}/gi,a.full_name)}`;
+        const r=await callSend({test:true,items:[{athlete_id:String(a.id),audience:'parents',subject,html:m.html,text:m.text}]});const x=(r.results||[])[0]||{};
+        est.className=`bn-access-status ${x.status==='sent'?'ok':'warn'}`;est.textContent=x.status==='sent'?`Test sent to you — ${a.full_name}'s programme. Check your inbox.`:`Test didn't go${x.error?`: ${x.error}`:''}.`;
+      }catch(err){est.className='bn-access-status warn';est.textContent=err?.code==='not_set_up'?"Email sending isn't switched on yet — it needs the one-off email service setup.":(err?.message||String(err));}finally{btn.disabled=false;}});
     body.querySelector('[data-pack-email]')?.addEventListener('click',async e=>{const btn=e.currentTarget;btn.disabled=true;est.className='bn-access-status';est.textContent='Building…';
       try{const subjectFor=ui.subject?a=>ui.subject.replace(/\(swimmer'?s name\)|\{name\}/gi,a.full_name):null;
         const r=await P.emailProgrammes({athletes:withSessions.filter(reach),from:ui.from,to:ui.to,squads:scope,audience:ui.audience,subject:'',intro:ui.intro,subjectFor,onProgress:p=>{est.textContent=p.stage==='build'?`Building ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`:'Sending…';}});
