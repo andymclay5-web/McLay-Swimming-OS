@@ -174,8 +174,9 @@
       line=line.replace(/(\d)\s+i[’']m\b/gi,'$1 IM');
       // 11 Dec 2026 (Andy's Board: "4x dive #1 15 max / 3x dive #1 25 max / 2x dive #1 35 max / 1x dive #1 50 max" showed 0m
       // and no times). Reps, then words, then the distance is his shorthand for "4 x 15 dive #1 max" -- written that way.
-      // "1x Dive start 50 #1 max" keeps its own reading (21 Nov: a dive start line is its own swim, shown as written).
-      {const w=String(line).match(/^(\s*)(\d{1,2})\s*[x×]\s+((?:[a-z#][\w#]*\s+){1,3}?)(\d{2,3}(?:\.5)?)(?:\s*m\b)?(.*)$/i);if(w&&Number(w[4])>=10&&Number(w[4])<=400&&!/\b(?:rounds?|sets?)\b/i.test(w[3])&&!(Number(w[2])===1&&/\bstart\b/i.test(w[3])))line=`${w[1]}${Number(w[2])>1?`${w[2]} x `:''}${w[4]} ${w[3].trim()} ${w[5].trim()}`.replace(/\s+$/,'');}
+      // "1x Dive start 50 #1 max" keeps its own reading (21 Nov: a dive start line is its own swim, shown as written);
+      // "1x #1 dive start 50 max" (11 Dec, 0m on his Board) reads as 50 #1 dive start max.
+      {const w=String(line).match(/^(\s*)(\d{1,2})\s*[x×]\s+((?:[a-z#][\w#]*\s+){1,3}?)(\d{2,3}(?:\.5)?)(?:\s*m\b)?(.*)$/i);if(w&&Number(w[4])>=10&&Number(w[4])<=400&&!/\b(?:rounds?|sets?)\b/i.test(w[3])&&!(Number(w[2])===1&&/^(?:dive|push)\s+start\b/i.test(w[3])))line=`${w[1]}${Number(w[2])>1?`${w[2]} x `:''}${w[4]} ${w[3].trim()} ${w[5].trim()}`.replace(/\s+$/,'');}
       const hr=headingRounds(line);
       if(hr){stage.push(hr.heading,`${hr.rounds} Rounds:`);if(hr.tail)stage.push(hr.tail);continue}
       // 27 Nov 2026 (Andy: "12 x 25 @ 0:45 (1- 15m MAX, 2- Underwater)" headlined "12×25 Underwater 15m MAX" -- a bit of
