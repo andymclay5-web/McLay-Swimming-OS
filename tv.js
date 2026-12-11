@@ -74,10 +74,26 @@
     else{let cur=[];for(const u of all){const next=cur.concat(u);if(!cur.length||tryAt(pageHtml(f,b,next,1,2),min))cur=next;else{pages.push(cur);cur=[u];}}if(cur.length)pages.push(cur);
       pages=pages.map((list,i)=>({list,px:biggest(pageHtml(f,b,list,i+1,pages.length),min,max)||min}));}
     if(layoutCache.size>40)layoutCache.clear();layoutCache.set(key,pages);return pages;}
+  // 12 Dec 2026 (Andy: "when it's the whole set, it still only shows one set at a time ... the whole session to show
+  // the whole session on one screen and fit it into that page as best we can so it's still readable, rather than having
+  // to scroll. It's got to fit on one page"). WHOLE = every block on one screen, in 1-4 balanced columns, at the
+  // biggest text that fits; only a session too long to read even at the small floor falls back to turning pages.
+  function wholeHtml(f,cols){const s=f.session;const blocks=(f.blocks||[]).map(b=>{const kind=KIND[b.code]||'other',c=anyMods(b);
+      return`<section class="tv-block tv-k-${kind}${c?' tv-cols':''}${b.active?' tv-now':''}"><header class="tv-block-head"><small>${esc(b.code)}</small><h2>${esc(b.title)}</h2><b>${Number(b.distance||0).toLocaleString()}m</b></header><div class="tv-block-rows">${unitsHtml(units(b,false,null))}</div></section>`;}).join('');
+    return`<header class="tv-top"><div class="tv-top-title"><small>WHOLE SESSION${s.finished?' · FINISHED ✓':''}</small><h1>${esc(s.title)}</h1></div><b class="tv-total">${Number(s.distance||0).toLocaleString()}m${s.finished?' ✓':''}</b></header>
+      <div class="tv-body tv-whole tv-all" style="column-count:${cols}">${blocks}</div>`;}
+  const fitsAll=()=>root.scrollHeight<=(g.innerHeight||720)+2&&root.scrollWidth<=(g.innerWidth||1280)+2;
+  function wholeFit(f){const{min,max}=sizes(),floor=Math.max(11,min*0.62),key=JSON.stringify(['all',g.innerWidth,g.innerHeight,DISPLAY,document.body.classList.contains('tv-has-side'),f.session,f.blocks]);
+    if(layoutCache.has(key))return layoutCache.get(key);let best=null;
+    const tryAll=(html,px)=>{root.style.fontSize=`${px}px`;root.innerHTML=html;return fitsAll();};
+    for(const cols of[1,2,3,4]){const html=wholeHtml(f,cols);if(!tryAll(html,floor))continue;let lo=floor,hi=max;if(tryAll(html,hi))lo=hi;else for(let i=0;i<7;i++){const mid=(lo+hi)/2;if(tryAll(html,mid))lo=mid;else hi=mid;}
+      const px=Math.floor(lo*2)/2;if(!best||px>best.px)best={cols,px};}
+    layoutCache.set(key,best);return best;}
   // all pages of the frame: SET = the coach's block; WHOLE = every block in turn
   let pages=[],page=0,turnTimer=0;const TURN_MS=g.MSOS_TV_TURN_MS||12000;
   function layout(){clearTimeout(turnTimer);const f=TV.frame;if(!f)return;
     if(f.empty||!f.session||!(f.blocks||[]).length){pages=[];root.style.fontSize='';root.innerHTML=emptyHtml(f);return;}
+    if(f.mode!=='set'){const w=wholeFit(f);if(w){pages=[];page=0;root.style.fontSize=`${w.px}px`;root.innerHTML=wholeHtml(f,w.cols);TV.page={index:0,count:1,block:'all',no:1,of:1,px:w.px,cols:w.cols};return;}}
     const before=pages[page]&&pages[page].block;pages=[];
     for(const b of f.blocks){const ps=blockPages(f,b);ps.forEach((p,i)=>pages.push({block:b.id,b,list:p.list,px:p.px,no:i+1,of:ps.length}));}
     // stay on the block on screen; a new frame in SET mode starts at its first page; WHOLE starts at the coach's block
@@ -85,12 +101,12 @@
     page=Math.max(0,at);show();}
   function show(){clearTimeout(turnTimer);const p=pages[page];if(!p)return;root.style.fontSize=`${p.px}px`;root.innerHTML=pageHtml(TV.frame,p.b,p.list,p.no,p.of);TV.page={index:page,count:pages.length,block:p.block,no:p.no,of:p.of,px:p.px};
     if(pages.length>1)turnTimer=setTimeout(()=>{page=(page+1)%pages.length;show();},TURN_MS);}
-  TV.pages=()=>pages.map(p=>({block:p.block,no:p.no,of:p.of,px:p.px,units:p.list.length}));
+  TV.pages=()=>TV.page&&TV.page.block==='all'?[{block:'all',no:1,of:1,px:TV.page.px,cols:TV.page.cols}]:pages.map(p=>({block:p.block,no:p.no,of:p.of,px:p.px,units:p.list.length}));
   TV.turn=()=>{if(pages.length){page=(page+1)%pages.length;show();}};
   function overlayInner(o){if(o.kind==='swimmer')return`<div class="tvo-card sb">${o.html||'<p class="sb-none">Loading…</p>'}</div>`;
     if(o.kind==='youtube'&&o.youtube)return`<iframe src="https://www.youtube.com/embed/${esc(o.youtube)}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
     if(o.kind==='note'||o.kind==='link')return`<div class="tvo-text">${o.who?`<b>${esc(o.who)}</b>`:''}<span>${esc(o.text||o.url||o.label||'')}</span></div>`;
-    if(!o.url)return`<div class="tvo-text"><span>${o.waiting?`This ${esc(o.kind)} is still on its way from the phone…`:'Not available'}</span></div>`;
+    if(!o.url)return`<div class="tvo-text"><span>${o.waiting?(o.kind==='video'?'Getting this clip ready for the TV…':`This ${esc(o.kind)} is still on its way from the phone…`):'Not available'}</span></div>`;
     if(o.kind==='video')return`<video src="${esc(o.url)}" autoplay muted loop playsinline></video>`;
     if(o.kind==='photo'||o.kind==='image')return`<img src="${esc(o.url)}" alt="">`;
     if(o.kind==='voice')return`<audio src="${esc(o.url)}" controls autoplay></audio>`;
@@ -158,18 +174,19 @@
     const c=document.createElement('canvas');c.className='tvo-mirror';c.style.cssText='position:absolute;left:0;top:0';frame.appendChild(c);
     const m=mirror={video:v,canvas:c,stop:false,seen:false,start:Date.now(),blank:0};
     const size=()=>{const w0=v.videoWidth,h0=v.videoHeight;if(!w0||!h0)return;if(h0>w0&&!ovl.classList.contains('tvo-tall'))tall(true);const b=ovl.getBoundingClientRect();const k=Math.min(b.width/w0,b.height/h0),w=Math.floor(w0*k),h=Math.floor(h0*k);
-      if(c.width!==w||c.height!==h){c.width=w;c.height=h;c.style.width=`${w}px`;c.style.height=`${h}px`;c.style.left=`${Math.floor((b.width-w)/2)}px`;c.style.top=`${Math.floor((b.height-h)/2)}px`;}};
+      /* 12 Dec 2026 (Andy: corner clip "real kind of grainy and pixelated"): painted at the screen's real pixels, never more than the clip has */const dpr=Math.max(1,Math.min(2,g.devicePixelRatio||1,w0/Math.max(1,w))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;c.style.width=`${w}px`;c.style.height=`${h}px`;c.style.left=`${Math.floor((b.width-w)/2)}px`;c.style.top=`${Math.floor((b.height-h)/2)}px`;}};
     const ctx=c.getContext('2d');
     // 23 Nov 2026 (Andy: a clip in the corner froze the TV or closed its browser): painting every screen frame was too
     // much for the TV's browser. About 15 pictures a second is plenty for a coaching clip and a quarter of the work.
     let lastPaint=0;
-    const tick=()=>{if(m.stop)return;const now=performance.now();if(now-lastPaint<66){requestAnimationFrame(tick);return}lastPaint=now;try{if(v.readyState>=2){size();if(c.width){ctx.drawImage(v,0,0,c.width,c.height);
+    /* 12 Dec 2026 ("slow frames"): where the browser says when a new clip frame is ready, paint each one (up to 25 a second) and nothing in between */const nextFrame=f=>v.requestVideoFrameCallback?v.requestVideoFrameCallback(()=>f()):requestAnimationFrame(f);const gap=v.requestVideoFrameCallback?38:50;
+    const tick=()=>{if(m.stop)return;const now=performance.now();if(now-lastPaint<gap){nextFrame(tick);return}lastPaint=now;try{if(v.readyState>=2){size();if(c.width){ctx.drawImage(v,0,0,c.width,c.height);
       if(!m.seen&&v.currentTime>0.4){let lit=false;try{const d=ctx.getImageData(0,0,c.width,c.height).data;for(let i=0;i<d.length;i+=4*97){if(d[i]+d[i+1]+d[i+2]>30){lit=true;break;}}}catch{lit=true;}
         if(lit)m.seen=true;else if(++m.blank>90)return fallbackFull(o);}}}}catch{}
       if(!m.seen&&Date.now()-m.start>12000)return fallbackFull(o);
-      requestAnimationFrame(tick);};
+      nextFrame(tick);};
     if(startAt>0)v.addEventListener('loadedmetadata',()=>{try{v.currentTime=startAt;}catch{}},{once:true});
-    v.addEventListener('loadeddata',()=>requestAnimationFrame(tick),{once:true});v.src=o.url;try{const p=v.play();if(p&&p.catch)p.catch(()=>{});}catch{}
+    v.addEventListener('loadeddata',()=>requestAnimationFrame(tick),{once:true});setTimeout(()=>{if(!m.stop&&!m.seen&&mirror===m)fallbackFull(o);},13000);v.src=o.url;try{const p=v.play();if(p&&p.catch)p.catch(()=>{});}catch{}
     TV.mirror=m;}
   // 23 Nov 2026 (Andy: a capture of Matthew "wouldn't show on corner, just switched to full screen (it did show correctly
   // there)"): this TV can't hand its video frames to the corner picture, so the clip went full screen. A phone clip is
@@ -241,9 +258,20 @@
     polling=false;if(again){again=false;return poll();}
     timer=setTimeout(poll,live.up?NUDGE_POLL_MS:POLL_MS);}
   // Keep the screen awake while the board is up.
-  async function wake(){try{if(navigator.wakeLock&&document.visibilityState==='visible')await navigator.wakeLock.request('screen');}catch{}}
-  document.addEventListener('visibilitychange',wake);
-  document.addEventListener('click',()=>{try{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();}catch{}});
+  // 12 Dec 2026 (Andy: "my Fire Stick keeps going onto this screensaver ... something that keeps moving on the screen so
+  // it doesn't freeze up"). Fire TV's browser has no screen wake lock, but its screensaver waits while a video plays: a
+  // tiny silent clip (tv-keepawake.mp4, 5 KB, black) loops out of sight in the corner. Plus the wake lock where the
+  // browser has it (asked again whenever it lets go), and a small clock that changes every minute.
+  let lock=null;async function wake(){try{if(navigator.wakeLock&&document.visibilityState==='visible'&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener?.('release',()=>{lock=null;setTimeout(wake,1000);});}}catch{lock=null;}}
+  document.addEventListener('visibilitychange',()=>{wake();keep();});
+  let keeper=null;function keep(){try{if(!keeper){keeper=document.createElement('video');keeper.className='tv-keepawake';keeper.src='tv-keepawake.mp4';keeper.muted=true;keeper.loop=true;keeper.autoplay=true;keeper.setAttribute('muted','');keeper.setAttribute('playsinline','');keeper.setAttribute('aria-hidden','true');keeper.addEventListener('pause',()=>setTimeout(keep,500));keeper.addEventListener('ended',()=>setTimeout(keep,100));document.body.appendChild(keeper);}
+    if(keeper.paused)keeper.play()?.catch?.(()=>{});}catch{}}
+  TV.keepAwake=()=>({playing:!!keeper&&!keeper.paused,lock:!!lock});
+  const clock=document.createElement('div');clock.className='tv-clock';document.body.appendChild(clock);
+  function tick(){try{clock.textContent=new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});}catch{}}
+  tick();setInterval(()=>{tick();keep();if(!lock)wake();},30000);
+  document.addEventListener('click',()=>{keep();try{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();}catch{}});
+  document.addEventListener('keydown',()=>keep());
   (async()=>{if(!CFG.supabaseUrl){root.innerHTML='<section class="tv-pairing"><h1>Not configured</h1></section>';return;}
-    try{await pair();}catch{net(false);}wake();poll();})();
+    try{await pair();}catch{net(false);}wake();keep();poll();})();
 })(globalThis);

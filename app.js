@@ -984,7 +984,14 @@ C.stageAttendance=row=>{if(!row)return false;C.queue('attendance',C.projectAtten
    clip that went up full size is sent again as the smaller copy when it's put on the TV -- once, from the original
    still on this phone, to the same place in the cloud. */
 C.ensureTvCopy=async captureId=>{try{const cap=(M.state.captures||[]).find(c=>c.id===captureId);if(!cap||!/video/i.test(String(cap.capture_type||cap.mime_type||''))||!cap.media_path||!cap.media_id||cap.media_shrunk_from||cap.media_tv_copy||cap.tv_media_path)return false;
-  if((M.state.pending||[]).some(x=>x.table==='media'&&x.record?.capture_id===captureId))return false;const row=await M.media?.get?.(cap.media_id);if(!row?.blob||row.blob.size<=(M.media.SHRINK_OVER||Infinity))return false;
+  /* 12 Dec 2026 (Andy: clips on the TV "still taking a long time to load", full screen "flips it on its side"): a clip put
+     on the TV while its full-quality original is still going up used to wait behind it and then play the original --
+     big, and sideways on the TV. Now its small upright TV copy is made and sent FIRST, and the TV waits for that. */
+  const jobs=(M.state.pending||[]).filter(x=>x.table==='media'&&x.record?.capture_id===captureId);
+  if(jobs.some(x=>x.record?.tv)){const tj=jobs.find(x=>x.record?.tv);tj.at='0000';tj.nextTryAt=0;tj.refusals=0;C.sendSoon?.(0);return true;}
+  if(jobs.length){const row0=await M.media?.get?.(cap.media_id);if(!row0?.blob||row0.blob.size<=(M.media.SHRINK_OVER||Infinity)||!C.keepsFullQuality(row0.blob)||!C.mediaPathOk(cap.media_path))return false;
+    cap.media_tv_copy=new Date().toISOString();C.queue('media',{capture_id:cap.id,media_id:cap.media_id,path:C.tvPath(cap.media_path),mime_type:'video/mp4',tv:true},'upload');const tj=(M.state.pending||[]).find(x=>x.table==='media'&&x.record?.capture_id===captureId&&x.record?.tv);if(tj){tj.at='0000';tj.nextTryAt=0;}Store.save(M.state);C.sendSoon?.(0);return true;}
+  const row=await M.media?.get?.(cap.media_id);if(!row?.blob||row.blob.size<=(M.media.SHRINK_OVER||Infinity))return false;
   cap.media_tv_copy=new Date().toISOString();C.queue('media',C.keepsFullQuality(row.blob)?{capture_id:cap.id,media_id:cap.media_id,path:C.tvPath(cap.media_path),mime_type:'video/mp4',tv:true}:{capture_id:cap.id,media_id:cap.media_id,path:cap.media_path,mime_type:row.blob.type||cap.mime_type||'video/mp4'},'upload');C.prioritiseMedia(captureId);Store.save(M.state);return true}catch{return false}};
 C.prioritiseMedia=captureId=>{const job=(M.state.pending||[]).find(x=>x.table==='media'&&x.record?.capture_id===captureId);if(!job)return false;job.at='0000';job.nextTryAt=0;job.refusals=0;C.sendSoon?.(0);return true};
  C.mediaStatus=captureId=>{const job=(M.state.pending||[]).find(x=>x.table==='media'&&x.record?.capture_id===captureId);if(!job)return null;return{waiting:job.waiting||'',shrinking:C._shrinking.has(job.id)}};

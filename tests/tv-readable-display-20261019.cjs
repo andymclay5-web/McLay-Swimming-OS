@@ -48,14 +48,14 @@ async function tvPage(browser,{w,h,mode,blocks,display}){const p=await browser.n
     assert.ok(pgeo.modTop>=pgeo.mainBottom-1,'portrait: modified swimmers underneath');await portrait.close();
     // ---- 2: WHOLE turns through the blocks; the short warm-up is drawn bigger than the long main set ----
     const whole=await tvPage(browser,{w:1920,h:1080,mode:'whole',blocks:[shortWu,{...longMain,active:false,rows:longMain.rows.slice(0,9).map(r=>({...r,targets:undefined}))}],display:{theme:'dark',size:0}});
-    const wp=await whole.evaluate(()=>window.MSOS_TV.pages());assert.deepEqual(wp.map(p=>p.block),['wu','main']);assert.ok(wp[0].px>wp[1].px,`short block bigger: ${wp.map(p=>p.px)}`);
+    const wp=await whole.evaluate(()=>window.MSOS_TV.pages());/* 12 Dec 2026 (Andy: "the whole session ... on one screen ... It's got to fit on one page"): both blocks on one screen, readable */assert.deepEqual(wp.map(p=>p.block),['all']);assert.ok(wp[0].px>=14,`readable: ${wp[0].px}px`);assert.equal(await whole.evaluate(()=>document.querySelectorAll('.tv-block').length),2);assert.ok(await whole.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+2),'no scrolling');
     // ---- 4: the old 'dark' setting now shows Deep Water (7 Dec 2026, Andy: "make the tv board look like the swimmer
     // facing"), and a bigger text step ----
     const look=await whole.evaluate(()=>({deep:document.body.classList.contains('tv-deep'),bg:getComputedStyle(document.body).backgroundColor,fg:getComputedStyle(document.body).color}));
     assert.ok(look.deep&&look.bg==='rgb(10, 22, 38)'&&look.fg==='rgb(234, 242, 248)',`Deep Water: ${JSON.stringify(look)}`);
-    const before=wp[1].px;await whole.evaluate(()=>{window.MSOS_TV.applyDisplay({theme:'light',size:2});window.MSOS_TV.fit();});
-    const after=await whole.evaluate(()=>({px:window.MSOS_TV.pages()[1].px,light:document.body.classList.contains('tv-light'),bg:getComputedStyle(document.body).backgroundColor}));
-    assert.ok(after.light&&after.bg==='rgb(255, 255, 255)','back to white with black writing');assert.ok(after.px>before,`A+ makes the type bigger (${before} -> ${after.px})`);
+    const before=wp[0].px;await whole.evaluate(()=>{window.MSOS_TV.applyDisplay({theme:'light',size:-2});window.MSOS_TV.fit();});
+    const after=await whole.evaluate(()=>({px:window.MSOS_TV.pages()[0].px,light:document.body.classList.contains('tv-light'),bg:getComputedStyle(document.body).backgroundColor}));
+    assert.ok(after.light&&after.bg==='rgb(255, 255, 255)','back to white with black writing');/* 12 Dec: the whole session already fills the screen, so the size setting is checked going down */assert.ok(after.px<before,`A- makes the type smaller (${before} -> ${after.px})`);
     const errs=[...whole.errors];await whole.close();assert.deepEqual(errs,[]);
     // ---- 5 & 6: the phone ----
     const phone=await browser.newPage({viewport:{width:390,height:844}});const perr=[];phone.on('pageerror',e=>perr.push(e.message));

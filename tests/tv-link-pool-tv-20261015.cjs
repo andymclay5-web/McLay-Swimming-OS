@@ -82,7 +82,8 @@ await SHOT(tv,'tv-set');
     // 19 Oct 2026 (Andy, first pool TV night: "one block per page"): WHOLE turns through the blocks one screen at a time
     const whole=await tv.evaluate(()=>({blocks:[...new Set(window.MSOS_TV.pages().map(p=>p.block))],onScreen:document.querySelectorAll('.tv-block').length,targets:document.querySelectorAll('.tv-targets .tv-t').length,modTimes:document.querySelectorAll('.tv-mod .tv-t b').length,top:document.querySelector('.tv-top').textContent}));
 await SHOT(tv,'tv-whole');
-    assert.ok(whole.blocks.length>=3,`whole session shows every block: ${whole.blocks}`);assert.equal(whole.onScreen,1,'one block on the screen at a time');
+    // 12 Dec 2026 (Andy: "the whole session to show the whole session on one screen ... It's got to fit on one page") supersedes 19 Oct's one block per page
+    assert.deepEqual(whole.blocks,['all'],'whole session is one screen');assert.ok(whole.onScreen>=3,`every block on the screen at once: ${whole.onScreen}`);
     assert.match(whole.top,/WHOLE SESSION/);
     assert.equal(whole.targets,0,'no target times on the whole session');
     assert.equal(whole.modTimes,0,'no target times for modified swimmers on the whole session');
