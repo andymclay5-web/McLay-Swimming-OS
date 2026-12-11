@@ -6,11 +6,19 @@
 // public.athlete_contacts for that club -- the phone never sends an address, so this can't be used to email anyone who
 // isn't a swimmer or parent on the club's own list. Nothing about the recipients is logged except a count.
 // Setup (once): secrets RESEND_API_KEY and MSOS_EMAIL_FROM (e.g. "McLay Swimming <coach@yourdomain>") on the project.
+// 11 Dec 2026 (Andy: "just whatever it needs that I can send an email" -- no domain yet): OR secrets GMAIL_USER and
+// GMAIL_APP_PASSWORD (a Google app password, 2-step verification on) -- sent from his own Gmail over SMTP on port 465
+// (edge functions can't use 25 or 587). Gmail allows about 500 recipients a day. Gmail wins when both are set.
+import nodemailer from "npm:nodemailer@6.9.16";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const RESEND = Deno.env.get("RESEND_API_KEY") || "";
-const FROM = Deno.env.get("MSOS_EMAIL_FROM") || "";
+const GMAIL_USER = (Deno.env.get("GMAIL_USER") || "").trim();
+const GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
+const GMAIL_NAME = (Deno.env.get("MSOS_EMAIL_NAME") || "McLay Swimming").trim();
+const FROM = GMAIL_USER && GMAIL_PASS ? `${GMAIL_NAME} <${GMAIL_USER}>` : (Deno.env.get("MSOS_EMAIL_FROM") || "");
+const VIA = GMAIL_USER && GMAIL_PASS ? "gmail" : "resend";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
@@ -20,7 +28,7 @@ type Item = { athlete_id?: string; audience?: string; subject?: string; html?: s
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  let body: { organisation_id?: string; check?: boolean; reply_to?: string; items?: Item[] } = {};
+  let body: { organisation_id?: string; check?: boolean; test?: boolean; reply_to?: string; items?: Item[] } = {};
   try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
   const org = clean(body.organisation_id);
   if (!/^[0-9a-f-]{36}$/i.test(org)) return json({ error: "organisation_id required" }, 400);
@@ -33,11 +41,11 @@ Deno.serve(async (req: Request) => {
   const owner = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mclay_is_owner`, { method: "POST", headers: { apikey: ANON, Authorization: auth, "Content-Type": "application/json" }, body: JSON.stringify({ target_org: org }) });
   if (!owner.ok || (await owner.json()) !== true) return json({ error: "Only the head coach can send programmes" }, 403);
 
-  const ready = !!(RESEND && FROM);
-  if (body.check) return json({ ready, from: ready ? FROM : null });
-  if (!ready) return json({ error: "not_set_up", message: "Email sending isn't set up yet (RESEND_API_KEY and MSOS_EMAIL_FROM)." }, 503);
+  const ready = VIA === "gmail" ? true : !!(RESEND && FROM);
+  if (body.check) return json({ ready, from: ready ? FROM : null, via: ready ? VIA : null });
+  if (!ready) return json({ error: "not_set_up", message: "Email sending isn't set up yet (GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY and MSOS_EMAIL_FROM)." }, 503);
 
-  const items = (Array.isArray(body.items) ? body.items : []).slice(0, 100).filter((i) => clean(i.athlete_id) && clean(i.html));
+  const items = (Array.isArray(body.items) ? body.items : []).slice(0, body.test ? 1 : 100).filter((i) => clean(i.athlete_id) && clean(i.html));
   if (!items.length) return json({ results: [] });
   const replyTo = EMAIL.test(clean(body.reply_to)) ? clean(body.reply_to) : (EMAIL.test(clean(user?.email)) ? clean(user.email) : undefined);
 
@@ -53,13 +61,29 @@ Deno.serve(async (req: Request) => {
   for (const item of items) {
     const id = clean(item.athlete_id), c = contacts.get(id) || {}, aud = clean(item.audience) || "parents";
     const pick = aud === "swimmer" ? [c.swimmer_email] : aud === "both" ? [c.swimmer_email, c.parent1_email, c.parent2_email] : [c.parent1_email, c.parent2_email];
-    const to = [...new Set(pick.map(clean).filter((e) => EMAIL.test(e)).map((e) => e.toLowerCase()))];
+    // A test send goes only to the signed-in head coach, never to a family (11 Dec: "send a test to you first").
+    const to = body.test ? (EMAIL.test(clean(user?.email)) ? [clean(user.email).toLowerCase()] : []) : [...new Set(pick.map(clean).filter((e) => EMAIL.test(e)).map((e) => e.toLowerCase()))];
     if (!to.length) { results.push({ athlete_id: id, status: "no_address", recipients: 0 }); continue; }
     outgoing.push({ item, to });
   }
 
   const logs: Record<string, unknown>[] = [];
-  if (outgoing.length) {
+  if (outgoing.length && VIA === "gmail") {
+    const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: GMAIL_USER, pass: GMAIL_PASS } });
+    for (const { item, to } of outgoing) {
+      const id = clean(item.athlete_id);
+      try {
+        const info = await tx.sendMail({ from: FROM, to: to.join(", "), ...(replyTo && replyTo.toLowerCase() !== GMAIL_USER.toLowerCase() ? { replyTo } : {}), subject: clean(item.subject).slice(0, 200) || "Your training programme", html: String(item.html).slice(0, 400000), ...(item.text ? { text: String(item.text).slice(0, 100000) } : {}) });
+        results.push({ athlete_id: id, status: "sent", recipients: to.length });
+        logs.push({ organisation_id: org, athlete_id: id, kind: "programme", subject: clean(item.subject).slice(0, 200), recipient_count: to.length, status: "sent", provider_id: clean(info?.messageId).slice(0, 200) || null, sent_by: user?.id || null });
+      } catch (e) {
+        const err = clean((e as Error)?.message || e).slice(0, 300);
+        results.push({ athlete_id: id, status: "failed", recipients: to.length, error: err });
+        logs.push({ organisation_id: org, athlete_id: id, kind: "programme", subject: clean(item.subject).slice(0, 200), recipient_count: to.length, status: "failed", error: err, sent_by: user?.id || null });
+      }
+    }
+    try { tx.close(); } catch { /* */ }
+  } else if (outgoing.length) {
     const payload = outgoing.map(({ item, to }) => ({ from: FROM, to, ...(replyTo ? { reply_to: replyTo } : {}), subject: clean(item.subject).slice(0, 200) || "Your training programme", html: String(item.html).slice(0, 400000), ...(item.text ? { text: String(item.text).slice(0, 100000) } : {}) }));
     const sr = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const sd = await sr.json().catch(() => ({}));
