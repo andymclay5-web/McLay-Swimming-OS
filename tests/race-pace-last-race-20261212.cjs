@@ -1,0 +1,49 @@
+'use strict';
+// 12 Dec 2026 (Andy: "Splits and stroke rates can be shown during race pace sets, we should have stats based off splits
+// etc available to use -- last race 3rd 50 dropped to 35.2, last 200 coach said focus on breakouts"). Proves a race-pace
+// set in a swimmer's programme carries one "Last <event>" line from real evidence: official 50 splits (race-elements),
+// where it dropped off, stroke rates and the coach's work-on from his race report; once per event per session; and a
+// set with no race of that event, or an aerobic set, gets nothing.
+const assert=require('node:assert/strict');const{chromium}=require('playwright');
+const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
+(async()=>{const b=await chromium.launch({args:['--no-sandbox']});const errors=[];try{
+  const p=await (await b.newContext({serviceWorkers:'block'})).newPage();p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(BASE);await p.waitForFunction(()=>window.MSOS4?.storageEngine?.ready&&window.MSOS4?.sessionPrint?.raceStat,{timeout:30000});await p.waitForTimeout(600);
+  const r=await p.evaluate(async()=>{const M=window.MSOS4,P=M.sessionPrint;
+    M.state.athletes=[{id:'lt',full_name:'Luke Test',squad:'National',active:true}];
+    // official 200 Free with 50 splits: 28.16 / 31.67 / 35.20 / 31.04
+    M.state.raceSplits={lt:{v:2,at:new Date().toISOString(),rows:[{id:'r1',result_date:'2026-11-20',distance:200,stroke:'Freestyle',course:'SCM',result_time_seconds:126.07,splits:[{metres:50,cumulative:28.16},{metres:100,cumulative:59.83},{metres:150,cumulative:95.03},{metres:200,cumulative:126.07}],meets:{meet_name:'2026 Canterbury Champs'}}]}};
+    M.state.captures=[{id:'meetobs-lt200',athlete_id:'lt',capture_type:'text',audience:'shared',created_at:'2026-11-20T08:00:00Z',text_content:'2026 Canterbury Champs · E12 · 200 Freestyle · H2 L4 — Luke Test, 200 Freestyle, 2:06.07. Third 50 cost him. · SR 44 / 43 / 38 / 42 · Breakouts were late off every wall · Work on: Focus on breakouts; Hold the rate in the third 50'},
+      {id:'meetobs-lt100',athlete_id:'lt',capture_type:'text',audience:'shared',created_at:'2026-12-06T08:00:00Z',text_content:'2026 Jasi Christmas Cracker · E43 · 100 Freestyle · H3 L3 — Luke Test, 100 Freestyle, 1:04.51. · Out in 30.72, back in 33.79. · Heavy hand entry · Work on: Fix heavy hand entry'}];
+    const ev=t=>P.raceEventOf({label:t,target:{stroke:'Freestyle'}});
+    const s200=P.raceStat(M.state.athletes[0],ev('4 x 50 @200p @1:15'));P.resetRaceStats();
+    const s100=P.raceStat(M.state.athletes[0],ev('50 #1 @100p @1:30'));
+    M.state.captures.push({id:'meetobs-lt1500',athlete_id:'lt',capture_type:'text',audience:'shared',created_at:'2026-12-05T08:00:00Z',text_content:'2026 Jasi Christmas Cracker · E76 · 1500 Freestyle · H3 L8 — Nice stroke length, too literal with step up last 500 · Splits 50 36.13 · 100 41.86 · 150 43.92 · 900 44.79 · 1000 46.37 · 1050 43.03 · 1500 41.31'});
+    const s1500=P.raceStat(M.state.athletes[0],{distance:1500,stroke:'Freestyle'});
+    const none=P.raceStat(M.state.athletes[0],ev('8 x 50 Free 400 pace'));
+    return{s1500,s200,s100,none,aer:ev('8 x 100 Threshold 10sR'),rp:ev('6 x 25 @ 100m RP'),secondOf:ev('100 #1 Stroke MAX — Target Second 100 of 200 Race'),max:ev('4 x 15 dive start max')};});
+  assert.match(r.s200,/^Last 200 Free \(Canterbury Champs, /);
+  assert.match(r.s200,/28\.16 · 31\.67 · 35\.2 · 31\.04/);
+  assert.match(r.s200,/3rd 50 dropped to 35\.2/);
+  assert.match(r.s200,/SR 44 → 43 → 38 → 42/);
+  assert.match(r.s200,/coach: focus on breakouts/);
+  assert.match(r.s100,/^Last 100 Free \(Jasi Christmas Cracker, .*30\.72 · 33\.79 · back half \+3\.1 · coach: fix heavy hand entry$/);
+  assert.equal(r.s1500.replace(/\(.*?\)/,'()'),'Last 1500 Free (): slowest 50 46.37 at 1000m (usual 43.92)','gaps in his splits: named by distance, laps not listed');
+  assert.equal(r.none,'');
+  assert.equal(r.aer,null);
+  assert.deepEqual(r.rp,{distance:100,stroke:'Freestyle'});
+  assert.deepEqual(r.secondOf,{distance:200,stroke:'Freestyle'});
+  assert.deepEqual(r.max,{distance:50,stroke:'Freestyle'});
+  // in the programme: on the race-pace set, once per event per session, not on the aerobic set
+  const html=await p.evaluate(async()=>{const M=window.MSOS4;const today=new Date().toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'});
+    let t=Date.parse(`${today}T12:00:00Z`)+3*864e5;while(new Date(t).getUTCDay()!==1)t+=864e5;const day=new Date(t).toISOString().slice(0,10);
+    const id={date:day,dayPart:'AM',squads:['National'],course:'SCM',title:'AM · National'};
+    const s=M.parser.parse('WARM UP\n400 Freestyle\n\nMAIN SET\n8 x 100 Free Threshold 10sR\n4 x 50 Free @200p @1:15\n4 x 50 Free @200p @1:30',{...id,id:'lt1'});s.id='lt1';s.identity={...s.identity,...id};M.store.putSession(M.state,s);
+    return String(await M.sessionPrint.swimmerPackHtml({from:day,to:day,squads:['National'],athleteIds:['lt']}));});
+  const stats=html.match(/class="sp-racestat"/g)||[];
+  assert.equal(stats.length,1,'one Last 200 line per session');
+  assert.match(html,/sp-racestat">Last 200 Free/);
+  assert.ok(!/Threshold[^<]*<\/b>[\s\S]{0,400}sp-racestat/.test(html.split('@200p')[0]),'not on the threshold set');
+  assert.deepEqual(errors,[]);
+  console.log('RACE_PACE_LAST_RACE_PASS');
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
