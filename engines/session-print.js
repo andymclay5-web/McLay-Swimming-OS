@@ -161,9 +161,24 @@
   // laps (each 50, or each 25 for a 50) from cumulative points
   function lapsFrom(pts,D){const step=D<=50?25:50,at=m=>pts.find(x=>Math.abs(x.m-m)<0.01)?.t;const laps=[];let prev=0;for(let m=step;m<=D+0.01;m+=step){const t=at(m);if(!(t>0))return[];laps.push(Math.round((t-prev)*100)/100);prev=t;}return laps;}
   // splits he wrote in a race report: "Out in 30.72, back in 33.79" (laps) or "Splits 50 36.13 · 100 41.86 ..." (laps or cumulative)
-  function reportLaps(raw,D){const o=raw.match(/out in\s+((?:\d+:)?\d+\.\d+)[^.]*?back in\s+((?:\d+:)?\d+\.\d+)/i);if(o&&D===100)return[secs(o[1]),secs(o[2])];
-    const sp=raw.match(/\bsplits?\b([\s\S]*)/i);if(!sp)return[];const pairs=[...sp[1].matchAll(/\b(\d{2,4})\s+((?:\d+:)?\d{2}\.\d{1,2})\b/g)].map(x=>({m:Number(x[1]),t:secs(x[2])})).filter(x=>x.m>0&&x.t>0);
-    if(pairs.length<2)return[];const inc=pairs.every((x,k)=>!k||x.t>pairs[k-1].t+8);if(inc)return lapsFrom(pairs,pairs[pairs.length-1].m===D?D:pairs[pairs.length-1].m);const laps=pairs.map(x=>x.t);laps.marks=pairs.map(x=>x.m);return laps;}
+  function reportLaps(raw,D){const o=raw.match(/(?:out in|first 50 in|opened in)\s+((?:\d+:)?\d+\.\d+)[^.]*?back in\s+((?:\d+:)?\d+\.\d+)/i);if(o&&D===100)return[secs(o[1]),secs(o[2])];
+    // "Splits 50 36.13 · 100 41.86" is what the Meet screen writes from the split boxes -- each 50 on its own; read as
+    // running totals only when every number climbs by more than a lap could take (a total typed into a box)
+    const sp=raw.match(/\bsplits?\b([\s\S]*)/i);if(!sp)return[];const pairs=[...sp[1].matchAll(/\b(\d{2,4})\s+((?:\d+:)?\d{2}\.\d{1,2})\b/g)].map(x=>({m:Number(x[1]),t:secs(x[2])})).filter(x=>x.m>0&&x.t>0&&x.m%50===0);
+    if(pairs.length<2)return[];const cum=pairs.every((x,k)=>!k||x.t>pairs[k-1].t*1.5);if(cum){const pts=pairs;let prev=0;const laps=[];for(let k=0;k<pts.length;k++){if(pts[k].m!==(k+1)*50)return[];laps.push(Math.round((pts[k].t-prev)*100)/100);prev=pts[k].t;}return laps;}
+    const laps=pairs.map(x=>x.t);if(pairs.some((x,k)=>x.m!==(k+1)*50))laps.marks=pairs.map(x=>x.m);return laps;}
+  // what he said or typed at the meet (Meet screen records on this phone): the race report from his spoken times (each 50,
+  // and its stroke rates; a 50 worked out from a total he said is marked), else the split boxes, else his stopwatch taps
+  function spokenSwims(a,D,stroke){const races=Object.values(M.state?.meetOps?.races||{});const out=[];
+    for(const x of races){if(!x||x.relay)continue;const ids=[x.athlete_id,...(x.athlete_ids||[])].filter(Boolean).map(String);if(!ids.includes(String(a.id)))continue;if(Number(x.distance)!==D||strokeNorm(x.stroke)!==stroke)continue;
+      const n=Math.round(D/50);let laps=[],rates=[];const rows=(x.race_report?.rows||[]).filter(r=>r&&r.split>0);
+      if(D>=100&&rows.length===n&&rows.every((r,k)=>r.at===(k+1)*50)){laps=rows.map(r=>Math.round(r.split*100)/100);laps.calc=rows.map(r=>!!r.calc);rates=rows.map(r=>{const v=(r.rates||[]).map(Number).filter(Number.isFinite);return v.length?Math.round(v.reduce((t,y)=>t+y,0)/v.length*10)/10:null;});}
+      else if(D>=100&&Array.isArray(x.coach_splits)&&x.coach_splits.length>=n&&x.coach_splits.slice(0,n).every(v=>secs(text(v))>0))laps=x.coach_splits.slice(0,n).map(v=>secs(text(v)));
+      else{const t=(x.splits||[]).filter(y=>y&&Number(y.cumulative_seconds)>0).map(y=>({m:Number(y.distance),t:Number(y.cumulative_seconds)}));laps=lapsFrom(t,D);}
+      if(!laps.length)continue;
+      const srText=text(x.stroke_rate_notes||'');const srs=rates.some(v=>v)?rates.filter(v=>v).map(String):(srText.match(/\d{2}(?:\.\d)?/g)||[]);
+      out.push({date:String(x.updated_at||x.created_at||'').slice(0,10),laps,sr:srs,meet:''});}
+    return out.sort((p,q)=>q.date.localeCompare(p.date));}
   function dropOf(laps,len,D){if(laps.length<2)return'';if(laps.length===2){const d=laps[1]-laps[0];return d>=1?`back half +${d.toFixed(1)}`:'';}
     const at=k=>laps.marks?laps.marks[k]:(k+1)*Number(len);
     // 400 and up: the slowest 50 once settled (after the first two) against his usual 50 in that race
@@ -180,14 +195,21 @@
       const mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
       const reps=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)).map(c=>{const L=raceLessons(c),raw=text(c.text_content||'');const em=L.event.match(/^(\d+)/);return{L,raw,date:String(c.created_at||'').slice(0,10),d:em?Number(em[1]):0};}).filter(r=>r.d===D&&r.L.stroke===ev.stroke).sort((x,y)=>y.date.localeCompare(x.date));
       const rep=reps[0]||null,repLaps=rep?reportLaps(rep.raw.replace(/^.*?\s[—-]\s/s,''),D):[];
-      const latestOff=off.find(x=>x.laps.length)||null;
-      const use=rep&&repLaps.length&&(!latestOff||rep.date>=latestOff.date)?{laps:repLaps,date:rep.date,meet:rep.L.meet}:latestOff;
-      const sr=rep?[...rep.raw.matchAll(/\bSR\s*~?\s*(\d{2}(?:\.\d)?(?:\s*\/\s*~?\s*\d{2}(?:\.\d)?)*)/gi)].flatMap(x=>x[1].split('/').map(y=>y.replace(/[~\s]/g,''))).filter(Boolean).slice(0,6):[];
+      // 12 Dec (Andy: "Splits can come from my spoken times if results not loaded or don't contain splits"): the newest
+      // swim with splits wins; on the same day the official splits come first, then what he said at the meet, then his report text
+      const said=spokenSwims(a,D,ev.stroke);const cands=[...off.filter(x=>x.laps.length).map(x=>({...x,rank:0})),...said.map(x=>({...x,rank:1})),...(rep&&repLaps.length?[{laps:repLaps,date:rep.date,meet:rep.L.meet,rank:2}]:[])];
+      const use=cands.sort((p,q)=>q.date.localeCompare(p.date)||p.rank-q.rank)[0]||null;
+      if(use&&!use.meet){const same=reps.find(r=>r.date===use.date);if(same)use.meet=same.L.meet;}
+      // stroke rates only from the same race as the splits (what he said at the meet, or his report of it)
+      const sameSaid=use?said.find(x=>x.date===use.date&&x.sr.length):null;const srAll=use?.sr?.length?use.sr:sameSaid?sameSaid.sr:rep&&(!use||rep.date===use.date)?[...rep.raw.matchAll(/\bSR\s*~?\s*(\d{2}(?:\.\d)?(?:\s*\/\s*~?\s*\d{2}(?:\.\d)?)*)/gi)].flatMap(x=>x[1].split('/').map(y=>y.replace(/[~\s]/g,''))).filter(Boolean):[];
+      // a long list of rates (a 1500) reads as where it started and finished
+      const sr=srAll.length>6?[srAll[0],srAll[srAll.length-1]]:srAll;
       const point=rep?(rep.L.work[0]||rep.L.fix[0]||''):'';
-      const bits=[];if(use){const full=use.laps.length===Math.round(D/Number(len));const show=full&&use.laps.length<=8?use.laps.map(fmt).join(' · '):'';const drop=dropOf(use.laps,len,D);if(show)bits.push(show);if(drop)bits.push(drop);}
+      const bits=[];if(use){const full=use.laps.length===Math.round(D/Number(len));const show=full&&use.laps.length<=8?use.laps.map((x,k)=>use.laps.calc?.[k]?`${fmt(x)} (worked out)`:fmt(x)).join(' · '):'';const drop=dropOf(use.laps,len,D);if(show)bits.push(show);if(drop)bits.push(drop);}
       if(sr.length>1)bits.push(`SR ${sr.join(' → ')}`);else if(sr.length===1)bits.push(`SR ${sr[0]}`);
-      if(point)bits.push(`coach: ${point[0].toLowerCase()}${point.slice(1)}`);
-      if(bits.length){const when=use?.date||rep?.date||'',where=(use?.meet||rep?.L?.meet||'').replace(/^\d{4}\s+/,'');out=`Last ${D} ${STROKE_SHORT[ev.stroke]||ev.stroke}${where||when?` (${[where,when?dayShort(when):''].filter(Boolean).join(', ')})`:''}: ${bits.join(' · ')}`;}
+      // the coach point says which race it is from when that isn't the race whose splits are shown
+      if(point)bits.push(`coach${use&&rep.date!==use.date?` (${dayShort(rep.date)})`:''}: ${point[0].toLowerCase()}${point.slice(1)}`);
+      if(bits.length){const when=use?.date||rep?.date||'',where=(use?use.meet:rep?.L?.meet||'').replace(/^\d{4}\s+/,'');out=`Last ${D} ${STROKE_SHORT[ev.stroke]||ev.stroke}${where||when?` (${[where,when?dayShort(when):''].filter(Boolean).join(', ')})`:''}: ${bits.join(' · ')}`;}
     }catch{out='';}
     statMemo.set(key,out);return out;}
   P.raceStat=raceStat;P.raceEventOf=raceEventOf;
