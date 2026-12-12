@@ -98,12 +98,12 @@
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
     const mod=v.modification?.finishLabel&&v.modification.finishSource&&v.modification.finishSource!=='planned'?`Your version · ${text(v.modification.finishLabel)}`:'';
     const purpose=v.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
-    const noteMap=placeNotes(setNotesFor(a),v,a,s?.identity?.date);
+    const noteMap=placeNotes(setNotesFor(a),v,a,s?.identity?.date);const statSeen=new Set();
     const blocks=(v.blocks||[]).map(b=>{let g=null;return`<section class="sp-pg-block"><h3><span>${esc(b.label||'Block')}</span><span>${num(b.metres)}m</span></h3><div class="sp-pg-lines">${(b.notes||[]).map(n=>`<p class="cue">${esc(n)}</p>`).join('')}${(b.items||[]).map(i=>{const L=lineParts(i);
       // "N Rounds" heads the sets it repeats (each set then shows its metres for one round)
       let head='';const gi=i.group||null;if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);head=`<p class="sp-rounds">${esc(gi.rounds)} Rounds${gi.label&&!/^\d+\s*rounds?$/i.test(gi.label)?` · ${esc(gi.label)}`:''} <span class="m">${num(gm)}m</span></p>`;}g=gi;
-      const per=gi?Math.round((Number(i.metres)||0)/gi.rounds):i.metres;const note=noteMap.get(i)||'';
-      return`${head}<div class="sp-pg-item${gi?' in-rounds':''}"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(per)}m</span></p>${L.extra.length?`<p class="sub">${esc(L.extra.join(' · '))}</p>`:''}${L.rest?`<p class="sub">${esc(L.rest)}</p>`:''}${L.cues.length?`<p class="cue">${esc(L.cues.join(' · '))}</p>`:''}${L.tt?`<p class="tgt"><span>${esc(L.tt)}</span></p>`:''}${note?`<p class="sp-setnote">Focus: ${esc(note)}</p>`:''}</div>`;}).join('')}</div></section>`;}).join('');
+      const per=gi?Math.round((Number(i.metres)||0)/gi.rounds):i.metres;const note=noteMap.get(i)||'';const ev=raceEventOf(i),sk=ev?`${ev.distance}|${ev.stroke}`:'',stat=ev&&!statSeen.has(sk)?raceStat(a,ev):'';if(stat)statSeen.add(sk);
+      return`${head}<div class="sp-pg-item${gi?' in-rounds':''}"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(per)}m</span></p>${L.extra.length?`<p class="sub">${esc(L.extra.join(' · '))}</p>`:''}${L.rest?`<p class="sub">${esc(L.rest)}</p>`:''}${L.cues.length?`<p class="cue">${esc(L.cues.join(' · '))}</p>`:''}${L.tt?`<p class="tgt"><span>${esc(L.tt)}</span></p>`:''}${stat?`<p class="sp-racestat">${esc(stat)}</p>`:''}${note?`<p class="sp-setnote">Focus: ${esc(note)}</p>`:''}</div>`;}).join('')}</div></section>`;}).join('');
     return`<article class="sp-pg">${headerHtml(s,a.full_name||'',v.metres||total(s),mod)}${purposeHtml(purpose)}${blocks}</article>`;
   }
   // =====================================================================================================================
@@ -139,6 +139,61 @@
     const uniq=a=>{const s=new Set();return a.filter(x=>{const k=x.toLowerCase().replace(/[^a-z]+/g,' ').trim();if(s.has(k))return false;s.add(k);return true;});};
     return{event:ev?`${ev[1]} ${stroke==='IM'?'IM':stroke}`:'',stroke,meet,work:uniq(work).map(cap1),fix:uniq(fix).map(cap1),good:uniq(good).map(cap1),at:String(c?.created_at||'').slice(0,10)};}
   P.raceLessons=raceLessons;
+  // =====================================================================================================================
+  // 12 Dec 2026 -- LAST RACE ON RACE-PACE SETS. Andy: "Splits and stroke rates can be shown during race pace sets, we
+  // should have stats based off splits etc available to use -- last race 3rd 50 dropped to 35.2, last 200 coach said
+  // focus on breakouts". A race-pace set (@100p, 200 pace, 100 RP, "of 200 race", a short MAX) gets one line from the
+  // swimmer's latest swim of that event: its 50 splits (official race_results splits via race-elements, or the splits /
+  // "out in, back in" he gave in his race report), where it dropped off, stroke rates if he gave them, and the coach's
+  // work-on from that race report. Real numbers only -- no splits, no line.
+  // =====================================================================================================================
+  const STROKE_SHORT={Freestyle:'Free',Backstroke:'Back',Breaststroke:'Breast',Butterfly:'Fly',IM:'IM'};
+  const ORD=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10]||'th');
+  const strokeNorm=v=>{try{return M.raceElements?.strokeOf?.(v)||''}catch{return''}};
+  const secs=t=>{const m=String(t).match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);return m?(Number(m[1]||0)*60+Number(m[2])):NaN;};
+  const fmt=x=>x>=60?clock(x):x.toFixed(2).replace(/0$/,'');
+  // which race a set is pacing: "@100p", "200 pace", "100 RP", "second 100 of 200 race"; a MAX of 50 or less is a 50
+  function raceEventOf(i){const h=i?.how||{};const str=[i?.label,h.raw,...(h.pattern||[]),...(h.cues||[])].map(text).join(' ');
+    let m=str.match(/@?\s*(\d{2,4})\s*p\b/i)||str.match(/\b(\d{2,4})\s*m?\s*(?:race\s*)?pace\b/i)||str.match(/\b(\d{2,4})\s*m?\s*rp\b/i)||str.match(/\bof\s+(?:the\s+)?(\d{2,4})\s*m?\s*race\b/i);
+    let d=m?Number(m[1]):0;if(!d&&/\bmax\b/i.test(str)){const r=str.match(/\b\d+\s*x\s*(\d+(?:\.\d+)?)\b/i)||str.match(/^\s*(\d+(?:\.\d+)?)\b/);const rep=r?Number(r[1]):0;if(rep>=15&&rep<=50)d=50;else if(rep===100||rep===200)d=rep;}
+    if(![50,100,200,400,800,1500].includes(d))return null;
+    const st=strokeNorm(i?.target?.stroke&&i.target.stroke!=='Auto'?i.target.stroke:'')||strokeNorm(i?.stroke||'')||strokeNorm(str);return st?{distance:d,stroke:st}:null;}
+  // laps (each 50, or each 25 for a 50) from cumulative points
+  function lapsFrom(pts,D){const step=D<=50?25:50,at=m=>pts.find(x=>Math.abs(x.m-m)<0.01)?.t;const laps=[];let prev=0;for(let m=step;m<=D+0.01;m+=step){const t=at(m);if(!(t>0))return[];laps.push(Math.round((t-prev)*100)/100);prev=t;}return laps;}
+  // splits he wrote in a race report: "Out in 30.72, back in 33.79" (laps) or "Splits 50 36.13 · 100 41.86 ..." (laps or cumulative)
+  function reportLaps(raw,D){const o=raw.match(/out in\s+((?:\d+:)?\d+\.\d+)[^.]*?back in\s+((?:\d+:)?\d+\.\d+)/i);if(o&&D===100)return[secs(o[1]),secs(o[2])];
+    const sp=raw.match(/\bsplits?\b([\s\S]*)/i);if(!sp)return[];const pairs=[...sp[1].matchAll(/\b(\d{2,4})\s+((?:\d+:)?\d{2}\.\d{1,2})\b/g)].map(x=>({m:Number(x[1]),t:secs(x[2])})).filter(x=>x.m>0&&x.t>0);
+    if(pairs.length<2)return[];const inc=pairs.every((x,k)=>!k||x.t>pairs[k-1].t+8);if(inc)return lapsFrom(pairs,pairs[pairs.length-1].m===D?D:pairs[pairs.length-1].m);const laps=pairs.map(x=>x.t);laps.marks=pairs.map(x=>x.m);return laps;}
+  function dropOf(laps,len,D){if(laps.length<2)return'';if(laps.length===2){const d=laps[1]-laps[0];return d>=1?`back half +${d.toFixed(1)}`:'';}
+    const at=k=>laps.marks?laps.marks[k]:(k+1)*Number(len);
+    // 400 and up: the slowest 50 once settled (after the first two) against his usual 50 in that race
+    if(D>=400){const rest=laps.slice(2),med=rest.slice().sort((x,y)=>x-y)[Math.floor(rest.length/2)];let k=2;for(let j=2;j<laps.length;j++)if(laps[j]>laps[k])k=j;return laps[k]-med>=1?`slowest 50 ${fmt(laps[k])} at ${at(k)}m (usual ${fmt(med)})`:'';}
+    // up to 200: the biggest step slower lap to lap; the first 50 has the dive, so the 2nd lap isn't judged against it
+    let k=0,big=0;for(let j=2;j<laps.length;j++){const d=laps[j]-laps[j-1];if(d>big){big=d;k=j;}}
+    if(!(big>=Math.max(0.8,laps[k-1]*0.025)))return'';return laps.marks?`dropped to ${fmt(laps[k])} at ${at(k)}m`:`${ORD(k+1)} ${len} dropped to ${fmt(laps[k])}`;}
+  const statMemo=new Map();P.resetRaceStats=()=>statMemo.clear();
+  function raceStat(a,ev){if(!a||!ev)return'';const key=`${a.id}|${ev.distance}|${ev.stroke}`;if(statMemo.has(key))return statMemo.get(key);let out='';
+    try{const D=ev.distance,len=D<=50?'25':'50';
+      // official swims (race-elements owns loading them)
+      const off=(M.raceElements?.raceRows?.(a)||[]).filter(r=>Number(r.distance)===D&&strokeNorm(r.stroke)===ev.stroke).map(r=>({date:String(r.result_date||'').slice(0,10),laps:lapsFrom(M.raceElements.splitsOf(r),D),time:Number(r.result_time_seconds)||0,meet:text(r.meets?.meet_name||'')})).sort((x,y)=>y.date.localeCompare(x.date));
+      // his race reports of that event
+      const mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
+      const reps=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)).map(c=>{const L=raceLessons(c),raw=text(c.text_content||'');const em=L.event.match(/^(\d+)/);return{L,raw,date:String(c.created_at||'').slice(0,10),d:em?Number(em[1]):0};}).filter(r=>r.d===D&&r.L.stroke===ev.stroke).sort((x,y)=>y.date.localeCompare(x.date));
+      const rep=reps[0]||null,repLaps=rep?reportLaps(rep.raw.replace(/^.*?\s[—-]\s/s,''),D):[];
+      const latestOff=off.find(x=>x.laps.length)||null;
+      const use=rep&&repLaps.length&&(!latestOff||rep.date>=latestOff.date)?{laps:repLaps,date:rep.date,meet:rep.L.meet}:latestOff;
+      const sr=rep?[...rep.raw.matchAll(/\bSR\s*~?\s*(\d{2}(?:\.\d)?(?:\s*\/\s*~?\s*\d{2}(?:\.\d)?)*)/gi)].flatMap(x=>x[1].split('/').map(y=>y.replace(/[~\s]/g,''))).filter(Boolean).slice(0,6):[];
+      const point=rep?(rep.L.work[0]||rep.L.fix[0]||''):'';
+      const bits=[];if(use){const full=use.laps.length===Math.round(D/Number(len));const show=full&&use.laps.length<=8?use.laps.map(fmt).join(' · '):'';const drop=dropOf(use.laps,len,D);if(show)bits.push(show);if(drop)bits.push(drop);}
+      if(sr.length>1)bits.push(`SR ${sr.join(' → ')}`);else if(sr.length===1)bits.push(`SR ${sr[0]}`);
+      if(point)bits.push(`coach: ${point[0].toLowerCase()}${point.slice(1)}`);
+      if(bits.length){const when=use?.date||rep?.date||'',where=(use?.meet||rep?.L?.meet||'').replace(/^\d{4}\s+/,'');out=`Last ${D} ${STROKE_SHORT[ev.stroke]||ev.stroke}${where||when?` (${[where,when?dayShort(when):''].filter(Boolean).join(', ')})`:''}: ${bits.join(' · ')}`;}
+    }catch{out='';}
+    statMemo.set(key,out);return out;}
+  P.raceStat=raceStat;P.raceEventOf=raceEventOf;
+  // the official swims are loaded on demand (race-elements, cached 6 h); a pack waits up to 5 s per swimmer for them
+  async function ensureRaces(a){const R=M.raceElements;if(!a?.id||!R?.loadSplits||!M.cloud?.ready?.())return;try{await Promise.race([R.loadSplits(a),new Promise(r=>setTimeout(r,5000))]);}catch{}}
+  P.ensureRaces=ensureRaces;
   // 11 Dec 2026 (Andy: the parent should open it and think "he's sat down and written sessions for my child" -- "times
   // they have to hit", "things they're working on that are really clear", "what the main event is"). One swimmer's
   // focus for the front of their PDF and their email: their best events by points (PB and the next real milestone,
@@ -192,7 +247,7 @@
   }
   P.squadPackHtml=({from,to,squads})=>{const list=sessionsBetween(from,to,squads);return list.length?coverPage('Holiday training',(squads||[]).join(' · '),list,from,to)+list.map(squadPage).join(''):'';};
   // One swimmer's pack (or several, one after another). Async: one session projection per turn, never one long freeze.
-  P.swimmerPackHtml=async({from,to,squads,athleteIds,onProgress})=>{weekPlaced.clear();
+  P.swimmerPackHtml=async({from,to,squads,athleteIds,onProgress})=>{weekPlaced.clear();statMemo.clear();
     const X=M.swimmerInviteBN||M.swimmerInvite||null,project=X?.safeSession||null;
     const ids=new Set((athleteIds||[]).map(String)),ath=(M.state?.athletes||[]).filter(a=>ids.has(String(a.id)));
     const parts=[];let n=0;
@@ -201,6 +256,7 @@
       const want=(squads||[]).length?(squads||[]).filter(q=>mine.includes(text(q).toLowerCase())):mine;
       const list=sessionsBetween(from,to,want.length?want:mine);
       if(!list.length)continue;
+      await ensureRaces(a);
       const pages=[coverPage('Holiday training',a.full_name||'',list,from,to,focusHtml(swimmerFocus(a)))];
       for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}pages.push(swimmerPage(a,s,v));n++;try{onProgress?.({done:n,name:a.full_name||''})}catch{}}
       parts.push(pages.join(''));
@@ -215,19 +271,19 @@
   P.sessionsFor=sessionsFor;
   const E={navy:'#0A1626',card:'#0F2033',aqua:'#3DD6D0',aquaDark:'#0F8E8A',quiet:'#5A7084',warm:'#B8621B',line:'#D7E3EC',font:'font-family:Helvetica,Arial,sans-serif;'};
   function emailSession(a,s,v){const i=s.identity||{},metres=v?.metres||total(s);
-    const noteMap=v?placeNotes(setNotesFor(a),v,a,s?.identity?.date):new Map();
+    const noteMap=v?placeNotes(setNotesFor(a),v,a,s?.identity?.date):new Map();const statSeen=new Set();
     const blocks=v?(v.blocks||[]).map(b=>{let g=null;const out=[...(b.notes||[]).map(n=>({cue:n}))];for(const it of b.items||[]){const L=lineParts(it),gi=it.group||null;
         if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);out.push({rounds:`${gi.rounds} Rounds`,m:gm});}g=gi;
-        out.push({main:it.label||'Set',m:gi?Math.round((Number(it.metres)||0)/gi.rounds):it.metres,indent:!!gi,sub:[...L.extra,L.rest].filter(Boolean).join(' · '),cue:L.cues.join(' · '),tgt:L.tt,note:noteMap.get(it)||''});}
+        const ev=raceEventOf(it),sk=ev?`${ev.distance}|${ev.stroke}`:'',stat=ev&&!statSeen.has(sk)?raceStat(a,ev):'';if(stat)statSeen.add(sk);out.push({main:it.label||'Set',m:gi?Math.round((Number(it.metres)||0)/gi.rounds):it.metres,indent:!!gi,sub:[...L.extra,L.rest].filter(Boolean).join(' · '),cue:L.cues.join(' · '),tgt:L.tt,note:noteMap.get(it)||'',stat});}
       return{title:b.label||'Block',metres:b.metres,lines:out};})
       :(s.blocks||[]).map(b=>({title:b.title||'Block',metres:blockMetres(b),lines:(b.items||[]).flatMap(it=>itemLines(it).map(l=>text(l)).filter(Boolean).map(l=>it.kind==='cue'?{cue:l}:{main:l}))}));
     const purpose=v?.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
     return`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;border:1px solid ${E.line};border-radius:14px;${E.font}">
 <tr><td style="background:${E.card};color:#EAF2F8;padding:12px 14px;border-radius:14px 14px 0 0"><div style="font-size:12px;color:#9FB3C8">${esc([dayLong(i.date),SLOT[i.dayPart]||i.dayPart,i.course].filter(Boolean).join(' · '))}</div><div style="font-size:17px;font-weight:bold;color:#EAF2F8">${esc(title(s))}</div></td><td align="right" style="background:${E.card};padding:12px 14px;border-radius:0 14px 0 0;white-space:nowrap"><span style="font-size:22px;font-weight:bold;color:${E.aqua}">${num(metres)}</span><span style="font-size:11px;color:#9FB3C8"> m</span></td></tr>
 ${purpose?`<tr><td colspan="2" style="padding:8px 14px 0;font-size:12px;color:#0F4F52">${esc(purpose)}</td></tr>`:''}
-${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-left:4px solid ${E.aqua}"><tr><td style="padding:2px 8px;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#12304A">${esc(b.title)}</td><td align="right" style="padding:2px 8px;font-size:11px;font-weight:bold;color:${E.aquaDark}">${num(b.metres)}m</td></tr>${b.lines.map(l=>l.rounds?`<tr><td colspan="2" style="padding:6px 8px 1px;font-size:13px;font-weight:bold;color:${E.aquaDark}">${esc(l.rounds)} <span style="font-weight:normal;color:${E.quiet};font-size:12px">${num(l.m)}m</span></td></tr>`:l.cue&&!l.main?`<tr><td colspan="2" style="padding:1px 8px;font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</td></tr>`:`<tr><td colspan="2" style="padding:2px 8px 2px ${l.indent?'18px':'8px'};font-size:14px;color:#0F2033"><b>${esc(l.main)}</b>${l.m?` <span style="font-size:12px;color:${E.quiet}">${num(l.m)}m</span>`:''}${l.sub?`<div style="font-size:12px;color:#33505F">${esc(l.sub)}</div>`:''}${l.cue?`<div style="font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</div>`:''}${l.tgt?`<div style="margin-top:2px"><span style="display:inline-block;background:${E.card};color:${E.aqua};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:bold">${esc(l.tgt)}</span></div>`:''}${l.note?`<div style="margin-top:3px"><span style="display:inline-block;background:#FFF4EA;color:#7A3F0E;border-radius:6px;padding:2px 8px;font-size:12px">Focus: ${esc(l.note)}</span></div>`:''}</td></tr>`).join('')}</table></td></tr>`).join('')}
+${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-left:4px solid ${E.aqua}"><tr><td style="padding:2px 8px;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#12304A">${esc(b.title)}</td><td align="right" style="padding:2px 8px;font-size:11px;font-weight:bold;color:${E.aquaDark}">${num(b.metres)}m</td></tr>${b.lines.map(l=>l.rounds?`<tr><td colspan="2" style="padding:6px 8px 1px;font-size:13px;font-weight:bold;color:${E.aquaDark}">${esc(l.rounds)} <span style="font-weight:normal;color:${E.quiet};font-size:12px">${num(l.m)}m</span></td></tr>`:l.cue&&!l.main?`<tr><td colspan="2" style="padding:1px 8px;font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</td></tr>`:`<tr><td colspan="2" style="padding:2px 8px 2px ${l.indent?'18px':'8px'};font-size:14px;color:#0F2033"><b>${esc(l.main)}</b>${l.m?` <span style="font-size:12px;color:${E.quiet}">${num(l.m)}m</span>`:''}${l.sub?`<div style="font-size:12px;color:#33505F">${esc(l.sub)}</div>`:''}${l.cue?`<div style="font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</div>`:''}${l.tgt?`<div style="margin-top:2px"><span style="display:inline-block;background:${E.card};color:${E.aqua};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:bold">${esc(l.tgt)}</span></div>`:''}${l.stat?`<div style="margin-top:3px"><span style="display:inline-block;background:#E8F6F6;color:#0F4F52;border-radius:6px;padding:2px 8px;font-size:12px">${esc(l.stat)}</span></div>`:''}${l.note?`<div style="margin-top:3px"><span style="display:inline-block;background:#FFF4EA;color:#7A3F0E;border-radius:6px;padding:2px 8px;font-size:12px">Focus: ${esc(l.note)}</span></div>`:''}</td></tr>`).join('')}</table></td></tr>`).join('')}
 <tr><td colspan="2" style="height:10px"></td></tr></table>`;}
-  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{for(const k of [...weekPlaced.keys()])if(k.startsWith(`${a?.id||''}|`))weekPlaced.delete(k);
+  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{await ensureRaces(a);for(const k of [...statMemo.keys()])if(k.startsWith(`${a?.id||''}|`))statMemo.delete(k);for(const k of [...weekPlaced.keys()])if(k.startsWith(`${a?.id||''}|`))weekPlaced.delete(k);
     const X=M.swimmerInviteBN||null,project=X?.safeSession||null,list=sessionsFor(a,from,to,squads);if(!list.length)return null;
     const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
     const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
@@ -292,6 +348,7 @@ ${(()=>{const f=swimmerFocus(a);if(!f.events.length&&!f.working.length&&!f.notes
 .sp-rp-bar{display:grid;grid-template-columns:150px 1fr 44px;gap:8px;align-items:center;margin:4px 14px;font-size:12.5px}.sp-rp-bar i{height:9px;background:#EEF3F7;border-radius:6px;overflow:hidden}.sp-rp-bar i b{display:block;height:100%;background:#3DD6D0}.sp-rp-bar em{font-style:normal;text-align:right;font-weight:700}
 .sp-rp-ul{margin:0 14px;padding-left:18px;font-size:12.5px;line-height:1.45}.sp-rp-quiet{margin:6px 14px;font-size:11.5px;color:#5A7084}.sp-rp-foot{margin-top:16px}
 .sp-rounds{margin:8px 0 2px;font-weight:800;font-size:12.5px;color:#0F8E8A;display:flex;justify-content:space-between}.sp-pg-item.in-rounds{border-left:3px solid #3DD6D0;padding-left:8px;margin-left:2px}
+.sp-racestat{margin:3px 0 0;font-size:11.5px;color:#0F4F52;background:#E8F6F6;border-radius:8px;padding:3px 8px;display:inline-block}
 .sp-setnote{margin:3px 0 0;font-size:11.5px;color:#7A3F0E;background:#FFF4EA;border-radius:8px;padding:3px 8px;display:inline-block}
 .sp-cover-app{margin-top:14px;padding:10px 12px;border-radius:14px;background:#FFF4EA;color:#7A3F0E;font-size:12.5px}.sp-cover-app b{color:#7A3F0E}
 @media print{@page{size:A4;margin:10mm}body.msos-printing>*:not(#msos-print-root){display:none!important}body.msos-printing,html:has(body.msos-printing){background:#fff!important}
