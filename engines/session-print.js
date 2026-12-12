@@ -66,13 +66,20 @@
   // set. Matched by the stroke and the skill words in the note and in the set (a #1 set uses the swimmer's own stroke);
   // each note at most once per session. Shared captures only, as for "What we're working on".
   const STROKE_WORDS={Breaststroke:/\b(breast(stroke)?|br)\b/i,Backstroke:/\b(back(stroke)?|bk)\b/i,Butterfly:/\b(fly|butterfly)\b/i,Freestyle:/\b(free(style)?|fr)\b/i,IM:/\b(im|imo|medley)\b/i};
-  const TOPIC_WORDS={kick:/\bkick/i,start:/\b(dive|start|blocks?)\b/i,turn:/\b(turns?|tumble|walls?)\b/i,underwater:/\b(under\s*water|uw|uwk|streamline|dolphin)\b/i,breakout:/\bbreak\s*outs?\b/i,pull:/\b(pull|paddles?|catch)\b/i,drill:/\b(drill|scull)/i,finish:/\bfinish/i,breathing:/\bbreath/i};
+  const TOPIC_WORDS={technique:/\b(hand entry|entry|catch|head|eyes|chin|forehead|hips?|body ?line|rotation|roll|shoulders?|elbows?|stroke length|stroke rate|rate|tempo|rhythm|timing|connection|glide|extension|recovery|in-?sweep|power|breath(?:ing|e)?)\b/i,legs:/\b(legs?|kick(?:s|ing)?)\b/i,kick:/\bkick/i,start:/\b(dive|start|blocks?)\b/i,turn:/\b(turns?|tumble|walls?)\b/i,underwater:/\b(under\s*water|uw|uwk|streamline|dolphin|pull\s*-?\s*outs?)\b/i,breakout:/\bbreak\s*outs?\b/i,pull:/\b(pull|paddles?|catch)\b/i,drill:/\b(drill|scull)/i,finish:/\bfinish/i,breathing:/\bbreath/i};
   const keysOf=(str,extraStroke)=>{const k={strokes:new Set(),topics:new Set()};for(const[n,re]of Object.entries(STROKE_WORDS))if(re.test(str))k.strokes.add(n);if(extraStroke)k.strokes.add(extraStroke);for(const[n,re]of Object.entries(TOPIC_WORDS))if(re.test(str))k.topics.add(n);return k;};
-  function setNotesFor(a){const f=swimmerFocus(a);return(f.notes||[]).map(n=>({text:n.text,k:keysOf(n.text)})).filter(n=>n.k.strokes.size||n.k.topics.size);}
-  function noteForSet(notes,used,i){if(!notes.length)return'';const h=i.how||{};const str=[i.label,h.raw,...(h.pattern||[]),...(h.composition||[]),...(h.cues||[])].map(text).join(' ');const st=text(i.target?.stroke||i.stroke||'');const k=keysOf(str,/#\s*1/.test(str)&&st?st:'');
+  function setNotesFor(a){const f=swimmerFocus(a);return[...(f.racePoints||[]).map(r=>({text:r.from?`${r.text} (${r.from})`:r.text,k:keysOf(r.text,r.stroke)})),...(f.notes||[]).map(n=>({text:n.text,k:keysOf(n.text)}))].filter(n=>n.k.strokes.size||n.k.topics.size);}
+  function noteForSet(notes,used,i){if(!notes.length)return'';const h=i.how||{};const str=[i.label,h.raw,...(h.pattern||[]),...(h.composition||[]),...(h.cues||[])].map(text).join(' ');const st=text(i.target?.stroke||i.stroke||'');const k=keysOf(str,st&&st!=='Auto'&&!/\bkick\b/i.test(str)?st:'');
     let best=null,score=0;for(const n of notes){if(used.has(n.text))continue;const ts=[...n.k.topics].filter(t=>k.topics.has(t)).length,ss=[...n.k.strokes].filter(t=>k.strokes.has(t)).length;
       // a stroke note needs the stroke; a skill note needs the skill; both match best
-      const nonFree=[...n.k.strokes].filter(x=>x!=='Freestyle');const ok=n.k.topics.size?ts>0&&(nonFree.length?nonFree.some(x=>k.strokes.has(x)):true):nonFree.length?nonFree.some(x=>k.strokes.has(x)):false;const sc=ok?ts*2+ss:0;if(sc>score){score=sc;best=n;}}
+      const nonFree=[...n.k.strokes].filter(x=>x!=='Freestyle'),skills=[...n.k.topics].filter(t=>t!=='technique'&&t!=='legs');
+      // a skill note needs that skill in the set (and its stroke, if not free); a stroke-technique note (hand entry, head, legs...) goes on a
+      // swim set of that stroke -- not a drill or a kick set, unless it is about the legs and the set is a kick set
+      const swimSet=!k.topics.has('drill')&&!/\bscull|easy|warm|loosen|choice\b/i.test(str),strokeOk=[...n.k.strokes].some(x=>k.strokes.has(x));
+      const okSkill=skills.length&&skills.some(t=>k.topics.has(t))&&(nonFree.length?nonFree.some(x=>k.strokes.has(x)):true);
+      const okTech=(n.k.topics.has('technique')||n.k.topics.has('legs'))&&strokeOk&&(n.k.topics.has('legs')&&k.topics.has('kick')?true:swimSet&&!k.topics.has('kick'));
+      const okStroke=!n.k.topics.size&&nonFree.length&&nonFree.some(x=>k.strokes.has(x));
+      const ok=okSkill||okTech||okStroke;const sc=ok?ts*2+ss+(okSkill?2:0):0;if(sc>score){score=sc;best=n;}}
     if(!best)return'';used.add(best.text);return best.text;}
   // One set's lines without repeats (11 Dec: "10s rest" and "Rest · 10 sec" both printed; "Desc 1-4" twice).
   function lineParts(i){const h=i.how||{};const seen=new Set();const keep=x=>{const k=text(x).toLowerCase().replace(/[^a-z0-9]+/g,'');if(!k||seen.has(k))return false;seen.add(k);return true;};
@@ -99,6 +106,39 @@
       return`${head}<div class="sp-pg-item${gi?' in-rounds':''}"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(per)}m</span></p>${L.extra.length?`<p class="sub">${esc(L.extra.join(' · '))}</p>`:''}${L.rest?`<p class="sub">${esc(L.rest)}</p>`:''}${L.cues.length?`<p class="cue">${esc(L.cues.join(' · '))}</p>`:''}${L.tt?`<p class="tgt"><span>${esc(L.tt)}</span></p>`:''}${note?`<p class="sp-setnote">Focus: ${esc(note)}</p>`:''}</div>`;}).join('')}</div></section>`;}).join('');
     return`<article class="sp-pg">${headerHtml(s,a.full_name||'',v.metres||total(s),mod)}${purposeHtml(purpose)}${blocks}</article>`;
   }
+  // =====================================================================================================================
+  // 12 Dec 2026 -- READING RACE NOTES FOR WHAT MATTERS IN TRAINING. Andy: "notes in a race that are really relevant.
+  // Technical cues I've noticed, skill things that we need to work on, splits and just general pacing stuff's not. And
+  // that's the challenge, to be able to actually extract useful information from those race notes and feedbacks."
+  // A race report reads "Meet · E43 · 100 Freestyle · H3 L3 — <summary> · <pacing> · <observations; ...> · Work on: a; b"
+  // (or his own free words: "Nice stroke length, too literal with step up last 500. Need to build the middle 500 more").
+  // Each phrase is kept only if it is about HOW they swim -- a body part, a skill or a stroke mechanic (legs, hand entry,
+  // head, hips, breathing, breakout, pull-outs, turns, start, kick, stroke length, rate...). Splits, times, stroke-rate
+  // lists, "out in / back in", "dropped off in the second 50", "step up the last 500", the race summary and the name are
+  // left behind. "Work on:" items are the coaching points; a good observation is kept as a strength. Each point carries
+  // the stroke and race it came from. Nothing technical in it -> nothing comes out of it.
+  // =====================================================================================================================
+  const TECH=/\b(legs?|kick(s|ing)?|feet|foot|ankles?|knees?|hips?|head|eyes|chin|forehead|neck|shoulders?|elbows?|hands?|arms?|wrists?|fingers?|hand entry|entry|catch|pull(?:\s*-?\s*outs?)?|push|recovery|in-?sweep|out-?sweep|squeeze|glide|extension|extend|reach|rotation|roll|body(?:\s*line)?|streamline|underwater|dolphin|breakouts?|turns?|walls?|start|blocks?|dive|finish|touch|breath(?:e|ing|s)?|stroke (?:length|rate|count)|stroke|rate|tempo|rhythm|timing|connection|connect|drive|power|splash|line|posture|core|chest|core)\b/i;
+  const PACE_ONLY=/\b(splits?|out in|back in|sr\s*\d|step up|negative split|pace[ds]?|pacing|front half|back half|first half|second half|last \d{2,4}|middle \d{2,4}|first \d{2,4}|second \d{2,4}|third \d{2,4}|final time|finished in|swam the|personal best|pb|seconds?|faded|held on|held together|no drop-?off|consolidated)\b/i;
+  const TIMEISH=/\d+[:.]\d{2}|\b\d{2}\.\d\b/;
+  const GOOD=/\b(good|great|nice|strong|solid|decent|smooth(?:er)?|beautiful|well|better|improved|excellent|tight)\b/i,NEEDS=/(\b(needs?|need to|should|could|too|not|lack(?:ed|ing)?|no|didn'?t|couldn'?t|heavy|late|early|flat|low|high|stuck|slow|losing|lost|pause|crouched|creeping|spinning|splashy|inconsistent|sometimes)\b|dropp|dangl|struggl|impeded|short(?:en)|looking around|moving around)/i;
+  const tidy=x=>text(x).replace(/^[\s•\-–—;,.]+|[\s;,.]+$/g,'').replace(/^(and|but|so|then)\s+/i,'').replace(/\s+/g,' ');
+  const cap1=x=>x?x[0].toUpperCase()+x.slice(1):x;
+  function raceLessons(c){const raw=text(c?.text_content||''),m=raw.match(/^(.*?)\s+[—-]\s+(.*)$/s);const head=m?m[1]:'',body=m?m[2]:raw;
+    const ev=head.match(/(\d{2,4})\s+(Freestyle|Backstroke|Breaststroke|Butterfly|IM|Individual Medley)\b/i);const meet=text(head.split('·')[0]);
+    const stroke=ev?{freestyle:'Freestyle',backstroke:'Backstroke',breaststroke:'Breaststroke',butterfly:'Butterfly'}[ev[2].toLowerCase()]||'IM':'';
+    const work=[],good=[],fix=[];const segs=body.split(/\s+·\s+/);
+    segs.forEach((sg,si)=>{const w=sg.match(/^\s*work on\s*:\s*(.*)$/i);if(w){for(const it of w[1].split(/;\s*|\.\s+(?=[A-Z])/)){const t=tidy(it);if(t&&TECH.test(t)&&!TIMEISH.test(t))work.push(t);}return;}
+      // the summary line ("<Name>, 100 Freestyle, 1:04.51. Heavy hand entry ... were the key issues.") and pacing lines are left behind,
+      // except a technical sentence inside them
+      // "Nice stroke length, too literal with step up last 500" is two things: a strength, then a pacing remark
+      const parts=sg.split(/;\s*|\.\s+/).flatMap(x=>{const i=x.indexOf(', ');if(i<0)return[x];const a=x.slice(0,i),b=x.slice(i+2);return GOOD.test(a)&&!NEEDS.test(a)&&NEEDS.test(b)?[a,b]:[x];});for(const p0 of parts){const p=tidy(p0);if(!p||p.split(/\s+/).length<2)continue;if(/\b(main thing|the key|key issues?|main issue|main factor|coach noted|no (?:final time|splits))\b/i.test(p))continue;
+        if(TIMEISH.test(p)||/^sr\b/i.test(p)||/\b(swam|finished|in the \d+|no final time|main thing|the key|key issue|main issue|nothing stood out)\b/i.test(p)&&!TECH.test(p.replace(/main thing|the key|key issues?|main issue/ig,'')))continue;
+        if(!TECH.test(p))continue;if(PACE_ONLY.test(p)&&!/\b(legs?|kick|head|hips?|breath|hand|arm|stroke length|rate|tempo|body|turn|breakout|start|underwater|pull)\b/i.test(p))continue;
+        (GOOD.test(p)&&!NEEDS.test(p)?good:fix).push(p);}});
+    const uniq=a=>{const s=new Set();return a.filter(x=>{const k=x.toLowerCase().replace(/[^a-z]+/g,' ').trim();if(s.has(k))return false;s.add(k);return true;});};
+    return{event:ev?`${ev[1]} ${stroke==='IM'?'IM':stroke}`:'',stroke,meet,work:uniq(work).map(cap1),fix:uniq(fix).map(cap1),good:uniq(good).map(cap1),at:String(c?.created_at||'').slice(0,10)};}
+  P.raceLessons=raceLessons;
   // 11 Dec 2026 (Andy: the parent should open it and think "he's sat down and written sessions for my child" -- "times
   // they have to hit", "things they're working on that are really clear", "what the main event is"). One swimmer's
   // focus for the front of their PDF and their email: their best events by points (PB and the next real milestone,
@@ -129,7 +169,17 @@
     working=working.filter(w=>!notes.some(n=>w.head.toLowerCase().includes(n.text.toLowerCase().slice(0,40))||n.text.toLowerCase().includes(w.head.toLowerCase().slice(0,40))));
     // a working-on line made from one capture is the same note again: keep the note in his words, drop the line
     {const ids=new Set(notes.map(n=>n.id));working=working.filter(w=>!(w.key.startsWith('clip:')&&ids.has(w.key.slice(5))));}
-    return{events,working,notes};}
+    // race reports: their coaching points (work-ons; else the problems seen) and one or two strengths, newest race first
+    let racePoints=[],strengths=[];try{const cut=Date.now()-120*864e5,mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
+      const races=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)&&Date.parse(c.created_at||c.createdAt||0)>=cut).sort((x,y)=>String(y.created_at||'').localeCompare(String(x.created_at||''))).map(raceLessons);
+      const seen=new Set(),add=(arr,list,x,r)=>{const k=x.toLowerCase().replace(/[^a-z]+/g,' ').trim();if(seen.has(k))return;seen.add(k);list.push({text:x,from:r.event?r.event.replace('Freestyle','Free').replace('Backstroke','Back').replace('Breaststroke','Breast').replace('Butterfly','Fly'):'',meet:r.meet,stroke:r.stroke,at:r.at});};
+      for(const r of races){for(const x of (r.work.length?r.work:r.fix).slice(0,2))add(null,racePoints,x,r);for(const x of r.good.slice(0,1))add(null,strengths,x,r);}
+      racePoints=racePoints.slice(0,4);strengths=strengths.slice(0,2);}catch{}
+    working=working.filter(w=>!racePoints.some(rp=>w.head.toLowerCase().includes(rp.text.toLowerCase().slice(0,30))));
+    // shown first in "What we're working on": the race coaching points, then what is going well, then the rest
+    const src=r=>[r.from&&`from the ${r.from}`,r.meet].filter(Boolean).join(', ');
+    working=[...racePoints.map(r=>({key:'race',head:r.text,body:src(r),helps:''})),...strengths.map(r=>({key:'good',head:`Going well: ${r.text[0].toLowerCase()}${r.text.slice(1)}`,body:src(r),helps:''})),...working].slice(0,6);
+    return{events,working,notes,racePoints,strengths};}
   P.swimmerFocus=swimmerFocus;
   function focusHtml(f){if(!f||(!f.events.length&&!f.working.length&&!(f.notes||[]).length))return'';
     const ev=f.events.map((e,i)=>`<div class="sp-ev${i===0?' main':''}"><small>${i===0?'Main event':'Event'}</small><b>${esc(e.event)}${e.course?` <i>${esc(e.course)}</i>`:''}</b><span>PB ${esc(clock(e.pb))}</span>${e.next?`<em>Next: ${esc(e.next.label)} ${esc(clock(e.next.seconds))} <i>(${esc((e.pb-e.next.seconds).toFixed(2))}s to go)</i></em>`:''}</div>`).join('');
