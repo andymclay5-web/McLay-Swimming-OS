@@ -119,6 +119,7 @@ jobs:
           node tests/pack-rounds-setnotes-20261211.cjs
           node tests/tv-whole-one-screen-awake-20261212.cjs
           node tests/capture-edit-note-20261212.cjs
+          node tests/pack-notes-comprehend-20261212.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs

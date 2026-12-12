@@ -72,7 +72,7 @@
   function noteForSet(notes,used,i){if(!notes.length)return'';const h=i.how||{};const str=[i.label,h.raw,...(h.pattern||[]),...(h.composition||[]),...(h.cues||[])].map(text).join(' ');const st=text(i.target?.stroke||i.stroke||'');const k=keysOf(str,/#\s*1/.test(str)&&st?st:'');
     let best=null,score=0;for(const n of notes){if(used.has(n.text))continue;const ts=[...n.k.topics].filter(t=>k.topics.has(t)).length,ss=[...n.k.strokes].filter(t=>k.strokes.has(t)).length;
       // a stroke note needs the stroke; a skill note needs the skill; both match best
-      const ok=(n.k.strokes.size?ss>0:true)&&(n.k.topics.size?ts>0:true);const sc=ok?ts*2+ss:0;if(sc>score){score=sc;best=n;}}
+      const nonFree=[...n.k.strokes].filter(x=>x!=='Freestyle');const ok=n.k.topics.size?ts>0&&(nonFree.length?nonFree.some(x=>k.strokes.has(x)):true):nonFree.length?nonFree.some(x=>k.strokes.has(x)):false;const sc=ok?ts*2+ss:0;if(sc>score){score=sc;best=n;}}
     if(!best)return'';used.add(best.text);return best.text;}
   // One set's lines without repeats (11 Dec: "10s rest" and "Rest · 10 sec" both printed; "Desc 1-4" twice).
   function lineParts(i){const h=i.how||{};const seen=new Set();const keep=x=>{const k=text(x).toLowerCase().replace(/[^a-z0-9]+/g,'');if(!k||seen.has(k))return false;seen.add(k);return true;};
@@ -81,14 +81,17 @@
     return{extra,cues,rest:h.rest?`${h.rest}s rest`:'',tt:targetText(i.target,i)};}
   // 11 Dec 2026 (Andy: "the focus stuff should be on the main set"): main-set sets get first pick of the notes, then
   // pre-set and post-set, warm-up and warm-down last.
-  function placeNotes(notes,v){const map=new Map();if(!notes.length)return map;const used=new Set();const rank=b=>{const l=text(b.label).toLowerCase();return/main/.test(l)?0:/pre|post/.test(l)?1:2;};
-    for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))for(const it of b.items||[]){const n=noteForSet(notes,used,it);if(n)map.set(it,n);}return map;}
+  // a note appears on a set at most once a week across the whole programme, not in every session (12 Dec)
+  const weekPlaced=new Map();P.resetPlaced=()=>weekPlaced.clear();
+  const weekOf=d=>{const t=Date.parse(`${d}T12:00:00Z`);if(!Number.isFinite(t))return'';const wd=(new Date(t).getUTCDay()+6)%7;return new Date(t-wd*864e5).toISOString().slice(0,10);};
+  function placeNotes(notes,v,a,date){const map=new Map();if(!notes.length)return map;const wk=`${a?.id||''}|${weekOf(date)}`;const used=new Set(weekPlaced.get(wk)||[]);const rank=b=>{const l=text(b.label).toLowerCase();return/main/.test(l)?0:/pre|post/.test(l)?1:2;};
+    for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))for(const it of b.items||[]){const n=noteForSet(notes,used,it);if(n)map.set(it,n);}weekPlaced.set(wk,used);return map;}
   function swimmerPage(a,s,v){
     // v = swimmer-invite-bn.js safeSession(a,s): this swimmer's own version (null = no individual version).
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
     const mod=v.modification?.finishLabel&&v.modification.finishSource&&v.modification.finishSource!=='planned'?`Your version · ${text(v.modification.finishLabel)}`:'';
     const purpose=v.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
-    const noteMap=placeNotes(setNotesFor(a),v);
+    const noteMap=placeNotes(setNotesFor(a),v,a,s?.identity?.date);
     const blocks=(v.blocks||[]).map(b=>{let g=null;return`<section class="sp-pg-block"><h3><span>${esc(b.label||'Block')}</span><span>${num(b.metres)}m</span></h3><div class="sp-pg-lines">${(b.notes||[]).map(n=>`<p class="cue">${esc(n)}</p>`).join('')}${(b.items||[]).map(i=>{const L=lineParts(i);
       // "N Rounds" heads the sets it repeats (each set then shows its metres for one round)
       let head='';const gi=i.group||null;if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);head=`<p class="sp-rounds">${esc(gi.rounds)} Rounds${gi.label&&!/^\d+\s*rounds?$/i.test(gi.label)?` · ${esc(gi.label)}`:''} <span class="m">${num(gm)}m</span></p>`;}g=gi;
@@ -104,19 +107,24 @@
   // 11 Dec 2026 (Andy: "it takes a very long time to load"): the swimmer's focus was rebuilt (full training-history
   // view) for the cover AND every session page and every email part; now once per swimmer per build (30 s memo).
   const focusMemo=new Map();
-  function swimmerFocus(a){const k=String(a?.id||''),hit=focusMemo.get(k);if(hit&&Date.now()-hit.at<30000)return hit.v;const v=swimmerFocusBuild(a);focusMemo.set(k,{at:Date.now(),v});return v;}
+  function swimmerFocus(a){const caps=M.state?.captures||[];const k=`${a?.id||''}|${caps.length}|${caps.reduce((m,c)=>String(c?.updated_at||'')>m?String(c.updated_at):m,'')}|${M.state?.settings?.evidenceRevision||0}`,hit=focusMemo.get(k);if(hit&&Date.now()-hit.at<30000)return hit.v;if(focusMemo.size>200)focusMemo.clear();const v=swimmerFocusBuild(a);focusMemo.set(k,{at:Date.now(),v});return v;}
   function swimmerFocusBuild(a){let events=[],working=[];
     try{const v=(M.swimmerInviteBN||M.swimmerInvite)?.viewFor?.(a)||M.swimmerTrainingBG?.viewFor?.(a);events=(v?.performanceLinks||[]).filter(e=>Number(e?.pbSeconds)>0).slice().sort((x,y)=>(Number(y.points)||0)-(Number(x.points)||0)).slice(0,3).map(e=>({event:text(e.event),course:text(e.course),pb:Number(e.pbSeconds),next:e.next&&Number(e.next.seconds)>0?{label:text(e.next.label),seconds:Number(e.next.seconds)}:null}));}catch{}
-    try{const w=M.raceElementsUI?.portalWorkingOn?.(a);working=(w?.lines||[]).slice(0,3).map(l=>({key:text(l.key),head:text(l.head),body:text(l.body),helps:text(l.helps)})).filter(l=>l.head);}catch{}
+    try{const w=M.raceElementsUI?.portalWorkingOn?.(a);working=(w?.lines||[]).map(l=>({key:text(l.key),head:text(l.head),body:text(l.body),helps:text(l.helps)})).filter(l=>l.head&&!/·\s*E\d+\s*·|\bH\d+\s*L\d+\b/.test(l.head)&&l.head.split(/\s+/).length>=3).slice(0,3);}catch{}
     // His notes from the last 90 days on captures he SHARED (audience shared/swimmer -- the ones the swimmer app shows;
     // coach-only captures never). 11 Dec (Andy, on the test email: "I'd like to see notes from captures"): the swimmer
     // wording when there is one, otherwise his note on the capture, led by what it's about ("Breaststroke — ...").
     let notes=[];try{const cut=Date.now()-90*864e5,mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
-      const short=v=>{v=text(v);const m=v.match(/^(.{20,}?[.!?])\s/);if(m)v=m[1];return v.length>110?`${v.slice(0,107).replace(/\s+\S*$/,'')}…`:v;};
+      const short=v=>{v=text(v).replace(/^[•\-]\s*/gm,'').replace(/\s*\n\s*/g,'; ');if(v.length<=160)return v;const m=v.match(/^(.{20,160}?[.!?;])(\s|$)/);return m?m[1].replace(/;$/,''):'';};
       // a meet race note is the race report -- too long for a programme (11 Dec: "that's too much"); its first line only
       const noteOf=c=>{const n0=noteOf0(c);return n0?short(n0):'';};const noteOf0=c=>{const sw=text(c.swimmer_text);if(sw)return sw;const n=text(c.note),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
-      notes=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&Date.parse(c.created_at||c.createdAt||0)>=cut).sort((x,y)=>String(y.created_at||y.createdAt||'').localeCompare(String(x.created_at||x.createdAt||''))).map(c=>({id:String(c.id||''),text:noteOf(c),at:String(c.created_at||c.createdAt||'').slice(0,10)})).filter(n=>n.text);
-      const seen=new Set();notes=notes.filter(n=>{const k=n.text.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3);}catch{}
+      /* 12 Dec 2026 (Andy, on Seth's programme: "needs to actually comprehend the message ... not just random garble repeated, if
+         there's not enough info there yet leave it"): a meet race report ("2026 Jasi Christmas Cracker · E76 · 1500 Freestyle · H3 L8 —
+         splits ...") is race evidence for the race report, not a training focus, so it never goes in a programme. Only real coaching
+         notes do, and only when the note says something whole; otherwise nothing is shown until there is. */
+      const raceReport=c=>/^meetobs-/i.test(String(c?.id||''))||!!(c?.meet_id||c?.meetId||c?.meet_race_id)||/·\s*E\d+\s*·|\bH\d+\s*L\d+\b|\bsplits?\b.*\d+[.:]\d/i.test(String(c?.text_content||''));
+      notes=(M.state?.captures||[]).filter(c=>mine(c)&&!raceReport(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&Date.parse(c.created_at||c.createdAt||0)>=cut).sort((x,y)=>String(y.created_at||y.createdAt||'').localeCompare(String(x.created_at||x.createdAt||''))).map(c=>({id:String(c.id||''),text:noteOf(c),at:String(c.created_at||c.createdAt||'').slice(0,10)})).filter(n=>n.text);
+      const seen=new Set();notes=notes.filter(n=>{const k=n.text.toLowerCase();if(seen.has(k)||n.text.split(/\s+/).length<3)return false;seen.add(k);return true;}).slice(0,3);}catch{}
     // the same note as a working-on line: keep his note (it is what goes on the sets), drop the line (12 Dec)
     working=working.filter(w=>!notes.some(n=>w.head.toLowerCase().includes(n.text.toLowerCase().slice(0,40))||n.text.toLowerCase().includes(w.head.toLowerCase().slice(0,40))));
     // a working-on line made from one capture is the same note again: keep the note in his words, drop the line
@@ -134,7 +142,7 @@
   }
   P.squadPackHtml=({from,to,squads})=>{const list=sessionsBetween(from,to,squads);return list.length?coverPage('Holiday training',(squads||[]).join(' · '),list,from,to)+list.map(squadPage).join(''):'';};
   // One swimmer's pack (or several, one after another). Async: one session projection per turn, never one long freeze.
-  P.swimmerPackHtml=async({from,to,squads,athleteIds,onProgress})=>{
+  P.swimmerPackHtml=async({from,to,squads,athleteIds,onProgress})=>{weekPlaced.clear();
     const X=M.swimmerInviteBN||M.swimmerInvite||null,project=X?.safeSession||null;
     const ids=new Set((athleteIds||[]).map(String)),ath=(M.state?.athletes||[]).filter(a=>ids.has(String(a.id)));
     const parts=[];let n=0;
@@ -157,7 +165,7 @@
   P.sessionsFor=sessionsFor;
   const E={navy:'#0A1626',card:'#0F2033',aqua:'#3DD6D0',aquaDark:'#0F8E8A',quiet:'#5A7084',warm:'#B8621B',line:'#D7E3EC',font:'font-family:Helvetica,Arial,sans-serif;'};
   function emailSession(a,s,v){const i=s.identity||{},metres=v?.metres||total(s);
-    const noteMap=v?placeNotes(setNotesFor(a),v):new Map();
+    const noteMap=v?placeNotes(setNotesFor(a),v,a,s?.identity?.date):new Map();
     const blocks=v?(v.blocks||[]).map(b=>{let g=null;const out=[...(b.notes||[]).map(n=>({cue:n}))];for(const it of b.items||[]){const L=lineParts(it),gi=it.group||null;
         if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);out.push({rounds:`${gi.rounds} Rounds`,m:gm});}g=gi;
         out.push({main:it.label||'Set',m:gi?Math.round((Number(it.metres)||0)/gi.rounds):it.metres,indent:!!gi,sub:[...L.extra,L.rest].filter(Boolean).join(' · '),cue:L.cues.join(' · '),tgt:L.tt,note:noteMap.get(it)||''});}
@@ -169,7 +177,7 @@
 ${purpose?`<tr><td colspan="2" style="padding:8px 14px 0;font-size:12px;color:#0F4F52">${esc(purpose)}</td></tr>`:''}
 ${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-left:4px solid ${E.aqua}"><tr><td style="padding:2px 8px;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#12304A">${esc(b.title)}</td><td align="right" style="padding:2px 8px;font-size:11px;font-weight:bold;color:${E.aquaDark}">${num(b.metres)}m</td></tr>${b.lines.map(l=>l.rounds?`<tr><td colspan="2" style="padding:6px 8px 1px;font-size:13px;font-weight:bold;color:${E.aquaDark}">${esc(l.rounds)} <span style="font-weight:normal;color:${E.quiet};font-size:12px">${num(l.m)}m</span></td></tr>`:l.cue&&!l.main?`<tr><td colspan="2" style="padding:1px 8px;font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</td></tr>`:`<tr><td colspan="2" style="padding:2px 8px 2px ${l.indent?'18px':'8px'};font-size:14px;color:#0F2033"><b>${esc(l.main)}</b>${l.m?` <span style="font-size:12px;color:${E.quiet}">${num(l.m)}m</span>`:''}${l.sub?`<div style="font-size:12px;color:#33505F">${esc(l.sub)}</div>`:''}${l.cue?`<div style="font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</div>`:''}${l.tgt?`<div style="margin-top:2px"><span style="display:inline-block;background:${E.card};color:${E.aqua};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:bold">${esc(l.tgt)}</span></div>`:''}${l.note?`<div style="margin-top:3px"><span style="display:inline-block;background:#FFF4EA;color:#7A3F0E;border-radius:6px;padding:2px 8px;font-size:12px">Focus: ${esc(l.note)}</span></div>`:''}</td></tr>`).join('')}</table></td></tr>`).join('')}
 <tr><td colspan="2" style="height:10px"></td></tr></table>`;}
-  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{
+  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{for(const k of [...weekPlaced.keys()])if(k.startsWith(`${a?.id||''}|`))weekPlaced.delete(k);
     const X=M.swimmerInviteBN||null,project=X?.safeSession||null,list=sessionsFor(a,from,to,squads);if(!list.length)return null;
     const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
     const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
