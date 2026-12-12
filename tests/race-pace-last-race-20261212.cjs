@@ -21,7 +21,16 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     M.state.captures.push({id:'meetobs-lt1500',athlete_id:'lt',capture_type:'text',audience:'shared',created_at:'2026-12-05T08:00:00Z',text_content:'2026 Jasi Christmas Cracker · E76 · 1500 Freestyle · H3 L8 — Nice stroke length, too literal with step up last 500 · Splits 50 36.13 · 100 41.86 · 150 43.92 · 900 44.79 · 1000 46.37 · 1050 43.03 · 1500 41.31'});
     const s1500=P.raceStat(M.state.athletes[0],{distance:1500,stroke:'Freestyle'});
     const none=P.raceStat(M.state.athletes[0],ev('8 x 50 Free 400 pace'));
-    return{s1500,s200,s100,none,aer:ev('8 x 100 Threshold 10sR'),rp:ev('6 x 25 @ 100m RP'),secondOf:ev('100 #1 Stroke MAX — Target Second 100 of 200 Race'),max:ev('4 x 15 dive start max')};});
+    // spoken at the meet (Meet screen record on this phone): a newer 200 Free with no official splits yet
+    P.resetRaceStats();M.state.meetOps={races:{k1:{race_key:'k1',athlete_id:'lt',distance:200,stroke:'Freestyle',updated_at:'2026-12-06T09:00:00Z',race_report:{rows:[{at:50,split:29.1,calc:false,total:29.1,rates:[45]},{at:100,split:32.4,calc:false,total:61.5,rates:[43,43]},{at:150,split:34.9,calc:true,total:96.4,rates:[]},{at:200,split:33.0,calc:false,total:129.4,rates:[41]}]}},
+      k2:{race_key:'k2',athlete_id:'lt',distance:100,stroke:'Backstroke',updated_at:'2026-12-06T09:00:00Z',coach_splits:['33.10','36.40'],stroke_rate_notes:'48'}}};
+    const spoken200=P.raceStat(M.state.athletes[0],{distance:200,stroke:'Freestyle'});const boxes100=P.raceStat(M.state.athletes[0],{distance:100,stroke:'Backstroke'});
+    // the official result of that same meet arrives without splits: still what he said; with splits: the official ones
+    P.resetRaceStats();M.state.raceSplits.lt.rows.push({id:'r2',result_date:'2026-12-06',distance:200,stroke:'Freestyle',course:'SCM',result_time_seconds:129.3,splits:[],meets:{meet_name:'2026 Jasi Christmas Cracker'}});
+    const noOfficialSplits=P.raceStat(M.state.athletes[0],{distance:200,stroke:'Freestyle'});
+    P.resetRaceStats();M.state.raceSplits.lt.rows[1].splits=[{metres:50,cumulative:29.0},{metres:100,cumulative:61.4},{metres:150,cumulative:96.2},{metres:200,cumulative:129.3}];
+    const official=P.raceStat(M.state.athletes[0],{distance:200,stroke:'Freestyle'});M.state.meetOps={};P.resetRaceStats();
+    return{spoken200,boxes100,noOfficialSplits,official,s1500,s200,s100,none,aer:ev('8 x 100 Threshold 10sR'),rp:ev('6 x 25 @ 100m RP'),secondOf:ev('100 #1 Stroke MAX — Target Second 100 of 200 Race'),max:ev('4 x 15 dive start max')};});
   assert.match(r.s200,/^Last 200 Free \(Canterbury Champs, /);
   assert.match(r.s200,/28\.16 · 31\.67 · 35\.2 · 31\.04/);
   assert.match(r.s200,/3rd 50 dropped to 35\.2/);
@@ -29,6 +38,10 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.match(r.s200,/coach: focus on breakouts/);
   assert.match(r.s100,/^Last 100 Free \(Jasi Christmas Cracker, .*30\.72 · 33\.79 · back half \+3\.1 · coach: fix heavy hand entry$/);
   assert.equal(r.s1500.replace(/\(.*?\)/,'()'),'Last 1500 Free (): slowest 50 46.37 at 1000m (usual 43.92)','gaps in his splits: named by distance, laps not listed');
+  assert.match(r.spoken200,/^Last 200 Free \(Sun, 6 Dec\): 29\.1 · 32\.4 · 34\.9 \(worked out\) · 33\.0 · 3rd 50 dropped to 34\.9 · SR 45 → 43 → 41 · coach \(Fri, 20 Nov\): focus on breakouts$/,'his spoken splits, the worked-out 50 marked');
+  assert.match(r.boxes100,/^Last 100 Back .*: 33\.1 · 36\.4 · back half \+3\.3 · SR 48$/,'the split boxes he typed');
+  assert.equal(r.noOfficialSplits,r.spoken200,'official result without splits: his spoken ones');
+  assert.match(r.official,/^Last 200 Free \(Jasi Christmas Cracker, Sun, 6 Dec\): 29\.0 · 32\.4 · 34\.8 · 33\.1 · 3rd 50 dropped to 34\.8 · SR 45 → 43 → 41 · coach \(Fri, 20 Nov\): focus on breakouts$/,'official splits first on the same day');
   assert.equal(r.none,'');
   assert.equal(r.aer,null);
   assert.deepEqual(r.rp,{distance:100,stroke:'Freestyle'});
