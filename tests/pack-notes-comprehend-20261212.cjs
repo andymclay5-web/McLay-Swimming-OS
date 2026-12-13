@@ -3,7 +3,7 @@
 // across so it's not just random garble repeated, if there's not enough info there yet leave it"). Seth's only notes were
 // meet race reports ("2026 Jasi Christmas Cracker · E76 · 1500 Freestyle · H3 L8 — ...") and they were pasted on every
 // freestyle set. Proves: race reports never go in a programme; a note with nothing clear to attach to isn't pinned to
-// sets just because the set is freestyle; a clear note (a skill or non-free stroke) goes on its set at most once a week;
+// sets just because the set is freestyle; a clear note (a skill or non-free stroke) goes on its set (13 Dec: every session it fits, least-shown first);
 // and with nothing usable, the programme shows no focus lines and no "working on" section at all.
 const assert=require('node:assert/strict');const{chromium}=require('playwright');
 const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
@@ -36,12 +36,14 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.match(r.only,/What we're working on Going well: nice stroke length — from the 1500 Free, 2026 Jasi Christmas Cracker/,'the strength in Seth\'s 1500 note');
   assert.doesNotMatch(r.only,/Focus:/,'a strength is not pinned to a set');
   const focus=(r.withNotes.match(/Focus: Breaststroke — Kick narrow/g)||[]).length;
-  assert.equal(focus,2,`the breaststroke note goes on the Br kick set once a week (2 weeks), not every session: ${focus}`);
+  // 13 Dec (Andy: "the whole idea is to have them coming back when they need to"): supersedes once a week -- the note comes back on
+  // the Br kick set every session that has one (4 here), once per session
+  assert.equal(focus,4,`the breaststroke note comes back on each session's Br kick set: ${focus}`);
   assert.doesNotMatch(r.withNotes,/Focus: Keep it smooth/,'a general note is not pinned to sets just because they are freestyle');
   assert.match(r.withNotes,/What we're working on .*Keep it smooth and relaxed/,'it stays in the working-on list');
   assert.match(r.race,/What we're working on Drive legs through the third quarter — from the 100 Free, 2026 Jasi Christmas Cracker Fix heavy hand entry — from the 100 Free/,'the race\'s work-ons lead the list, with the race they came from');
   assert.doesNotMatch(r.race,/30\.72|33\.79|key issues|1:04\.51/,'times and the summary line left out');
   assert.match(r.race,/Focus: Drive legs through the third quarter \(100 Free\)/,'a race point goes on a matching set');
-  assert.ok((r.race.match(/Focus: Fix heavy hand entry/g)||[]).length<=2,'once a week at most');
+  assert.ok((r.race.match(/Focus: (Fix heavy hand entry|Drive legs through)/g)||[]).length>=2,'race points come back on the sets they fit');
   assert.deepEqual(errors,[],errors.join('\n'));console.log('PACK_NOTES_COMPREHEND_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
