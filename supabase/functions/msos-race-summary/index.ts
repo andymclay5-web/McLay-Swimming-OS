@@ -9,6 +9,8 @@
 // model only writes it up. It may not add a number, a time, an observation or a cause that isn't in the input; the app
 // checks every number in the reply against the input and falls back to its own plain summary if one doesn't match.
 // mode "swimmer" (7 Dec 2026): the same note reworded positively for the swimmer; the coach's note is unchanged.
+// 13 Dec 2026 (Andy: back-half fading isn't relevant in IM events -- use the race modelling): the app sends model (John
+// Pike's race model at the swimmer's final time; an IM read leg by leg) and leaves halves out for an IM.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -33,8 +35,12 @@ const RULES = `You write a short post-race note for swim coaches, from a coach's
 Write like a coach talking to another coach: plain, direct, NZ English. No fluff, no praise padding.
 
 - summary: 1-2 sentences. Who, what race, final time if given, and the one thing that mattered most.
-- pacing: 1-2 sentences on how the race was split, using ONLY the splits/totals/halves provided. Say where it held,
+- pacing: 1-2 sentences on how the race was split, using ONLY the splits/totals/halves/model provided. Say where it held,
   where it dropped off, how it finished. Splits marked calc were worked out, not spoken — fine to use, don't call them spoken.
+  When model is given (John Pike's race model at this swimmer's own final time), judge the pacing against it: say which
+  part was over or under its model split, using its part, split, model and diff exactly as given.
+  An IM (model.read_by is "leg") is four different strokes: never compare halves, never call a slower breaststroke or
+  backstroke leg a fade or a drop-off — say how each leg went against its own model split.
 - technique: up to 4 short points of what the coach said they saw (stroke, kick, breathing, body line, rate). Combine
   repeats into one point. Use the coach's meaning, shortened.
 - focus: up to 3 short things to work on, ONLY if the coach said them or plainly implied them. Otherwise [].
@@ -83,6 +89,7 @@ NZ English, warm but plain, talking to the swimmer as "you". Ages 10-18 read thi
 
 - summary: 1-2 sentences, keep the event and time exactly; lead with what went well if the note has anything that went well.
 - pacing: keep the same facts and numbers; describe drops as places to build ("the third 50 is where there's time to find").
+  In an IM never describe a slower breaststroke or backstroke leg as a drop; keep the note's own comparison to the race model.
 - technique: the same points in the same order, each one short. Strengths stay strengths. Each fault becomes what you
   can do more of, e.g. "Didn't accelerate through breakout" -> "Can accelerate more through the breakout";
   "Head creeping up, eyes not down" -> "Keep your eyes down to hold your head still".

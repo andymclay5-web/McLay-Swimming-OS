@@ -41,7 +41,7 @@
     for(const s of sentences){const words=s.replace(RATE,' ').replace(TIME,' ').replace(/\b(?:split|splits|turns?|turning|at|in|was|is|the|and|our|that|on|it|time|first|second|last|length|50|100|200|400|600|800|1500|meters?|metres?)\b/gi,' ').replace(/[^A-Za-z' ]/g,' ').split(/\s+/).filter(w=>w.length>2);
       if(words.length>=3&&!out.includes(s))out.push(s)}
     return out}
-  function build(text,{distance}={}){const D=Number(distance)||0,n=D>=100&&D%50===0?D/50:0,ev=events(text);
+  function build(text,{distance,stroke,sex}={}){const D=Number(distance)||0,n=D>=100&&D%50===0?D/50:0,ev=events(text);
     const laps=[];let pendingRates=[];const totals=[];const notes=[];
     const sum=()=>laps.reduce((a,l)=>a+(Number.isFinite(l.split)?l.split:0),0);
     const lapRange=s=>s>=18&&s<75;
@@ -64,14 +64,21 @@
     const half=n&&rows.length===n&&n%2===0?[rows.slice(0,n/2).reduce((a,r)=>a+r.split,0),rows.slice(n/2).reduce((a,r)=>a+r.split,0)].map(r2):null;
     if(n&&rows.length&&rows.length!==n)notes.push(`${rows.length} of ${n} 50s heard — the rest weren't said clearly enough to place`);
     for(const t of totals)if(Math.abs(t.check)>=0.02&&Math.abs(t.check)<=1.5)notes.push(`Splits add to ${clock(t.t-t.check)} at the ${t.at}; you said ${clock(t.t)}`);
-    return{build:BUILD,distance:D,rows,final,halves:half,feedback:feedback(text),checks:notes}}
+    return withModel({build:BUILD,distance:D,rows,final,halves:half,feedback:feedback(text),checks:notes},{stroke,sex})}
+  // 13 Dec 2026 (Andy: "It talks about back half fading in IM events but that's not relevant, we need to look at race modelling
+  // which we have on board"): a complete race is read against the race model (race-pace.js modelRead, John Pike) -- an IM
+  // leg by leg. Reports saved before this get it when shown, from the race's stroke.
+  function withModel(rep,{stroke,sex}={}){if(!rep||rep.model||!stroke)return rep;const D=Number(rep.distance)||0,n=D/50;if(!(n>=2)||(rep.rows||[]).length!==n)return rep;
+    let model=null;try{model=window.MSOSEngines?.RacePace?.modelRead?.(rep.rows.map(r=>r.split),{distance:D,stroke,sex})||null;}catch{}return model?{...rep,stroke,model}:rep;}
+  const isIM=rep=>!!rep?.model?.im;
+  function modelHtml(rep){const m=rep?.model;if(!m)return'';return`<p class="rr-half"><b>Race model</b> · ${esc(m.headline)}</p><p class="rr-model">${m.rows.map(r=>`${esc(r.label)} ${clock(r.split)} <small>(${clock(r.model)}, ${r.diff>=0?'+':'−'}${Math.abs(r.diff).toFixed(1)})</small>`).join(' · ')}</p>`;}
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function html(rep){if(!rep||(!rep.rows.length&&!rep.feedback.length))return'';
     const rows=rep.rows.map(r=>`<tr${r.calc?' class="calc"':''}><td>${r.at}</td><td>${r.calc?`<i>${clock(r.split)}</i>`:clock(r.split)}</td><td>${clock(r.total)}</td><td>${r.rates.length?r.rates.join(' · '):''}</td></tr>`).join('');
     return`<div class="rr"><div class="rr-head"><b>Race report</b>${rep.final!=null?`<strong>${clock(rep.final)}</strong>`:''}</div>
       ${rep.rows.length?`<table class="rr-t"><thead><tr><th>50</th><th>Split</th><th>Total</th><th>SR</th></tr></thead><tbody>${rows}</tbody></table>`:''}
       ${rep.rows.some(r=>r.calc)?'<small class="muted"><i>Italic</i> = worked out from a total you said, not spoken</small>':''}
-      ${rep.halves?`<p class="rr-half">First half ${clock(rep.halves[0])} · second half ${clock(rep.halves[1])} (${rep.halves[1]>=rep.halves[0]?'+':'−'}${Math.abs(r2(rep.halves[1]-rep.halves[0])).toFixed(2)})</p>`:''}
+      ${modelHtml(rep)}${rep.halves&&!isIM(rep)?`<p class="rr-half">First half ${clock(rep.halves[0])} · second half ${clock(rep.halves[1])} (${rep.halves[1]>=rep.halves[0]?'+':'−'}${Math.abs(r2(rep.halves[1]-rep.halves[0])).toFixed(2)})</p>`:''}
       ${rep.feedback.length?`<div class="rr-fb"><b>What you said</b><ul>${rep.feedback.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
       ${rep.checks.length?`<div class="rr-check">${rep.checks.map(c=>`<small>⚠ ${esc(c)}</small>`).join('')}</div>`:''}</div>`}
   // 5 Dec 2026: on a long recording the transcriber can get stuck and write the same line or two over and over ("Stroke
@@ -89,11 +96,11 @@
   function plain(rep,{name='',event=''}={}){if(!rep)return null;const rows=rep.rows||[],who=[name,event].filter(Boolean).join(' · ');
     const lines=[];lines.push(`${who||'Race'}${rep.final!=null?` — ${clock(rep.final)}`:''}.`);
     let pacing='';if(rows.length>1){const body=rows.length>2?rows.slice(1):rows,sp=body.map(r=>r.split),fast=Math.min(...sp),slow=Math.max(...sp),f=body.find(r=>r.split===fast),sl=body.find(r=>r.split===slow);
-      pacing=`${rep.halves?`First half ${clock(rep.halves[0])}, second ${clock(rep.halves[1])}. `:''}${rows.length>2?'After the start, f':'F'}astest 50 ${clock(fast)} (${f.at}m), slowest ${clock(slow)} (${sl.at}m).`}
+      pacing=isIM(rep)?`Against the race model: ${rep.model.headline}.`:`${rep.halves?`First half ${clock(rep.halves[0])}, second ${clock(rep.halves[1])}. `:''}${rows.length>2?'After the start, f':'F'}astest 50 ${clock(fast)} (${f.at}m), slowest ${clock(slow)} (${sl.at}m).${rep.model?` Against the race model: ${rep.model.headline}.`:''}`}
     const rates=rows.flatMap(r=>r.rates);const rateLine=rates.length?`Stroke rate ${Math.min(...rates)}–${Math.max(...rates)}.`:'';
     return{summary:lines.join(' '),pacing:[pacing,rateLine].filter(Boolean).join(' '),technique:(rep.feedback||[]).slice(0,4),focus:[],source:'plain'}}
   // every number in a written summary has to be one the race actually has
   function numbersOk(sum,input){const hay=JSON.stringify(input).replace(/\s+/g,' ');const nums=[sum.summary,sum.pacing,...(sum.technique||[]),...(sum.focus||[])].join(' ').match(/\d+(?::\d{2})?(?:\.\d+)?/g)||[];
     return nums.every(n=>hay.includes(n)||hay.includes(String(seconds(n)??'x'))||(/^\d{2,4}$/.test(n)&&Number(n)%25===0)||Number(n)<=10)}
-  M.raceReport={build:BUILD,make:build,html,clock,seconds,events,collapseLoops,plain,numbersOk};
+  M.raceReport={build:BUILD,make:build,html,clock,seconds,events,collapseLoops,plain,numbersOk,withModel};
 })(typeof window!=='undefined'?window:globalThis);
