@@ -128,6 +128,7 @@ jobs:
           node tests/race-elements-im-model-20261213.cjs
           node tests/season-course-stroke-20261213.cjs
           node tests/board-cues-20261214.cjs
+          node tests/pack-pattern-lines-20261214.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs

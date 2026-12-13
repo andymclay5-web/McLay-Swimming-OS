@@ -93,7 +93,7 @@
     const canon=new Map(),blockNotes=new Map();
     for(const b of s.blocks||[]){blockNotes.set(String(b.id),(b.items||[]).filter(i=>i.kind==='cue'||i.kind==='note'||i.kind==='header').map(i=>clean(i.text||i.raw)).filter(Boolean));for(const i of b.items||[]){canon.set(String(i.id),i);for(const c of i.children||i.items||[])if(c?.id)canon.set(String(c.id),c);}}
     const how=id=>{const ci=canon.get(String(id));if(!ci)return null;
-      const pattern=[...(ci.pattern||[]).map(x=>x?.count?`#${x.count} ${words(x)}`:words(x)),...(ci.repPattern||[]).map(words),...(ci.repInstructions||[]).map(words)].map(clean).filter(Boolean);
+      /* 14 Dec 2026: a rep range reads '#1–4 HBS'; a count reads '4 fr' (it read '#4 fr', like rep 4) */const pattern=[...(ci.pattern||[]).map(x=>x?.from?(Number(x.count)>1?`#${x.from}–${Number(x.from)+Number(x.count)-1} ${words(x)}`:`#${x.from} ${words(x)}`):x?.count?`${x.count} ${words(x)}`:words(x)),...(ci.repPattern||[]).map(words),...(ci.repInstructions||[]).map(words)].map(clean).filter(Boolean);
       const cues=(ci.cues||[]).map(words).map(clean).filter(Boolean);
       const comp=(ci.composition||[]).map(words).map(clean).filter(Boolean);
       const r={zone:text(ci.zone||''),pattern:[...new Set(pattern)],cues:[...new Set(cues)],composition:comp,rest:Number(ci.restSeconds)>0?Number(ci.restSeconds):null,raw:clean(ci.raw||ci.text)};
