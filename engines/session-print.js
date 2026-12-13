@@ -258,8 +258,19 @@
   // view) for the cover AND every session page and every email part; now once per swimmer per build (30 s memo).
   const focusMemo=new Map();
   function swimmerFocus(a){const caps=M.state?.captures||[];const k=`${a?.id||''}|${caps.length}|${caps.reduce((m,c)=>String(c?.updated_at||'')>m?String(c.updated_at):m,'')}|${M.state?.settings?.evidenceRevision||0}`,hit=focusMemo.get(k);if(hit&&Date.now()-hit.at<30000)return hit.v;if(focusMemo.size>200)focusMemo.clear();const v=swimmerFocusBuild(a);focusMemo.set(k,{at:Date.now(),v});return v;}
+  // the course a swimmer is training for: their squad's season plan covering today, its next target meet's course (else its last)
+  function seasonCourse(a,date){const d=date||new Date().toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'});const mine=text(a?.squad).toLowerCase().split(/[,/]+/).map(x=>x.trim()).filter(Boolean);
+    let plans=[];try{plans=[...(M.state?.seasonPlans||[]),...(M.dataRegistry?.activeRowsSync?.('season_plan')||[])];}catch{}
+    const norm=c=>/^l/i.test(text(c))?'LCM':/^s/i.test(text(c))?'SCM':'';
+    const plan=plans.filter(p=>p&&(!p.start_date||p.start_date<=d)&&(!p.end_date||p.end_date>=d)&&(p.squads||[]).some(q=>mine.includes(text(q).toLowerCase()))).sort((x,y)=>String(y.start_date||'').localeCompare(String(x.start_date||'')))[0];
+    if(!plan)return'';const meets=(plan.meets||[]).filter(m=>norm(m?.course)).sort((x,y)=>String(x.date||'').localeCompare(String(y.date||'')));const next=meets.find(m=>String(m.date||'')>=d)||meets[meets.length-1];return next?norm(next.course):norm(plan.course);}
+  P.seasonCourse=seasonCourse;
   function swimmerFocusBuild(a){let events=[],working=[];
-    try{const v=(M.swimmerInviteBN||M.swimmerInvite)?.viewFor?.(a)||M.swimmerTrainingBG?.viewFor?.(a);events=(v?.performanceLinks||[]).filter(e=>Number(e?.pbSeconds)>0).slice().sort((x,y)=>(Number(y.points)||0)-(Number(x.points)||0)).slice(0,3).map(e=>({event:text(e.event),course:text(e.course),pb:Number(e.pbSeconds),next:e.next&&Number(e.next.seconds)>0?{label:text(e.next.label),seconds:Number(e.next.seconds)}:null}));}catch{}
+    // 13 Dec 2026 (Andy: "why is it showing SC PBs ... we're training for LC nationals, that should be there from a cue from
+    // the season plan"): the events and PBs are for the course of the swimmer's season target meet; short course only when the
+    // plan names none or there are no PBs in that course yet
+    const course=seasonCourse(a);
+    try{const B=M.swimmerTrainingBG;const pick=c=>{const v=B?.viewFor?.(a,c?{course:c}:undefined);return(v?.performanceLinks||[]).filter(e=>Number(e?.pbSeconds)>0&&(!c||text(e.course).toUpperCase()===c));};let links=course?pick(course):[];if(!links.length)links=pick('');events=links.slice().sort((x,y)=>(Number(y.points)||0)-(Number(x.points)||0)).slice(0,3).map(e=>({event:text(e.event),course:text(e.course),pb:Number(e.pbSeconds),next:e.next&&Number(e.next.seconds)>0?{label:text(e.next.label),seconds:Number(e.next.seconds)}:null}));}catch{}
     try{const w=M.raceElementsUI?.portalWorkingOn?.(a);working=(w?.lines||[]).map(l=>({key:text(l.key),head:text(l.head),body:text(l.body),helps:text(l.helps)})).filter(l=>l.head&&!/·\s*E\d+\s*·|\bH\d+\s*L\d+\b/.test(l.head)&&l.head.split(/\s+/).length>=3).slice(0,3);}catch{}
     // His notes from the last 90 days on captures he SHARED (audience shared/swimmer -- the ones the swimmer app shows;
     // coach-only captures never). 11 Dec (Andy, on the test email: "I'd like to see notes from captures"): the swimmer
