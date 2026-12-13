@@ -66,7 +66,7 @@
   // set. Matched by the stroke and the skill words in the note and in the set (a #1 set uses the swimmer's own stroke);
   // each note at most once per session. Shared captures only, as for "What we're working on".
   const STROKE_WORDS={Breaststroke:/\b(breast(stroke)?|br)\b/i,Backstroke:/\b(back(stroke)?|bk)\b/i,Butterfly:/\b(fly|butterfly)\b/i,Freestyle:/\b(free(style)?|fr)\b/i,IM:/\b(im|imo|medley)\b/i};
-  const TOPIC_WORDS={technique:/\b(hand entry|entry|catch|head|eyes|chin|forehead|hips?|body ?line|rotation|roll|shoulders?|elbows?|stroke length|stroke rate|rate|tempo|rhythm|timing|connection|glide|extension|recovery|in-?sweep|power|breath(?:ing|e)?)\b/i,legs:/\b(legs?|kick(?:s|ing)?)\b/i,kick:/\bkick/i,start:/\b(dive|start|blocks?)\b/i,turn:/\b(turns?|tumble|walls?)\b/i,underwater:/\b(under\s*water|uw|uwk|streamline|dolphin|pull\s*-?\s*outs?)\b/i,breakout:/\bbreak\s*outs?\b/i,pull:/\b(pull|paddles?|catch)\b/i,drill:/\b(drill|scull)/i,finish:/\bfinish/i,breathing:/\bbreath/i};
+  const TOPIC_WORDS={technique:/\b(hand entry|entry|catch|head|eyes|chin|forehead|hips?|body ?line|rotation|roll|shoulders?|elbows?|stroke length|stroke rate|rate|tempo|rhythm|timing|connection|glide|extension|recovery|in-?sweep|power|breath(?:ing|e)?)\b/i,legs:/\b(legs?|kick(?:s|ing)?)\b/i,kick:/\bkick/i,start:/\b(dive|start|blocks?)\b/i,turn:/\b(turns?|tumble|walls)\b/i,underwater:/\b(under\s*water|uw|uwk|streamline|dolphin|pull\s*-?\s*outs?)\b/i,breakout:/\bbreak\s*outs?\b/i,pull:/\b(pull|paddles?|catch)\b/i,drill:/\b(drill|scull)/i,finish:/\b(finish|into the wall)/i,breathing:/\bbreath/i};
   const keysOf=(str,extraStroke)=>{const k={strokes:new Set(),topics:new Set()};for(const[n,re]of Object.entries(STROKE_WORDS))if(re.test(str))k.strokes.add(n);if(extraStroke)k.strokes.add(extraStroke);for(const[n,re]of Object.entries(TOPIC_WORDS))if(re.test(str))k.topics.add(n);return k;};
   function setNotesFor(a){const f=swimmerFocus(a);return[...(f.racePoints||[]).map(r=>({text:r.from?`${r.text} (${r.from})`:r.text,k:keysOf(r.text,r.stroke)})),...(f.notes||[]).map(n=>({text:n.text,k:keysOf(n.text)}))].filter(n=>n.k.strokes.size||n.k.topics.size);}
   function noteForSet(notes,used,i){if(!notes.length)return'';const h=i.how||{};const str=[i.label,h.raw,...(h.pattern||[]),...(h.composition||[]),...(h.cues||[])].map(text).join(' ');const st=text(i.target?.stroke||i.stroke||'');const k=keysOf(str,st&&st!=='Auto'&&!/\bkick\b/i.test(str)?st:'');
@@ -78,7 +78,12 @@
       const swimSet=!k.topics.has('drill')&&!/\bscull|easy|warm|loosen|choice\b/i.test(str),strokeOk=[...n.k.strokes].some(x=>k.strokes.has(x));
       const okSkill=skills.length&&skills.some(t=>k.topics.has(t))&&(nonFree.length?nonFree.some(x=>k.strokes.has(x)):true);
       const okTech=(n.k.topics.has('technique')||n.k.topics.has('legs'))&&strokeOk&&(n.k.topics.has('legs')&&k.topics.has('kick')?true:swimSet&&!k.topics.has('kick'));
-      const okStroke=!n.k.topics.size&&nonFree.length&&nonFree.some(x=>k.strokes.has(x));
+      // 13 Dec: a note naming a stroke ("Backstroke: check your hand entry path") goes only on a swim set of that one stroke -- not
+      // an IM or mixed-stroke warm-up ("4 x 75 IM (25 fly / 25 bk / 25 br)"), not drill/kick; legs never on a pull set
+      const oneStroke=k.strokes.size===1&&!k.strokes.has('IM'),pullSet=/\b(pull|paddles?|pads|buoy)\b/i.test(str);
+      if(nonFree.length&&!(oneStroke&&nonFree.some(x=>k.strokes.has(x))))continue;
+      if(n.k.topics.has('legs')&&pullSet)continue;
+      const okStroke=!n.k.topics.size&&nonFree.length&&nonFree.some(x=>k.strokes.has(x))&&swimSet&&!k.topics.has('kick');
       const ok=okSkill||okTech||okStroke;const sc=ok?ts*2+ss+(okSkill?2:0):0;if(sc>score){score=sc;best=n;}}
     if(!best)return'';used.add(best.text);return best.text;}
   // One set's lines without repeats (11 Dec: "10s rest" and "Rest · 10 sec" both printed; "Desc 1-4" twice).
@@ -92,7 +97,8 @@
   const weekPlaced=new Map();P.resetPlaced=()=>weekPlaced.clear();
   const weekOf=d=>{const t=Date.parse(`${d}T12:00:00Z`);if(!Number.isFinite(t))return'';const wd=(new Date(t).getUTCDay()+6)%7;return new Date(t-wd*864e5).toISOString().slice(0,10);};
   function placeNotes(notes,v,a,date){const map=new Map();if(!notes.length)return map;const wk=`${a?.id||''}|${weekOf(date)}`;const used=new Set(weekPlaced.get(wk)||[]);const rank=b=>{const l=text(b.label).toLowerCase();return/main/.test(l)?0:/pre|post/.test(l)?1:2;};
-    for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))for(const it of b.items||[]){const n=noteForSet(notes,used,it);if(n)map.set(it,n);}weekPlaced.set(wk,used);return map;}
+    // 13 Dec: never on the warm-up or warm-down (Andy, 12 Dec: "the focus stuff should be on the main set")
+    for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))if(!/warm/i.test(text(b.label)))for(const it of b.items||[]){const n=noteForSet(notes,used,it);if(n)map.set(it,n);}weekPlaced.set(wk,used);return map;}
   // 13 Dec 2026 (Andy: Thomas's PDF had no times or cues -- every page was the squad session): when a swimmer's own
   // version can't be built the page says so and why, and the reason is sent to the cloud log once per pack (freeze
   // recorder, source 'pack-own-version') so it can be fixed at its owner -- never a silent squad copy.
@@ -101,6 +107,10 @@
     if(why&&!whySent.has(why)){whySent.add(why);try{M.freezeRecorder?.note?.('pack-own-version',{athlete:a?.id||'',sessionId:s?.id||'',date:s?.identity?.date||'',reason:why});}catch{}}
     try{console.warn('[MSOS pack] own version not built',a?.full_name,s?.id,why);}catch{}
     return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note sp-pg-warn">${esc(a.full_name||'')} · squad session — their own version (times, send-offs) couldn't be built${why?`: ${esc(why.split(' @')[0])}`:''}</p>`);}
+  // 13 Dec: a Focus line that only repeats the coach point already in a last-race line on the same page is dropped
+  const coreOf=t=>String(t||'').replace(/^Focus:\s*/,'').replace(/\s*\([^)]*\)\s*$/,'').toLowerCase().replace(/&[a-z#0-9]+;/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim();
+  function dropEchoes(html){const stats=[...String(html).matchAll(/<p class="sp-racestat">([^<]*)<\/p>/g)].map(m=>coreOf(m[1]));if(!stats.length)return html;
+    return String(html).replace(/<p class="sp-setnote">([^<]*)<\/p>/g,(m,t)=>{const c=coreOf(t);return c&&stats.some(x=>x.includes(c))?'':m;});}
   function swimmerPage(a,s,v){
     // v = swimmer-invite-bn.js safeSession(a,s): this swimmer's own version (null = no individual version).
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
@@ -112,7 +122,7 @@
       let head='';const gi=i.group||null;if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);head=`<p class="sp-rounds">${esc(gi.rounds)} Rounds${gi.label&&!/^\d+\s*rounds?$/i.test(gi.label)?` · ${esc(gi.label)}`:''} <span class="m">${num(gm)}m</span></p>`;}g=gi;
       const per=gi?Math.round((Number(i.metres)||0)/gi.rounds):i.metres;const note=noteMap.get(i)||'';const ev=raceEventOf(i),sk=ev?`${ev.distance}|${ev.stroke}`:'',stat=ev&&!statSeen.has(sk)?raceStat(a,ev):'';if(stat)statSeen.add(sk);
       return`${head}<div class="sp-pg-item${gi?' in-rounds':''}"><p><b>${esc(i.label||'Set')}</b> <span class="m">${num(per)}m</span></p>${L.extra.length?`<p class="sub">${esc(L.extra.join(' · '))}</p>`:''}${L.rest?`<p class="sub">${esc(L.rest)}</p>`:''}${L.cues.length?`<p class="cue">${esc(L.cues.join(' · '))}</p>`:''}${L.tt?`<p class="tgt"><span>${esc(L.tt)}</span></p>`:''}${stat?`<p class="sp-racestat">${esc(stat)}</p>`:''}${note?`<p class="sp-setnote">Focus: ${esc(note)}</p>`:''}</div>`;}).join('')}</div></section>`;}).join('');
-    return`<article class="sp-pg">${headerHtml(s,a.full_name||'',v.metres||total(s),mod)}${purposeHtml(purpose)}${blocks}</article>`;
+    return`<article class="sp-pg">${headerHtml(s,a.full_name||'',v.metres||total(s),mod)}${purposeHtml(purpose)}${dropEchoes(blocks)}</article>`;
   }
   // =====================================================================================================================
   // 12 Dec 2026 -- READING RACE NOTES FOR WHAT MATTERS IN TRAINING. Andy: "notes in a race that are really relevant.
@@ -165,6 +175,9 @@
     let m=str.match(/@?\s*(\d{2,4})\s*p\b/i)||str.match(/\b(\d{2,4})\s*m?\s*(?:race\s*)?pace\b/i)||str.match(/\b(\d{2,4})\s*m?\s*rp\b/i)||str.match(/\bof\s+(?:the\s+)?(\d{2,4})\s*m?\s*race\b/i);
     let d=m?Number(m[1]):0;if(!d&&/\bmax\b/i.test(str)){const r=str.match(/\b\d+\s*x\s*(\d+(?:\.\d+)?)\b/i)||str.match(/^\s*(\d+(?:\.\d+)?)\b/);const rep=r?Number(r[1]):0;if(rep>=15&&rep<=50)d=50;else if(rep===100||rep===200)d=rep;}
     if(![50,100,200,400,800,1500].includes(d))return null;
+    // 13 Dec (Thomas's PDF: a 50 Back race line on '6x25 UNDERWATER KICK MAX' and kick-set 15m maxes): only a swim at race pace --
+    // not kick, underwater, drill, scull, pull or equipment work
+    if(/\b(kick|under\s*water|uw|uwk|drill|scull|pull|fins?|bands?|paddles?|pads|parachutes?|cords?|resisted|snorkel)\b/i.test(str))return null;
     const st=strokeNorm(i?.target?.stroke&&i.target.stroke!=='Auto'?i.target.stroke:'')||strokeNorm(i?.stroke||'')||strokeNorm(str);return st?{distance:d,stroke:st}:null;}
   // laps (each 50, or each 25 for a 50) from cumulative points
   function lapsFrom(pts,D){const step=D<=50?25:50,at=m=>pts.find(x=>Math.abs(x.m-m)<0.01)?.t;const laps=[];let prev=0;for(let m=step;m<=D+0.01;m+=step){const t=at(m);if(!(t>0))return[];laps.push(Math.round((t-prev)*100)/100);prev=t;}return laps;}
@@ -177,15 +190,25 @@
     const laps=pairs.map(x=>x.t);if(pairs.some((x,k)=>x.m!==(k+1)*50))laps.marks=pairs.map(x=>x.m);return laps;}
   // what he said or typed at the meet (Meet screen records on this phone): the race report from his spoken times (each 50,
   // and its stroke rates; a 50 worked out from a total he said is marked), else the split boxes, else his stopwatch taps
+  const nzDate=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'}):String(v||'').slice(0,10);};
+  const metaOf=c=>{try{const j=JSON.parse(String(c?.note||''));return j&&j.kind==='meet_race'?j:null;}catch{return null;}};
+  // laps that are a real race: every 50 after the first within 0.8-1.35x of his usual 50, the dive 50 not under 0.7x
+  // (13 Dec: "31.97 · 59.21 · back half +27.2" was a spoken total read as a split)
+  const lapsOk=laps=>{if(!laps?.length)return false;if(laps.length===1)return true;const rest=laps.slice(1).slice().sort((x,y)=>x-y),med=rest[Math.floor(rest.length/2)];return laps.slice(1).every(x=>x>=med*0.8&&x<=med*1.35)&&laps[0]>=med*0.7&&laps[0]<=med*1.15;};
   function spokenSwims(a,D,stroke){const races=Object.values(M.state?.meetOps?.races||{});const out=[];
+    // his race reports carry what he said (race_report rows) in the capture itself, synced to every device
+    for(const c of M.state?.captures||[]){const j=metaOf(c);if(!j)continue;const ids=[c?.athlete_id,...(c?.athlete_ids||[])].filter(Boolean).map(String);if(!ids.includes(String(a.id)))continue;if(Number(j.distance)!==D||strokeNorm(j.stroke)!==stroke)continue;
+      const n=Math.round(D/50),rows=(j.race_report?.rows||[]).filter(r=>r&&r.split>0);if(D<100||rows.length!==n||!rows.every((r,k)=>r.at===(k+1)*50))continue;
+      const laps=rows.map(r=>Math.round(r.split*100)/100);laps.calc=rows.map(r=>!!r.calc);const rates=rows.map(r=>{const v=(r.rates||[]).map(Number).filter(Number.isFinite);return v.length?Math.round(v.reduce((t,y)=>t+y,0)/v.length*10)/10:null;});
+      out.push({date:nzDate(c.created_at),laps,sr:rates.filter(v=>v).map(String),meet:text(j.meet||''),key:String(j.race_key||'')});}
     for(const x of races){if(!x||x.relay)continue;const ids=[x.athlete_id,...(x.athlete_ids||[])].filter(Boolean).map(String);if(!ids.includes(String(a.id)))continue;if(Number(x.distance)!==D||strokeNorm(x.stroke)!==stroke)continue;
       const n=Math.round(D/50);let laps=[],rates=[];const rows=(x.race_report?.rows||[]).filter(r=>r&&r.split>0);
       if(D>=100&&rows.length===n&&rows.every((r,k)=>r.at===(k+1)*50)){laps=rows.map(r=>Math.round(r.split*100)/100);laps.calc=rows.map(r=>!!r.calc);rates=rows.map(r=>{const v=(r.rates||[]).map(Number).filter(Number.isFinite);return v.length?Math.round(v.reduce((t,y)=>t+y,0)/v.length*10)/10:null;});}
       else if(D>=100&&Array.isArray(x.coach_splits)&&x.coach_splits.length>=n&&x.coach_splits.slice(0,n).every(v=>secs(text(v))>0))laps=x.coach_splits.slice(0,n).map(v=>secs(text(v)));
       else{const t=(x.splits||[]).filter(y=>y&&Number(y.cumulative_seconds)>0).map(y=>({m:Number(y.distance),t:Number(y.cumulative_seconds)}));laps=lapsFrom(t,D);}
-      if(!laps.length)continue;
+      if(!laps.length)continue;if(out.some(o=>o.key&&o.key===String(x.race_key||'')))continue;
       const srText=text(x.stroke_rate_notes||'');const srs=rates.some(v=>v)?rates.filter(v=>v).map(String):(srText.match(/\d{2}(?:\.\d)?/g)||[]);
-      out.push({date:String(x.updated_at||x.created_at||'').slice(0,10),laps,sr:srs,meet:''});}
+      out.push({date:nzDate(x.created_at||x.updated_at),laps,sr:srs,meet:'',key:String(x.race_key||'')});}
     return out.sort((p,q)=>q.date.localeCompare(p.date));}
   function dropOf(laps,len,D){if(laps.length<2)return'';if(laps.length===2){const d=laps[1]-laps[0];return d>=1?`back half +${d.toFixed(1)}`:'';}
     const at=k=>laps.marks?laps.marks[k]:(k+1)*Number(len);
@@ -201,23 +224,25 @@
       const off=(M.raceElements?.raceRows?.(a)||[]).filter(r=>Number(r.distance)===D&&strokeNorm(r.stroke)===ev.stroke).map(r=>({date:String(r.result_date||'').slice(0,10),laps:lapsFrom(M.raceElements.splitsOf(r),D),time:Number(r.result_time_seconds)||0,meet:text(r.meets?.meet_name||'')})).sort((x,y)=>y.date.localeCompare(x.date));
       // his race reports of that event
       const mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
-      const reps=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)).map(c=>{const L=raceLessons(c),raw=text(c.text_content||'');const em=L.event.match(/^(\d+)/);return{L,raw,date:String(c.created_at||'').slice(0,10),d:em?Number(em[1]):0};}).filter(r=>r.d===D&&r.L.stroke===ev.stroke).sort((x,y)=>y.date.localeCompare(x.date));
+      const reps=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)).map(c=>{const L=raceLessons(c),raw=text(c.text_content||'');const em=L.event.match(/^(\d+)/);return{L,raw,date:nzDate(c.created_at),d:em?Number(em[1]):0,key:String(metaOf(c)?.race_key||'')};}).filter(r=>r.d===D&&r.L.stroke===ev.stroke).sort((x,y)=>y.date.localeCompare(x.date));
       const rep=reps[0]||null,repLaps=rep?reportLaps(rep.raw.replace(/^.*?\s[—-]\s/s,''),D):[];
       // 12 Dec (Andy: "Splits can come from my spoken times if results not loaded or don't contain splits"): the newest
       // swim with splits wins; on the same day the official splits come first, then what he said at the meet, then his report text
-      const said=spokenSwims(a,D,ev.stroke);const cands=[...off.filter(x=>x.laps.length).map(x=>({...x,rank:0})),...said.map(x=>({...x,rank:1})),...(rep&&repLaps.length?[{laps:repLaps,date:rep.date,meet:rep.L.meet,rank:2}]:[])];
+      const said=spokenSwims(a,D,ev.stroke);const cands=[...off.filter(x=>lapsOk(x.laps)).map(x=>({...x,rank:0})),...said.filter(x=>lapsOk(x.laps)).map(x=>({...x,rank:1})),...(rep&&lapsOk(repLaps)?[{laps:repLaps,date:rep.date,meet:rep.L.meet,rank:2,key:rep.key}]:[])];
       const use=cands.sort((p,q)=>q.date.localeCompare(p.date)||p.rank-q.rank)[0]||null;
       if(use&&!use.meet){const same=reps.find(r=>r.date===use.date);if(same)use.meet=same.L.meet;}
       // stroke rates only from the same race as the splits (what he said at the meet, or his report of it)
       const sameSaid=use?said.find(x=>x.date===use.date&&x.sr.length):null;const srAll=use?.sr?.length?use.sr:sameSaid?sameSaid.sr:rep&&(!use||rep.date===use.date)?[...rep.raw.matchAll(/\bSR\s*~?\s*(\d{2}(?:\.\d)?(?:\s*\/\s*~?\s*\d{2}(?:\.\d)?)*)/gi)].flatMap(x=>x[1].split('/').map(y=>y.replace(/[~\s]/g,''))).filter(Boolean):[];
       // a long list of rates (a 1500) reads as where it started and finished
       const sr=srAll.length>6?[srAll[0],srAll[srAll.length-1]]:srAll;
-      const point=rep?(rep.L.work[0]||rep.L.fix[0]||''):'';
+      // the coach point from the report of the same race as the splits when there is one
+      const pRep=(use&&reps.find(r=>(use.key&&r.key===use.key)||r.date===use.date&&(r.L.work.length||r.L.fix.length)))||rep;
+      const point=pRep?(pRep.L.work[0]||pRep.L.fix[0]||''):'';
       const bits=[];if(use){const full=use.laps.length===Math.round(D/Number(len));const show=full&&use.laps.length<=8?use.laps.map((x,k)=>use.laps.calc?.[k]?`${fmt(x)} (worked out)`:fmt(x)).join(' · '):'';const drop=dropOf(use.laps,len,D);if(show)bits.push(show);if(drop)bits.push(drop);}
       if(sr.length>1)bits.push(`SR ${sr.join(' → ')}`);else if(sr.length===1)bits.push(`SR ${sr[0]}`);
       // the coach point says which race it is from when that isn't the race whose splits are shown
-      if(point)bits.push(`coach${use&&rep.date!==use.date?` (${dayShort(rep.date)})`:''}: ${point[0].toLowerCase()}${point.slice(1)}`);
-      if(bits.length){const when=use?.date||rep?.date||'',where=(use?use.meet:rep?.L?.meet||'').replace(/^\d{4}\s+/,'');out=`Last ${D} ${STROKE_SHORT[ev.stroke]||ev.stroke}${where||when?` (${[where,when?dayShort(when):''].filter(Boolean).join(', ')})`:''}: ${bits.join(' · ')}`;}
+      if(point)bits.push(`coach${use&&pRep.date!==use.date&&(pRep.L.meet||'')!==(use.meet||'')?` (${(pRep.L.meet||'').replace(/^\d{4}\s+/,'')||dayShort(pRep.date)})`:''}: ${point[0].toLowerCase()}${point.slice(1)}`);
+      if(bits.length){const when=use?.date||rep?.date||'',where=(use?use.meet:rep?.L?.meet||'').replace(/^\d{4}\s+/,'');out=`Last ${D} ${STROKE_SHORT[ev.stroke]||ev.stroke}${where||when?` (${where||dayShort(when)})`:''}: ${bits.join(' · ')}`;}
     }catch{out='';}
     statMemo.set(key,out);return out;}
   P.raceStat=raceStat;P.raceEventOf=raceEventOf;
@@ -240,7 +265,13 @@
     // coach-only captures never). 11 Dec (Andy, on the test email: "I'd like to see notes from captures"): the swimmer
     // wording when there is one, otherwise his note on the capture, led by what it's about ("Breaststroke — ...").
     let notes=[];try{const cut=Date.now()-90*864e5,mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
-      const short=v=>{v=text(v).replace(/^[•\-]\s*/gm,'').replace(/\s*\n\s*/g,'; ');if(v.length<=160)return v;const m=v.match(/^(.{20,160}?[.!?;])(\s|$)/);return m?m[1].replace(/;$/,''):'';};
+      // 13 Dec 2026 (Thomas's PDF: "Backstroke: check your hand entry path • Time your rotation into the stroke • Work on: watch
+      // your hand entry path • Work on: time your rotation into stroke"): a bulleted voice/video note says each thing twice -- the
+      // cue and its "Work on:" echo. Keep the cues (first two), or the work-ons when there are no cues.
+      const bullets=v=>{const raw=String(v||'');if(!/[•\n]/.test(raw))return text(raw);const items=raw.split(/\s*(?:\n|•)\s*/).map(x=>x.trim().replace(/^[-–]\s*/,'')).filter(Boolean);if(items.length<2)return text(raw);
+        const work=items.filter(x=>/^work on:/i.test(x)).map(x=>x.replace(/^work on:\s*/i,'')),cues=items.filter(x=>!/^work on:/i.test(x));const pick=(cues.length?cues:work).slice(0,2);
+        return pick.map((x,k)=>k?x[0].toLowerCase()+x.slice(1):x).join('; ').replace(/[.;]\s*;/g,';');};
+      const short=v=>{v=bullets(v).replace(/^[•\-]\s*/gm,'').replace(/\s*\n\s*/g,'; ');if(v.length<=160)return v;const m=v.match(/^(.{20,160}?[.!?;])(\s|$)/);return m?m[1].replace(/;$/,''):'';};
       // a meet race note is the race report -- too long for a programme (11 Dec: "that's too much"); its first line only
       const noteOf=c=>{const n0=noteOf0(c);return n0?short(n0):'';};const noteOf0=c=>{const sw=text(c.swimmer_text);if(sw)return sw;const n=text(c.note),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
       /* 12 Dec 2026 (Andy, on Seth's programme: "needs to actually comprehend the message ... not just random garble repeated, if
@@ -257,7 +288,12 @@
     // race reports: their coaching points (work-ons; else the problems seen) and one or two strengths, newest race first
     let racePoints=[],strengths=[];try{const cut=Date.now()-120*864e5,mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
       const races=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)&&Date.parse(c.created_at||c.createdAt||0)>=cut).sort((x,y)=>String(y.created_at||'').localeCompare(String(x.created_at||''))).map(raceLessons);
-      const seen=new Set(),add=(arr,list,x,r)=>{const k=x.toLowerCase().replace(/[^a-z]+/g,' ').trim();if(seen.has(k))return;seen.add(k);list.push({text:x,from:r.event?r.event.replace('Freestyle','Free').replace('Backstroke','Back').replace('Breaststroke','Breast').replace('Butterfly','Fly'):'',meet:r.meet,stroke:r.stroke,at:r.at});};
+      // 13 Dec ("Drive legs more" and "More drive from the legs" both listed): the same point in other words counts once --
+      // compared on its main words, stemmed (legs/leg, driving/drive)
+      const STOP=new Set(['more','the','a','an','and','or','your','you','to','of','in','on','through','with','for','be','get','keep','make','throughout','it','his','her','their','be','is','up','out','from','at','into']);
+      const words=x=>new Set(x.toLowerCase().replace(/[^a-z ]+/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w)).map(w=>w.replace(/(ing|ed|es|s)$/,'')));
+      const sameAs=(x,y)=>{const A=words(x),B=words(y);if(!A.size||!B.size)return false;let n=0;for(const w of A)if(B.has(w))n++;return n/Math.min(A.size,B.size)>=0.75;};
+      const seen=new Set(),seenText=[],add=(arr,list,x,r)=>{const k=x.toLowerCase().replace(/[^a-z]+/g,' ').trim();if(seen.has(k)||seenText.some(y=>sameAs(x,y)))return;seen.add(k);seenText.push(x);list.push({text:x,from:r.event?r.event.replace('Freestyle','Free').replace('Backstroke','Back').replace('Breaststroke','Breast').replace('Butterfly','Fly'):'',meet:r.meet,stroke:r.stroke,at:r.at});};
       for(const r of races){for(const x of (r.work.length?r.work:r.fix).slice(0,2))add(null,racePoints,x,r);for(const x of r.good.slice(0,1))add(null,strengths,x,r);}
       racePoints=racePoints.slice(0,4);strengths=strengths.slice(0,2);}catch{}
     working=working.filter(w=>!racePoints.some(rp=>w.head.toLowerCase().includes(rp.text.toLowerCase().slice(0,30))));
@@ -305,7 +341,7 @@
     const blocks=v?(v.blocks||[]).map(b=>{let g=null;const out=[...(b.notes||[]).map(n=>({cue:n}))];for(const it of b.items||[]){const L=lineParts(it),gi=it.group||null;
         if(gi&&gi.id!==g?.id){const gm=(b.items||[]).filter(x=>x.group?.id===gi.id).reduce((t,x)=>t+(Number(x.metres)||0),0);out.push({rounds:`${gi.rounds} Rounds`,m:gm});}g=gi;
         const ev=raceEventOf(it),sk=ev?`${ev.distance}|${ev.stroke}`:'',stat=ev&&!statSeen.has(sk)?raceStat(a,ev):'';if(stat)statSeen.add(sk);out.push({main:it.label||'Set',m:gi?Math.round((Number(it.metres)||0)/gi.rounds):it.metres,indent:!!gi,sub:[...L.extra,L.rest].filter(Boolean).join(' · '),cue:L.cues.join(' · '),tgt:L.tt,note:noteMap.get(it)||'',stat});}
-      return{title:b.label||'Block',metres:b.metres,lines:out};})
+      return{title:b.label||'Block',metres:b.metres,lines:out};}).map((b,_,all)=>{const stats=all.flatMap(x=>x.lines).filter(l=>l.stat).map(l=>coreOf(l.stat));if(stats.length)for(const l of b.lines)if(l.note&&stats.some(x=>x.includes(coreOf(l.note))))l.note='';return b;})
       :(s.blocks||[]).map(b=>({title:b.title||'Block',metres:blockMetres(b),lines:(b.items||[]).flatMap(it=>itemLines(it).map(l=>text(l)).filter(Boolean).map(l=>it.kind==='cue'?{cue:l}:{main:l}))}));
     const purpose=v?.purpose?uniq([text(v.purpose.system),text(v.purpose.sessionFocus),text(v.purpose.technical)]).join(' · '):brief(s);
     return`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;border:1px solid ${E.line};border-radius:14px;${E.font}">
@@ -379,7 +415,7 @@ ${(()=>{const f=swimmerFocus(a);if(!f.events.length&&!f.working.length&&!f.notes
 .sp-rp-ul{margin:0 14px;padding-left:18px;font-size:12.5px;line-height:1.45}.sp-rp-quiet{margin:6px 14px;font-size:11.5px;color:#5A7084}.sp-rp-foot{margin-top:16px}
 .sp-rounds{margin:8px 0 2px;font-weight:800;font-size:12.5px;color:#0F8E8A;display:flex;justify-content:space-between}.sp-pg-item.in-rounds{border-left:3px solid #3DD6D0;padding-left:8px;margin-left:2px}
 .sp-pg-warn{color:#8A3B12!important;background:#FFF1E6;border-radius:6px;padding:3px 8px}
-.sp-racestat{margin:3px 0 0;font-size:11.5px;color:#0F4F52;background:#E8F6F6;border-radius:8px;padding:3px 8px;display:inline-block}
+.sp-racestat{margin:3px 0 2px;font-size:11.5px;color:#0F4F52;background:#E8F6F6;border-radius:8px;padding:3px 8px;display:table}
 .sp-setnote{margin:3px 0 0;font-size:11.5px;color:#7A3F0E;background:#FFF4EA;border-radius:8px;padding:3px 8px;display:inline-block}
 .sp-cover-app{margin-top:14px;padding:10px 12px;border-radius:14px;background:#FFF4EA;color:#7A3F0E;font-size:12.5px}.sp-cover-app b{color:#7A3F0E}
 @media print{@page{size:A4;margin:10mm}body.msos-printing>*:not(#msos-print-root){display:none!important}body.msos-printing,html:has(body.msos-printing){background:#fff!important}
