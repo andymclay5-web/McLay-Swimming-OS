@@ -93,6 +93,14 @@
   const weekOf=d=>{const t=Date.parse(`${d}T12:00:00Z`);if(!Number.isFinite(t))return'';const wd=(new Date(t).getUTCDay()+6)%7;return new Date(t-wd*864e5).toISOString().slice(0,10);};
   function placeNotes(notes,v,a,date){const map=new Map();if(!notes.length)return map;const wk=`${a?.id||''}|${weekOf(date)}`;const used=new Set(weekPlaced.get(wk)||[]);const rank=b=>{const l=text(b.label).toLowerCase();return/main/.test(l)?0:/pre|post/.test(l)?1:2;};
     for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))for(const it of b.items||[]){const n=noteForSet(notes,used,it);if(n)map.set(it,n);}weekPlaced.set(wk,used);return map;}
+  // 13 Dec 2026 (Andy: Thomas's PDF had no times or cues -- every page was the squad session): when a swimmer's own
+  // version can't be built the page says so and why, and the reason is sent to the cloud log once per pack (freeze
+  // recorder, source 'pack-own-version') so it can be fixed at its owner -- never a silent squad copy.
+  const whySent=new Set();
+  function noVersionPage(a,s,X){let why='';try{why=X?.safeSessionWhy?X.safeSessionWhy(a,s):(X?'':'swimmer app module not loaded');}catch(e){why=String(e?.message||e);}
+    if(why&&!whySent.has(why)){whySent.add(why);try{M.freezeRecorder?.note?.('pack-own-version',{athlete:a?.id||'',sessionId:s?.id||'',date:s?.identity?.date||'',reason:why});}catch{}}
+    try{console.warn('[MSOS pack] own version not built',a?.full_name,s?.id,why);}catch{}
+    return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note sp-pg-warn">${esc(a.full_name||'')} · squad session — their own version (times, send-offs) couldn't be built${why?`: ${esc(why.split(' @')[0])}`:''}</p>`);}
   function swimmerPage(a,s,v){
     // v = swimmer-invite-bn.js safeSession(a,s): this swimmer's own version (null = no individual version).
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
@@ -280,7 +288,7 @@
       if(!list.length)continue;
       await ensureRaces(a);
       const pages=[coverPage('Holiday training',a.full_name||'',list,from,to,focusHtml(swimmerFocus(a)))];
-      for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}pages.push(swimmerPage(a,s,v));n++;try{onProgress?.({done:n,name:a.full_name||''})}catch{}}
+      for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}pages.push(v?swimmerPage(a,s,v):noVersionPage(a,s,X));n++;try{onProgress?.({done:n,name:a.full_name||''})}catch{}}
       parts.push(pages.join(''));
     }
     return parts.join('');
@@ -307,7 +315,7 @@ ${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="
 <tr><td colspan="2" style="height:10px"></td></tr></table>`;}
   P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{await ensureRaces(a);for(const k of [...statMemo.keys()])if(k.startsWith(`${a?.id||''}|`))statMemo.delete(k);for(const k of [...weekPlaced.keys()])if(k.startsWith(`${a?.id||''}|`))weekPlaced.delete(k);
     const X=M.swimmerInviteBN||null,project=X?.safeSession||null,list=sessionsFor(a,from,to,squads);if(!list.length)return null;
-    const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
+    const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}if(!v)noVersionPage(a,s,X);metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
     const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
     const html=`<!doctype html><html><body style="margin:0;padding:0;background:#EEF3F7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3F7"><tr><td align="center" style="padding:16px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:18px;${E.font}">
 <tr><td style="background:${E.navy};padding:22px 20px;border-radius:18px 18px 0 0"><div style="font-size:12px;color:#9FB3C8">${esc(`${dayShort(from)} – ${dayShort(to)}`)}</div><div style="font-size:26px;font-weight:bold;color:#EAF2F8">${esc(heading)}</div><div style="font-size:15px;font-weight:bold;color:#BFD3E4">${esc(a.full_name||'')}</div><div style="margin-top:10px;font-size:13px;color:#9FB3C8"><span style="font-size:20px;font-weight:bold;color:${E.aqua}">${list.length}</span> sessions &nbsp;·&nbsp; <span style="font-size:20px;font-weight:bold;color:${E.aqua}">${num(metres)}</span> metres</div></td></tr>
@@ -370,6 +378,7 @@ ${(()=>{const f=swimmerFocus(a);if(!f.events.length&&!f.working.length&&!f.notes
 .sp-rp-bar{display:grid;grid-template-columns:150px 1fr 44px;gap:8px;align-items:center;margin:4px 14px;font-size:12.5px}.sp-rp-bar i{height:9px;background:#EEF3F7;border-radius:6px;overflow:hidden}.sp-rp-bar i b{display:block;height:100%;background:#3DD6D0}.sp-rp-bar em{font-style:normal;text-align:right;font-weight:700}
 .sp-rp-ul{margin:0 14px;padding-left:18px;font-size:12.5px;line-height:1.45}.sp-rp-quiet{margin:6px 14px;font-size:11.5px;color:#5A7084}.sp-rp-foot{margin-top:16px}
 .sp-rounds{margin:8px 0 2px;font-weight:800;font-size:12.5px;color:#0F8E8A;display:flex;justify-content:space-between}.sp-pg-item.in-rounds{border-left:3px solid #3DD6D0;padding-left:8px;margin-left:2px}
+.sp-pg-warn{color:#8A3B12!important;background:#FFF1E6;border-radius:6px;padding:3px 8px}
 .sp-racestat{margin:3px 0 0;font-size:11.5px;color:#0F4F52;background:#E8F6F6;border-radius:8px;padding:3px 8px;display:inline-block}
 .sp-setnote{margin:3px 0 0;font-size:11.5px;color:#7A3F0E;background:#FFF4EA;border-radius:8px;padding:3px 8px;display:inline-block}
 .sp-cover-app{margin-top:14px;padding:10px 12px;border-radius:14px;background:#FFF4EA;color:#7A3F0E;font-size:12.5px}.sp-cover-app b{color:#7A3F0E}
