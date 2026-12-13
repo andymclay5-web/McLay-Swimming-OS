@@ -282,11 +282,8 @@
   const focusMemo=new Map();
   function swimmerFocus(a){const caps=M.state?.captures||[];const k=`${a?.id||''}|${caps.length}|${caps.reduce((m,c)=>String(c?.updated_at||'')>m?String(c.updated_at):m,'')}|${M.state?.settings?.evidenceRevision||0}`,hit=focusMemo.get(k);if(hit&&Date.now()-hit.at<30000)return hit.v;if(focusMemo.size>200)focusMemo.clear();const v=swimmerFocusBuild(a);focusMemo.set(k,{at:Date.now(),v});return v;}
   // the course a swimmer is training for: their squad's season plan covering today, its next target meet's course (else its last)
-  function seasonCourse(a,date){const d=date||new Date().toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'});const mine=text(a?.squad).toLowerCase().split(/[,/]+/).map(x=>x.trim()).filter(Boolean);
-    let plans=[];try{plans=[...(M.state?.seasonPlans||[]),...(M.dataRegistry?.activeRowsSync?.('season_plan')||[])];}catch{}
-    const norm=c=>/^l/i.test(text(c))?'LCM':/^s/i.test(text(c))?'SCM':'';
-    const plan=plans.filter(p=>p&&(!p.start_date||p.start_date<=d)&&(!p.end_date||p.end_date>=d)&&(p.squads||[]).some(q=>mine.includes(text(q).toLowerCase()))).sort((x,y)=>String(y.start_date||'').localeCompare(String(x.start_date||'')))[0];
-    if(!plan)return'';const meets=(plan.meets||[]).filter(m=>norm(m?.course)).sort((x,y)=>String(x.date||'').localeCompare(String(y.date||'')));const next=meets.find(m=>String(m.date||'')>=d)||meets[meets.length-1];return next?norm(next.course):norm(plan.course);}
+  // the course a swimmer is training for -- one owner: performance.js seasonCourse (also used for #1 stroke)
+  function seasonCourse(a,date){try{return M.performanceEngine?.seasonCourse?.(a,M.state,date)||'';}catch{return'';}}
   P.seasonCourse=seasonCourse;
   function swimmerFocusBuild(a){let events=[],working=[];
     // 13 Dec 2026 (Andy: "why is it showing SC PBs ... we're training for LC nationals, that should be there from a cue from
