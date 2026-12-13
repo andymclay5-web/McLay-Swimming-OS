@@ -111,7 +111,7 @@
 
   // what the swimmer's phone gets (plain JSON; the portal has no engines)
   // one training-history pass for both periods (viewFor is the expensive step; see the 20 Sept freeze notes in swimmer-invite-bn.js)
-  X.records=records;X.dayLabel=dayLabel;X.forSwimmer=(a,state=M.state)=>{try{const recs=records(a);return{week:X.build(a,{kind:'week',state,swimmer:true,recs}),month:X.build(a,{kind:'month',state,swimmer:true,recs})};}catch{return null;}};
+  X.records=records;X.dayLabel=dayLabel;X.forSwimmer=(a,state=M.state,{today}={})=>{try{const recs=records(a);return{week:X.build(a,{kind:'week',state,swimmer:true,recs,today}),month:X.build(a,{kind:'month',state,swimmer:true,recs,today})};}catch{return null;}};/* 14 Dec 2026: today can be passed (its test had been reading the real date and broke when the week rolled over) */
 
   // ---- coach view (Coach Hub > Reports > Per swimmer) ----
   const bar=(pct)=>`<span class="srp-bar"><i style="width:${Math.max(2,Math.min(100,pct))}%"></i></span>`;

@@ -52,7 +52,7 @@ assert.equal(wk.story[2],"That's 4.5 km more than the week before.");
 assert.match(wk.story[3],/^Raced 2 times at Jasi Christmas Cracker, with 1 new best time \(200 Breaststroke 3:21\.92\)\.$/);
 assert.equal(wk.story[4],'Test sets: T400 Freestyle 5:26.20, 4.3s faster than before.');
 assert.match(wk.racing.notes[0].note,/Work on: Keep eyes down/,'coach copy keeps the work-on');
-const sw=R.forSwimmer(ath,state);
+const sw=R.forSwimmer(ath,state,{today});/* 14 Dec 2026: fixed date -- it read the real date and failed once the week rolled past 6 Dec */
 assert.doesNotMatch(sw.week.racing.notes[0].note,/Work on/,'swimmer copy: an unshared coach note shows only the measured race');
 assert.equal(sw.week.racing.notes[0].note,'3:21.92 · splits 48.83 / 57.37');
 const mo=R.build(ath,{kind:'month',today,state});
