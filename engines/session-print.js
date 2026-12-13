@@ -101,7 +101,9 @@
   function lineParts(i){const h=i.how||{};const seen=new Set();const keep=x=>{const k=text(x).toLowerCase().replace(/[^a-z0-9]+/g,'');if(!k||seen.has(k))return false;seen.add(k);return true;};
     const extra=[...(h.composition||[]),...(h.pattern||[])].map(x=>text(x)).filter(keep);
     const restLine=/^\s*(rest\b|\d+\s*s(ec(onds?)?)?\s*rest\b)/i;const cues=(h.cues||[]).map(x=>text(x)).filter(x=>!(h.rest&&restLine.test(x))).filter(keep).filter(x=>!text(i.label).toLowerCase().includes(x.toLowerCase()));
-    return{extra,cues,rest:h.rest?`${h.rest}s rest`:'',tt:targetText(i.target,i)};}
+    // 14 Dec 2026 (29 Dec PM: '@ 200 Pace · @ 100 Pace' above '#1—2 @ 200 Pace · #3—4 @ 100 Pace'): a part the coach's own lines already say goes
+    const said=cues.map(x=>x.toLowerCase());const extra2=extra.filter(x=>!said.some(c=>c.includes(x.toLowerCase().replace(/^#\d+\s+/,''))));
+    return{extra:extra2,cues,rest:h.rest?`${h.rest}s rest`:'',tt:targetText(i.target,i)};}
   // 11 Dec 2026 (Andy: "the focus stuff should be on the main set"): main-set sets get first pick of the notes, then
   // pre-set and post-set, warm-up and warm-down last.
   // a note appears on a set at most once a week across the whole programme, not in every session (12 Dec)

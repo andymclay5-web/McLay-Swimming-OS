@@ -262,7 +262,8 @@
     return repaired;
   }
 
-  M.parser.parse=(source,identity={})=>compactSession(BASE_PARSE(normaliseText(source),identity));
+  // 14 Dec 2026: rep ranges ('1-4 HBS') settled after compaction -- parser-semantics.js rangePatterns owns the rule
+  M.parser.parse=(source,identity={})=>{const s=compactSession(BASE_PARSE(normaliseText(source),identity));try{M.parser.rangePatterns?.(s);}catch{}return s;};
   M.poolsideCore={BUILD,normaliseText,compactSession,enhanceTargetSemantics,repairKnownSavedSessions,renderNode,targetDetails,quickActions};
 
   function attendanceTime(row){return Date.parse(row?.updated_at||row?.updatedAt||row?.created_at||row?.createdAt||0)||0}
