@@ -180,6 +180,12 @@
     const rows=await C.fetchPages(`/rest/v1/race_results?select=id,result_date,distance,stroke,course,round,result_time_seconds,result_time_text,splits,meet_id,official_place,result_status,meets(meet_name,venue,city,start_date,end_date)&athlete_id=eq.${encodeURIComponent(ath.id)}&approved=eq.true&order=result_date.desc,id.asc`,1000,5000);
     st[ath.id]={v:2,at:new Date().toISOString(),rows:(rows||[]).filter(r=>!/^(dq|dns|dnf|scr)/i.test(String(r.result_status||'')))};try{M.store?.save?.(M.state);}catch{}return st[ath.id].rows;};
   // per event: each swim's back half against front half, newest first, and whether the latest closes better than before
+  RE.imModelRace=(ath,event)=>{const c=String(event.course||'').toUpperCase(),D=Number(event.distance);const RP=(typeof window!=='undefined'?window:globalThis).MSOSEngines?.RacePace;if(!RP?.modelRead)return null;
+    const rows=RE.splitRows(ath).filter(r=>Number(r.distance)===D&&RE.strokeOf(r.stroke)==='IM'&&(!c||String(r.course||'').toUpperCase().replace(/^SC$/,'SCM').replace(/^LC$/,'LCM')===c)).sort((a,b)=>String(b.result_date||'').localeCompare(String(a.result_date||'')));
+    for(const r of rows){const pts=RE.splitsOf(r);const at=m=>pts.find(x=>Math.abs(x.m-m)<0.01)?.t;const laps=[];let prev=0,ok=true;for(let m=50;m<=D;m+=50){const t=at(m);if(!(t>0)){ok=false;break;}laps.push(Math.round((t-prev)*100)/100);prev=t;}if(!ok)continue;
+      const m=RP.modelRead(laps,{distance:D,stroke:'IM',sex:ath?.sex});if(!m)continue;const back=m.rows.filter(x=>/breast|free/.test(x.label)&&x.diff>=1);
+      return{date:String(r.result_date||'').slice(0,10),im:true,model:m.headline,rows:m.rows,diff:null,pct:null,trend:null,change:null,fading:back.length>0,swims:rows.length};}
+    return null;};
   RE.backEndHistory=(ath,event)=>{const s=RE.strokeOf(event.stroke),c=String(event.course||'').toUpperCase();const rows=RE.splitRows(ath).filter(r=>Number(r.distance)===Number(event.distance)&&RE.strokeOf(r.stroke)===s&&(!c||String(r.course||'').toUpperCase().replace(/^SC$/,'SCM').replace(/^LC$/,'LCM')===c))
       .map(r=>({date:String(r.result_date||'').slice(0,10),round:r.round||'',seconds:Number(r.result_time_seconds),...RE.backEndOf(r)})).filter(x=>x.front>0).sort((a,b)=>b.date.localeCompare(a.date)||a.seconds-b.seconds);
     if(!rows.length)return null;const latest=rows[0],earlier=rows.slice(1);const avg=earlier.length?earlier.reduce((t,x)=>t+x.diff,0)/earlier.length:null;
@@ -220,10 +226,14 @@
     return total?{stroke:st,metres:mine,sets,total,choice,share:mine/total}:null;};
   RE.summary=(ath,event,{weeks=8,state=M.state}={})=>{const b=RE.behind(ath,event,{weeks,state});const byId=new Map(b.elements.map(e=>[e.id,e]));const need=RE.needs(event).filter(n=>n.weight>=2);
     const done=[],light=[],missing=[];for(const n of need){const e=byId.get(n.id),ses=e?.sessions||0,row={id:n.id,label:n.label,weight:n.weight,sessions:ses,sets:Math.round(e?.sets||0)};(ses>=enough(n.weight)?done:ses>0?light:missing).push(row);}
-    const h=RE.backEndHistory(ath,event);let race=null;if(h){const l=h.latest,fading=h.better===false||(h.earlierAvg==null&&l.pct>8);race={date:l.date,diff:l.diff,pct:l.pct,trend:h.earlierAvg==null?null:h.better?'better':'worse',change:h.change,fading,swims:h.rows.length};}
+    // 13 Dec 2026 (Andy: "It talks about back half fading in IM events but that's not relevant, we need to look at race
+    // modelling"): an IM is four strokes -- its back half is meant to be slower. It is read leg by leg against the race model
+    // (race-pace.js modelRead) at the swimmer's time; it counts as a back-end problem only when breast or free is 1s+ over model.
+    const imRace=RE.strokeOf(event.stroke)==='IM'?RE.imModelRace(ath,event):undefined;
+    const h=imRace!==undefined?null:RE.backEndHistory(ath,event);let race=imRace||null;if(h){const l=h.latest,fading=h.better===false||(h.earlierAvg==null&&l.pct>8);race={date:l.date,diff:l.diff,pct:l.pct,trend:h.earlierAvg==null?null:h.better?'better':'worse',change:h.change,fading,swims:h.rows.length};}
     const res=RE.results(ath,state).filter(r=>r.distance===Number(event.distance)&&r.stroke===RE.strokeOf(event.stroke)&&(!event.course||r.course===event.course));const lastRace=res.length?res[res.length-1]:null;
     const focus=[],used=new Set();const add=(id,why)=>{if(focus.length>=2||focus.some(f=>f.id===id))return;focus.push({id,label:RE.byId[id].label,why,suggest:RE.suggestFor(id,used)});};
-    if(race?.fading&&RE.weight('backEnd',event)>=2)add('backEnd',race.trend==='worse'?'back half fading more than before in races':'back half much slower than the front in races');
+    if(race?.fading&&RE.weight('backEnd',event)>=2)add('backEnd',race.im?`against the race model: ${race.model}`:race.trend==='worse'?'back half fading more than before in races':'back half much slower than the front in races');
     for(const g of [...missing.filter(x=>x.weight>=3),...light.filter(x=>x.weight>=3),...missing,...light])add(g.id,g.sessions?`only ${g.sessions} session${g.sessions===1?'':'s'} in ${weeks} weeks`:`none in ${weeks} weeks`);
     const prof=RE.slotProfile(ath,{weeks,state});for(const f of focus)f.advice=RE.advice(ath,f.id,prof);
     return{event,weeks,sessions:b.sessions,attended:b.attended,done,light,missing,race,focus,lastRace,captures:b.captures.length,stroke:RE.strokeExposure(ath,event,{weeks,state})};};
@@ -236,7 +246,7 @@
     const all=[...tally.values()];const strong=all.filter(t=>t.done.length&&t.done.length>=t.light.length+t.missing.length).sort((a,b)=>b.sessions-a.sessions);
     const gaps=all.filter(t=>t.light.length+t.missing.length>=Math.max(1,Math.ceil(events.length/2))).sort((a,b)=>(b.missing.length*2+b.light.length)*b.weight-(a.missing.length*2+a.light.length)*a.weight);
     const fading=sums.filter(s=>s.race?.fading&&RE.weight('backEnd',s.event)>=2);const priorities=[],used=new Set();const add=(id,why)=>{if(priorities.length>=3||priorities.some(p=>p.id===id))return;priorities.push({id,label:RE.byId[id].label,why,suggest:RE.suggestFor(id,used)});};
-    if(fading.some(f=>RE.weight('backEnd',f.event)>=2))add('backEnd',`back half fading in ${fading.map(s=>`${s.event.distance} ${s.event.stroke}`).join(', ')}`);for(const g of gaps)add(g.id,g.sessions?`light — ${g.sessions} session${g.sessions===1?'':'s'} in ${weeks} weeks`:`none in ${weeks} weeks`);
+    if(fading.some(f=>RE.weight('backEnd',f.event)>=2))add('backEnd',fading.every(f=>f.race?.im)?`over the race model in ${fading.map(s=>`${s.event.distance} ${s.event.stroke}`).join(', ')}`:`back half fading in ${fading.map(s=>`${s.event.distance} ${s.event.stroke}`).join(', ')}`);for(const g of gaps)add(g.id,g.sessions?`light — ${g.sessions} session${g.sessions===1?'':'s'} in ${weeks} weeks`:`none in ${weeks} weeks`);
     {const prof=RE.slotProfile(ath,{weeks,state});for(const f of priorities)f.advice=RE.advice(ath,f.id,prof);}
     return{events,sums,strong,gaps,fading,priorities,weeks,sessions:sums[0]?.sessions??RE.sessionsFor(ath,new Date(Date.now()-weeks*7*864e5).toISOString().slice(0,10),new Date(Date.now()+864e5).toISOString().slice(0,10),state).length};};
   // ---- captures as coaching story (Andy, 16 Nov: "i have taken captures of Matthew today. These should be visible on his

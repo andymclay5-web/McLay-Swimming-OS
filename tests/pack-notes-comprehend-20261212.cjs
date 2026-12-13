@@ -37,8 +37,8 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.doesNotMatch(r.only,/Focus:/,'a strength is not pinned to a set');
   const focus=(r.withNotes.match(/Focus: Breaststroke — Kick narrow/g)||[]).length;
   // 13 Dec (Andy: "the whole idea is to have them coming back when they need to"): supersedes once a week -- the note comes back on
-  // the Br kick set every session that has one (4 here), once per session
-  assert.equal(focus,4,`the breaststroke note comes back on each session's Br kick set: ${focus}`);
+  // the Br kick set, resting the session after it's shown (William's PDF had one note on every session): 2 of the 4 here
+  assert.equal(focus,2,`the breaststroke note comes back every other session it fits: ${focus}`);
   assert.doesNotMatch(r.withNotes,/Focus: Keep it smooth/,'a general note is not pinned to sets just because they are freestyle');
   assert.match(r.withNotes,/What we're working on .*Keep it smooth and relaxed/,'it stays in the working-on list');
   assert.match(r.race,/What we're working on Drive legs through the third quarter — from the 100 Free, 2026 Jasi Christmas Cracker Fix heavy hand entry — from the 100 Free/,'the race\'s work-ons lead the list, with the race they came from');

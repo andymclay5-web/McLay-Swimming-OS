@@ -109,14 +109,16 @@
   // it fits, the least-shown first; each note once per session, at most two Focus lines a session
   const weekPlaced=new Map();P.resetPlaced=()=>weekPlaced.clear();
   function placeNotes(notes,v,a,date){const map=new Map();if(!notes.length)return map;const key=a?.id||'';const counts=weekPlaced.get(key)||new Map();
+    // 13 Dec (William's PDF: the one hand-entry note on every session): a note rests the session after it was shown
+    const idx=(counts.get('#session')||0)+1;counts.set('#session',idx);
     for(const n of notes)n.count=counts.get(n.text)||0;const used=new Set();const rank=b=>{const l=text(b.label).toLowerCase();return/main/.test(l)?0:/pre|post/.test(l)?1:2;};
     // 13 Dec: never on the warm-up or warm-down (Andy, 12 Dec: "the focus stuff should be on the main set")
     // each note (least shown first, his notes before race points) goes on the set it fits best -- main set first -- not just
     // the first set that fits, so a starts note still lands on the dive set when an earlier set takes another note
     const items=[];for(const b of (v.blocks||[]).slice().sort((x,y)=>rank(x)-rank(y)))if(!/warm/i.test(text(b.label)))for(const it of b.items||[])items.push({it,r:rank(b)});
     const order=notes.slice().sort((x,y)=>(x.count||0)-(y.count||0)||(x.src==='note'?0:1)-(y.src==='note'?0:1));
-    for(const n of order){if(map.size>=2)break;let best=null,bs=0;for(const {it,r} of items){if(map.has(it))continue;const probe=new Set();const c=n.count;if(noteForSet([n],probe,it)){const sc=noteForSet.lastScore-r*5;n.count=c;if(sc>bs){bs=sc;best=it;}}}
-      if(best){map.set(best,n.text);used.add(n.text);n.count=(Number(n.count)||0)+1;}}
+    for(const n of order){if(map.size>=2)break;if(counts.get(`#last|${n.text}`)===idx-1)continue;let best=null,bs=0;for(const {it,r} of items){if(map.has(it))continue;const probe=new Set();const c=n.count;if(noteForSet([n],probe,it)){const sc=noteForSet.lastScore-r*5;n.count=c;if(sc>bs){bs=sc;best=it;}}}
+      if(best){map.set(best,n.text);used.add(n.text);n.count=(Number(n.count)||0)+1;counts.set(`#last|${n.text}`,idx);}}
     for(const n of notes)counts.set(n.text,n.count||0);weekPlaced.set(key,counts);return map;}
   // 13 Dec 2026 (Andy: Thomas's PDF had no times or cues -- every page was the squad session): when a swimmer's own
   // version can't be built the page says so and why, and the reason is sent to the cloud log once per pack (freeze
@@ -241,7 +243,7 @@
   function raceStat(a,ev){if(!a||!ev)return'';const key=`${a.id}|${ev.distance}|${ev.stroke}`;if(statMemo.has(key))return statMemo.get(key);let out='';
     try{const D=ev.distance,len=D<=50?'25':'50';
       // official swims (race-elements owns loading them)
-      const off=(M.raceElements?.raceRows?.(a)||[]).filter(r=>Number(r.distance)===D&&strokeNorm(r.stroke)===ev.stroke).map(r=>({date:String(r.result_date||'').slice(0,10),laps:lapsFrom(M.raceElements.splitsOf(r),D),time:Number(r.result_time_seconds)||0,meet:text(r.meets?.meet_name||'')})).sort((x,y)=>y.date.localeCompare(x.date));
+      const off=(M.raceElements?.raceRows?.(a)||[]).filter(r=>Number(r.distance)===D&&strokeNorm(r.stroke)===ev.stroke).filter(r=>Date.parse(String(r.result_date||'').slice(0,10))>=Date.now()-365*864e5).map(r=>({date:String(r.result_date||'').slice(0,10),laps:lapsFrom(M.raceElements.splitsOf(r),D),time:Number(r.result_time_seconds)||0,meet:text(r.meets?.meet_name||'')})).sort((x,y)=>y.date.localeCompare(x.date));
       // his race reports of that event
       const mine=c=>[c?.athlete_id,c?.athleteId,...(c?.athlete_ids||[])].filter(Boolean).map(String).includes(String(a.id));
       const reps=(M.state?.captures||[]).filter(c=>mine(c)&&['shared','swimmer'].includes(String(c?.audience||''))&&/^meetobs-|·\s*E\d+\s*·/i.test(`${c?.id||''} ${c?.text_content||''}`)).map(c=>{const L=raceLessons(c),raw=text(c.text_content||'');const em=L.event.match(/^(\d+)/);return{L,raw,date:nzDate(c.created_at),d:em?Number(em[1]):0,key:String(metaOf(c)?.race_key||'')};}).filter(r=>r.d===D&&r.L.stroke===ev.stroke).sort((x,y)=>y.date.localeCompare(x.date));
@@ -301,7 +303,11 @@
       // your hand entry path • Work on: time your rotation into stroke"): a bulleted voice/video note says each thing twice -- the
       // cue and its "Work on:" echo. Keep the cues (first two), or the work-ons when there are no cues.
       const bullets=v=>{const raw=String(v||'');if(!/[•\n]/.test(raw))return text(raw);const items=raw.split(/\s*(?:\n|•)\s*/).map(x=>x.trim().replace(/^[-–]\s*/,'')).filter(Boolean);if(items.length<2)return text(raw);
-        const work=items.filter(x=>/^work on:/i.test(x)).map(x=>x.replace(/^work on:\s*/i,'')),cues=items.filter(x=>!/^work on:/i.test(x));const pick=(cues.length?cues:work).slice(0,2);
+        // 13 Dec (William's PDF: "William, focus on your hand entry in freestyle; good you've seen the video, keep thinking about it"):
+        // the swimmer's name at the front goes, and a line with nothing to coach in it (no stroke, skill or technique) is left out
+        const tidy=x=>{const y=x.replace(/^[A-Z][a-z]+,\s+(?=[a-z])/,'');return y?y[0].toUpperCase()+y.slice(1):y;},coachy=x=>{const k=keysOf(x);return k.strokes.size||k.topics.size;};
+        const all=items.map(tidy).filter(coachy);if(!all.length)return text(raw);
+        const work=all.filter(x=>/^work on:/i.test(x)).map(x=>tidy(x.replace(/^work on:\s*/i,''))),cues=all.filter(x=>!/^work on:/i.test(x));const pick=(cues.length?cues:work).slice(0,2);
         return pick.map((x,k)=>k?x[0].toLowerCase()+x.slice(1):x).join('; ').replace(/[.;]\s*;/g,';');};
       const short=v=>{v=bullets(v).replace(/^[•\-]\s*/gm,'').replace(/\s*\n\s*/g,'; ');if(v.length<=160)return v;const m=v.match(/^(.{20,160}?[.!?;])(\s|$)/);return m?m[1].replace(/;$/,''):'';};
       // a meet race note is the race report -- too long for a programme (11 Dec: "that's too much"); its first line only
@@ -381,7 +387,7 @@
 ${purpose?`<tr><td colspan="2" style="padding:8px 14px 0;font-size:12px;color:#0F4F52">${esc(purpose)}</td></tr>`:''}
 ${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-left:4px solid ${E.aqua}"><tr><td style="padding:2px 8px;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#12304A">${esc(b.title)}</td><td align="right" style="padding:2px 8px;font-size:11px;font-weight:bold;color:${E.aquaDark}">${num(b.metres)}m</td></tr>${b.lines.map(l=>l.rounds?`<tr><td colspan="2" style="padding:6px 8px 1px;font-size:13px;font-weight:bold;color:${E.aquaDark}">${esc(l.rounds)} <span style="font-weight:normal;color:${E.quiet};font-size:12px">${num(l.m)}m</span></td></tr>`:l.cue&&!l.main?`<tr><td colspan="2" style="padding:1px 8px;font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</td></tr>`:`<tr><td colspan="2" style="padding:2px 8px 2px ${l.indent?'18px':'8px'};font-size:14px;color:#0F2033"><b>${esc(l.main)}</b>${l.m?` <span style="font-size:12px;color:${E.quiet}">${num(l.m)}m</span>`:''}${l.sub?`<div style="font-size:12px;color:#33505F">${esc(l.sub)}</div>`:''}${l.cue?`<div style="font-size:12px;font-style:italic;color:${E.warm}">${esc(l.cue)}</div>`:''}${l.tgt?`<div style="margin-top:2px"><span style="display:inline-block;background:${E.card};color:${E.aqua};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:bold">${esc(l.tgt)}</span></div>`:''}${l.stat?`<div style="margin-top:3px"><span style="display:inline-block;background:#E8F6F6;color:#0F4F52;border-radius:6px;padding:2px 8px;font-size:12px">${esc(l.stat)}</span></div>`:''}${l.note?`<div style="margin-top:3px"><span style="display:inline-block;background:#FFF4EA;color:#7A3F0E;border-radius:6px;padding:2px 8px;font-size:12px">Focus: ${esc(l.note)}</span></div>`:''}</td></tr>`).join('')}</table></td></tr>`).join('')}
 <tr><td colspan="2" style="height:10px"></td></tr></table>`;}
-  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{await ensureRaces(a);for(const k of [...statMemo.keys()])if(k.startsWith(`${a?.id||''}|`))statMemo.delete(k);for(const k of [...weekPlaced.keys()])if(k.startsWith(`${a?.id||''}|`))weekPlaced.delete(k);
+  P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{await ensureRaces(a);for(const k of [...statMemo.keys()])if(k.startsWith(`${a?.id||''}|`))statMemo.delete(k);weekPlaced.delete(a?.id||'');
     const X=M.swimmerInviteBN||null,project=X?.safeSession||null,list=sessionsFor(a,from,to,squads);if(!list.length)return null;
     const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}if(!v)noVersionPage(a,s,X);metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
     const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
