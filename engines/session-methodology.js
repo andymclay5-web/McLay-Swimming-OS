@@ -546,10 +546,19 @@
   // His text split at its headings ("Warm up", "PRE-SET", "Post main set", "Main set 3x rounds (fast turns)" -- words
   // after a heading stay as the first line). TOTAL lines and the parser's "Makeup:"/"rest. ·" echoes are dropped.
   const HEAD=/^\s*(warm[\s-]*up|pre[\s-]*set|post(?:[\s-]*main)?[\s-]*set|main(?:[\s-]*set)?|warm[\s-]*down|swim[\s-]*down)\b[\s:]*(.*)$/i;
+  // 14 Dec 2026 (Andy: "On 60 shouldn't need a question mark, why's that there"): drafts copy his own sets, and his 16 Nov
+  // session had been dictated as '4 x 25 Choice 2 x 15m max; 2 x underwater on 60 60sR ?' / '100 100 sculling'. A copied line
+  // drops the dictation leftovers: a trailing '?', a rest repeating the send-off ('on 60 60sR' -> 'on 60'), a doubled
+  // distance ('100 100 sculling' -> '100 sculling'). His own session is never changed -- only what is copied from it.
+  function tidyOwn(line){const lead=(String(line).match(/^\s*/)||[''])[0];let t=String(line).trim();
+    t=t.replace(/\s*\?+\s*$/,'');
+    t=t.replace(/(\bon|@)\s*(\d{1,2})(?![:.]\d)\s+\2\s*s\s*R\b/i,'$1 $2').replace(/(\bon|@)\s*(\d{1,2})[:.](\d{2})\s+(\d{1,3})\s*s\s*R\b/i,(m,a,mm,ss,r)=>Number(mm)*60+Number(ss)===Number(r)?`${a} ${mm}:${ss}`:m);
+    t=t.replace(/^(\d{2,4})\s+\1\b/,'$1');
+    return lead+t;}
   function splitSections(src){const out=[];let cur=null;for(const raw of String(src||'').split('\n')){const l=raw.replace(/\s+$/,'');const h=l.match(HEAD);
       if(h){const k=h[1].toLowerCase().replace(/[\s-]+/g,' ');const sec=/^warm up/.test(k)?'WARM UP':/^pre/.test(k)?'PRE SET':/^post/.test(k)?'POST SET':/down/.test(k)?'WARM DOWN':'MAIN SET';cur={sec,lines:[]};out.push(cur);if(h[2].trim()&&!/^\(/.test(h[2].trim()))cur.lines.push(h[2].trim());continue;}
       if(/^\s*[A-Z][A-Z /&-]{2,}\s*$/.test(l)&&!/\d/.test(l)){cur=null;continue;}
-      if(!cur||!l.trim()||/^\s*total\b/i.test(l)||/^\s*makeup:/i.test(l)||/^\s*rest\.\s*·/i.test(l))continue;cur.lines.push(l);}
+      if(!cur||!l.trim()||/^\s*total\b/i.test(l)||/^\s*makeup:/i.test(l)||/^\s*rest\.\s*·/i.test(l))continue;cur.lines.push(tidyOwn(l));}
     return out.map(x=>({sec:x.sec,text:x.lines.join('\n').trim()})).filter(x=>x.text);}
   // A main set's separate pieces: a line starting with a distance or "N Rounds" begins a piece; indented lines and
   // pattern lines (#1, 1 fr, Desc, @) belong to the piece above. A rounds block keeps its indented lines.
