@@ -194,7 +194,8 @@
   const metaOf=c=>{try{const j=JSON.parse(String(c?.note||''));return j&&j.kind==='meet_race'?j:null;}catch{return null;}};
   // laps that are a real race: every 50 after the first within 0.8-1.35x of his usual 50, the dive 50 not under 0.7x
   // (13 Dec: "31.97 · 59.21 · back half +27.2" was a spoken total read as a split)
-  const lapsOk=laps=>{if(!laps?.length)return false;if(laps.length===1)return true;const rest=laps.slice(1).slice().sort((x,y)=>x-y),med=rest[Math.floor(rest.length/2)];return laps.slice(1).every(x=>x>=med*0.8&&x<=med*1.35)&&laps[0]>=med*0.7&&laps[0]<=med*1.15;};
+  const lapsOkIM=(laps,D,sex)=>{const RP=window.MSOSEngines?.RacePace;const pr=RP?.fiftyProfile?.(laps.reduce((a,b)=>a+b,0),/^f|^w/i.test(String(sex||''))?'F':'M',D,'IM');if(!pr?.fifties||pr.fifties.length!==laps.length)return false;return laps.every((x,k)=>x>=pr.fifties[k]*0.8&&x<=pr.fifties[k]*1.25);};
+  const lapsOk=(laps,D,stroke,sex)=>{if(stroke==='IM')return!!laps?.length&&lapsOkIM(laps,D,sex);if(!laps?.length)return false;if(laps.length===1)return true;const rest=laps.slice(1).slice().sort((x,y)=>x-y),med=rest[Math.floor(rest.length/2)];return laps.slice(1).every(x=>x>=med*0.8&&x<=med*1.35)&&laps[0]>=med*0.7&&laps[0]<=med*1.15;};
   function spokenSwims(a,D,stroke){const races=Object.values(M.state?.meetOps?.races||{});const out=[];
     // his race reports carry what he said (race_report rows) in the capture itself, synced to every device
     for(const c of M.state?.captures||[]){const j=metaOf(c);if(!j)continue;const ids=[c?.athlete_id,...(c?.athlete_ids||[])].filter(Boolean).map(String);if(!ids.includes(String(a.id)))continue;if(Number(j.distance)!==D||strokeNorm(j.stroke)!==stroke)continue;
@@ -228,7 +229,7 @@
       const rep=reps[0]||null,repLaps=rep?reportLaps(rep.raw.replace(/^.*?\s[—-]\s/s,''),D):[];
       // 12 Dec (Andy: "Splits can come from my spoken times if results not loaded or don't contain splits"): the newest
       // swim with splits wins; on the same day the official splits come first, then what he said at the meet, then his report text
-      const said=spokenSwims(a,D,ev.stroke);const cands=[...off.filter(x=>lapsOk(x.laps)).map(x=>({...x,rank:0})),...said.filter(x=>lapsOk(x.laps)).map(x=>({...x,rank:1})),...(rep&&lapsOk(repLaps)?[{laps:repLaps,date:rep.date,meet:rep.L.meet,rank:2,key:rep.key}]:[])];
+      const said=spokenSwims(a,D,ev.stroke);const ok=l=>lapsOk(l,D,ev.stroke,a.sex);const cands=[...off.filter(x=>ok(x.laps)).map(x=>({...x,rank:0})),...said.filter(x=>ok(x.laps)).map(x=>({...x,rank:1})),...(rep&&ok(repLaps)?[{laps:repLaps,date:rep.date,meet:rep.L.meet,rank:2,key:rep.key}]:[])];
       const use=cands.sort((p,q)=>q.date.localeCompare(p.date)||p.rank-q.rank)[0]||null;
       if(use&&!use.meet){const same=reps.find(r=>r.date===use.date);if(same)use.meet=same.L.meet;}
       // stroke rates only from the same race as the splits (what he said at the meet, or his report of it)
@@ -238,7 +239,8 @@
       // the coach point from the report of the same race as the splits when there is one
       const pRep=(use&&reps.find(r=>(use.key&&r.key===use.key)||r.date===use.date&&(r.L.work.length||r.L.fix.length)))||rep;
       const point=pRep?(pRep.L.work[0]||pRep.L.fix[0]||''):'';
-      const bits=[];if(use){const full=use.laps.length===Math.round(D/Number(len));const show=full&&use.laps.length<=8?use.laps.map((x,k)=>use.laps.calc?.[k]?`${fmt(x)} (worked out)`:fmt(x)).join(' · '):'';const drop=dropOf(use.laps,len,D);if(show)bits.push(show);if(drop)bits.push(drop);}
+      const bits=[];if(use){const full=use.laps.length===Math.round(D/Number(len));const show=full&&use.laps.length<=8?use.laps.map((x,k)=>use.laps.calc?.[k]?`${fmt(x)} (worked out)`:fmt(x)).join(' · '):'';// 13 Dec: read against the race model (John Pike, race-pace.js) -- an IM leg by leg, never as a back-half fade
+      const mr=window.MSOSEngines?.RacePace?.modelRead?.(use.laps,{distance:D,stroke:ev.stroke,sex:a.sex});const drop=mr?mr.headline:(ev.stroke==='IM'?'':dropOf(use.laps,len,D));if(show)bits.push(show);if(drop)bits.push(drop);}
       if(sr.length>1)bits.push(`SR ${sr.join(' → ')}`);else if(sr.length===1)bits.push(`SR ${sr[0]}`);
       // the coach point says which race it is from when that isn't the race whose splits are shown
       if(point)bits.push(`coach${use&&pRep.date!==use.date&&(pRep.L.meet||'')!==(use.meet||'')?` (${(pRep.L.meet||'').replace(/^\d{4}\s+/,'')||dayShort(pRep.date)})`:''}: ${point[0].toLowerCase()}${point.slice(1)}`);

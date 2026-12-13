@@ -64,5 +64,24 @@
     if(!item?.raceIntent)return{status:'none'};const intentOverride=effectiveIntentStroke(item,item.raceIntent,strokeOverride,''),st=resolveStroke(item,ath,state,course,intentOverride);if(!st)return{status:'missing',message:'#1 stroke needed'};const p=anchor(ath,state,{distance:item.raceIntent.distance,stroke:st,course});if(!p)return{status:'missing',message:`${st} PB needed`,stroke:st};const rp=racePace(p._anchor_seconds,item.raceIntent.distance,item.distance,{item,athlete:ath,stroke:st,pbRow:p,course});return rp?.missing?{status:'missing',message:rp.message,stroke:st}:{status:'ok',seconds:rp.seconds,sendOff:item.cycleSeconds||null,source:`${p._anchor_source} · ${rp.source}`,stroke:st,modeled:!!p._modeled,raceModel:true};
   }
   function invalidate(state){if(state&&typeof state==='object'){pbCache.delete(state);pathwayEnsured.delete(state);baseCache.delete(state);}}
-  return{VERSION,convert,pb,anchor,modeledAnchor,pointInfo,inferredPoints,rankedEvents,bestEvent,bestStroke,resolveStroke,racePace,forItem,ensurePathway,invalidate,modelFor,fiftyProfile,raceCumulative,namedSegment,pushFirst50,RACE_MODEL};
+  /* 13 Dec 2026 (Andy: "It talks about back half fading in IM events but that's not relevant, we need to look at race
+     modelling which we have on board and comment accordingly"). How a race was split, read against John Pike's model for
+     that event (RACE_MODEL above) at the swimmer's own final time -- not first half v second half. An IM is read leg by
+     leg (fly, back, breast, free each against its own model split), so a slower breaststroke leg is the race, not a fade.
+     laps: every 50 in order (all of them). Returns null when the event has no model or a 50 is missing. */
+  const IM_LEGS=['fly','back','breast','free'];
+  function modelRead(laps,{distance,stroke,sex}={}){const D=Number(distance),st=E?.stroke?E.stroke(stroke):stroke,sx=/^f|^w/i.test(String(sex||''))?'F':'M';
+    const L=(laps||[]).map(Number);if(![100,200,400].includes(D)||L.length!==D/50||!L.every(x=>x>0))return null;
+    const prof=fiftyProfile(L.reduce((a,b)=>a+b,0),sx,D,st);if(!prof?.fifties?.length||prof.fifties.length!==L.length)return null;
+    const r2=x=>Math.round(x*100)/100,im=st==='IM';let rows;
+    if(im){const per=L.length/4;rows=IM_LEGS.map((leg,k)=>{const sp=L.slice(k*per,(k+1)*per).reduce((a,b)=>a+b,0),md=prof.fifties.slice(k*per,(k+1)*per).reduce((a,b)=>a+b,0);return{label:`${leg} leg`,split:r2(sp),model:r2(md),diff:r2(sp-md)};});}
+    else{const ord=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10]||'th');rows=L.map((x,k)=>({label:`${ord(k+1)} 50`,split:r2(x),model:r2(prof.fifties[k]),diff:r2(x-prof.fifties[k])}));}
+    const fmt=x=>x>=60?`${Math.floor(x/60)}:${(x%60).toFixed(2).padStart(5,'0')}`:x.toFixed(2);
+    let slow=null,quick=null;for(const r of rows){if(r.diff>=0.5&&(!slow||r.diff>slow.diff))slow=r;if(r.diff<=-0.5&&(!quick||r.diff<quick.diff))quick=r;}
+    // "went out 1.4 under the model, 4th 50 1.3 over (36.20 v 34.88)": the quick part only when it comes before the slow one
+    const bits=[];if(quick&&(!slow||rows.indexOf(quick)<rows.indexOf(slow)))bits.push(`${quick.label} ${Math.abs(quick.diff).toFixed(1)} under model`);
+    if(slow)bits.push(`${slow.label} ${slow.diff.toFixed(1)} over model (${fmt(slow.split)} v ${fmt(slow.model)})`);
+    const headline=bits.length?bits.join(', '):'on the race model';
+    return{distance:D,stroke:st,sex:sx,im,rows,headline,basis:'John Pike race model'};}
+  return{VERSION,convert,pb,anchor,modeledAnchor,pointInfo,inferredPoints,rankedEvents,bestEvent,bestStroke,resolveStroke,racePace,forItem,ensurePathway,invalidate,modelFor,fiftyProfile,raceCumulative,namedSegment,pushFirst50,modelRead,RACE_MODEL};
 });

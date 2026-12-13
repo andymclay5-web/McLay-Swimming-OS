@@ -213,7 +213,7 @@
       ${prepHtml(x,rk,a,r,hist,p)}<details class="rs-more"><summary>Race history, training &amp; notes</summary>${briefHtml(a,r,hist,p,bs)}</details>
       ${/🎙/.test(x.notes||'')?'<details class="rs-more"><summary>Full transcript &amp; notes</summary>':''}<div class="ba-sw-eye"><textarea data-ba-eye="notes" data-ba-race="${esc(rk)}" rows="${noteRows(x.notes)}" placeholder="What you saw">${esc(x.notes||'')}</textarea><input data-ba-eye="stroke_rate_notes" data-ba-race="${esc(rk)}" inputmode="decimal" placeholder="SR" value="${esc(x.stroke_rate_notes||'')}"><button type="button" class="ba-sw-cap" data-ba-capture="${esc(rk)}" aria-label="Capture photo, video or note">📷</button></div>${/🎙/.test(x.notes||'')?'</details>':''}
       ${(/🎙/.test(x.notes||'')||(state().commentaries||[]).some(c=>c.text&&c.heat_key===heatKey(h)))?`<button type="button" class="ba-pull" data-ba-pull="${esc(rk)}">🎙 ${x.race_report?'Rebuild':'Build'} race report from what I said</button>`:''}
-      ${summaryHtml(x)}${shareHtml(r,rk)}${x.race_report&&M.raceReport?.html?`<details class="rs-more"><summary>Splits & stroke rates</summary>${M.raceReport.html(x.race_report)}</details>`:''}
+      ${summaryHtml(x)}${shareHtml(r,rk)}${x.race_report&&M.raceReport?.html?`<details class="rs-more"><summary>Splits & stroke rates</summary>${M.raceReport.html(modelled(x.race_report,r))}</details>`:''}
       ${splitGrid(r,x,rk)}
       ${others.length?`<div class="ba-sw-others">${others.map(m=>`<span><b>${esc(m.coach||'Coach')}:</b> ${esc([m.notes,m.stroke_rate&&`SR ${m.stroke_rate}`,m.splits&&`Splits ${m.splits}`].filter(Boolean).join(' · '))}</span>`).join('')}</div>`:''}</div>`}
   function heatBox(h){const hk=heatKey(h),items=aquaRowsInHeat(h);if(!items.length)return'';const pend=(state().commentaries||[]).filter(c=>c.heat_key===hk&&c.media_id&&!c.text);
@@ -323,8 +323,12 @@
   // 5 Dec 2026 (Andy: "What I want reported on the race ... is a summary ... black and white rather than a whole page
   // long of just garbage"). The plain summary is there at once; when the phone has signal, msos-race-summary writes it up
   // properly from the same report. Its reply is only used if every number in it is one this race has.
+  // 13 Dec 2026: the race model needs the race's stroke and the swimmer's sex (deck row, else the athlete record)
+  const sexOf=r=>{const v=String(r?.sex||'');if(v)return v;try{return String((M.state?.athletes||[]).find(a=>String(a.id)===String(r?.athlete_id))?.sex||'');}catch{return'';}};
+  const modelled=(rep,r)=>M.raceReport?.withModel?M.raceReport.withModel(rep,{stroke:r?.stroke,sex:sexOf(r)}):rep;
   async function writeSummary(r,x,rep,heard,who,ev){const c=M.store?.config?.();if(!c?.supabaseUrl||(typeof navigator!=='undefined'&&navigator.onLine===false))return;
-    const race={swimmer:who,event:ev,final:rep.final!=null?M.raceReport.clock(rep.final):'',halves:rep.halves?rep.halves.map(M.raceReport.clock):null,
+    rep=modelled(rep,r);const mdl=rep.model?{basis:rep.model.basis,read_by:rep.model.im?'leg (each stroke against its own model split)':'50',headline:rep.model.headline,rows:rep.model.rows.map(m=>({part:m.label,split:M.raceReport.clock(m.split),model:M.raceReport.clock(m.model),diff:`${m.diff>=0?'+':'-'}${Math.abs(m.diff).toFixed(1)}`}))}:undefined;
+    const race={swimmer:who,event:ev,final:rep.final!=null?M.raceReport.clock(rep.final):'',halves:rep.halves&&!rep.model?.im?rep.halves.map(M.raceReport.clock):null,model:mdl,
       splits:rep.rows.map(row=>({at:row.at,split:M.raceReport.clock(row.split),total:M.raceReport.clock(row.total),calc:row.calc,rates:row.rates})),coach_said:rep.feedback,checks:rep.checks,plan:x.race_prep?.try_this?.length?x.race_prep.try_this:undefined};
     try{const res=await fetch(`${c.supabaseUrl.replace(/\/$/,'')}/functions/v1/msos-race-summary`,{method:'POST',headers:{...(M.intake?.headers?.()||{}),'Content-Type':'application/json'},body:JSON.stringify({race})}),data=await res.json().catch(()=>({}));
       if(!res.ok||data.error||!data.summary)return;if(!M.raceReport.numbersOk({summary:data.summary,pacing:data.pacing,technique:data.technique,focus:data.focus},race))return;
@@ -415,14 +419,14 @@
     st.settings.raceNotesSharedDefault='20261207';save();if(n)M.cloud?.sendSoon?.();return n;}
   function summaryHtml(x){const s=x?.race_summary;if(!s)return'';return`<div class="rs"><p class="rs-head">${esc(s.summary)}</p>${s.result||x.result_line?`<p><b>Result:</b> ${esc(s.result||x.result_line)}</p>`:''}${s.pacing?`<p>${esc(s.pacing)}</p>`:''}${(s.technique||[]).length?`<b>Seen</b><ul>${s.technique.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${(s.focus||[]).length?`<b>Work on</b><ul>${s.focus.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`}
   function applySpoken(r,x){if(!r||r.relay||!x||!M.raceReport?.make)return false;const said=saidAbout(r,x);if(!said)return false;
-    const heard=M.raceReport.collapseLoops?M.raceReport.collapseLoops(said).text:said,rep=M.raceReport.make(heard,{distance:r.distance}),prev=x.race_report;x.race_report=rep;const n=splitCount(r);
+    const heard=M.raceReport.collapseLoops?M.raceReport.collapseLoops(said).text:said,rep=M.raceReport.make(heard,{distance:r.distance,stroke:r.stroke,sex:sexOf(r)}),prev=x.race_report;x.race_report=rep;const n=splitCount(r);
     if(n){const arr=Array.isArray(x.coach_splits)?x.coach_splits.slice():[];
       // boxes the previous report filled (not typed by the coach) are refilled from this one
       for(const row of prev?.rows||[]){const i=row.at/50-1;if(!row.calc&&arr[i]===M.raceReport.clock(row.split))arr[i]=''}
       for(const row of rep.rows){const i=row.at/50-1;if(i<n&&!row.calc&&!txt(arr[i]))arr[i]=M.raceReport.clock(row.split)}
       for(let i=0;i<arr.length;i++)if(arr[i]==null)arr[i]='';x.coach_splits=arr;x.coach_splits_text=splitsText(r,arr)}
     const rates=rep.rows.flatMap(row=>row.rates);if(rates.length&&(!txt(x.stroke_rate_notes)||x.sr_from_report||(String(x.stroke_rate_notes).split('/').length>4))){const lo=Math.min(...rates),hi=Math.max(...rates);x.stroke_rate_notes=lo===hi?String(lo):`${lo}–${hi}`;x.sr_from_report=true}
-    const who=firstLast(r.athlete_name||''),ev=`${r.distance||''} ${r.stroke||''}`.trim();x.race_summary=M.raceReport.plain?.(rep,{name:who,event:ev})||null;writeSummary(r,x,rep,heard,who,ev);
+    const who=firstLast(r.athlete_name||''),ev=`${r.distance||''} ${r.stroke||''}`.trim();x.race_summary=M.raceReport.plain?.(modelled(rep,r),{name:who,event:ev})||null;writeSummary(r,x,rep,heard,who,ev);
     x.updated_at=now();return rep.rows.length>0||rep.feedback.length>0}
   function applyCommentary(races,text){try{const said=M.squadThemes?.fromSpeech?.(text,deck()?.title||'');if(said?.length)M.toast?.(`Squad theme noted: ${said.join(', ')}`)}catch{}const parts=splitBySwimmer(races,text);let n=0;for(const r of races){const said=parts.get(raceKey(r)).join(' ');if(!said)continue;const x=M.meetOpsEngine?.recordFor?.(r,true);if(!x)continue;const clean=M.raceReport?.collapseLoops?M.raceReport.collapseLoops(said).text:said;x.notes=[x.notes,`🎙 ${clean}`].filter(Boolean).join('\n');applySpoken(r,x);x.updated_at=now();n++;}return n;}
   // Recordings that lost their commentary before build v4-sat-20261205b (app closed/reloaded while the write-up was
