@@ -11,5 +11,6 @@ assert.equal(tidyOwn('  100 100 sculling'),'  100 sculling');
 assert.equal(tidyOwn('8 x 50 @ 1:00 60sR'),'8 x 50 @ 1:00');
 assert.equal(tidyOwn('8 x 50 @ 1:00 20sR'),'8 x 50 @ 1:00 20sR','a real rest stays');
 assert.equal(tidyOwn('400 Free'),'400 Free');
+assert.equal(tidyOwn("  450 (200 I'm, 100 #1, 150 fr"),'  450 (200 IM, 100 #1, 150 fr)','I\'m is IM; the open bracket is closed');
 assert.match(src,/cur\.lines\.push\(tidyOwn\(l\)\)/,'copied lines go through tidyOwn');
 console.log('OWN_COPY_TIDY_PASS');

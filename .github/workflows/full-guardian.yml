@@ -130,6 +130,7 @@ jobs:
           node tests/board-cues-20261214.cjs
           node tests/pack-pattern-lines-20261214.cjs
           node tests/own-copy-tidy-20261214.cjs
+          node tests/pack-app-line-20261214.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
