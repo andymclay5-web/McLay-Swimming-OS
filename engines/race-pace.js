@@ -78,9 +78,9 @@
     else{const ord=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10]||'th');rows=L.map((x,k)=>({label:`${ord(k+1)} 50`,split:r2(x),model:r2(prof.fifties[k]),diff:r2(x-prof.fifties[k])}));}
     const fmt=x=>x>=60?`${Math.floor(x/60)}:${(x%60).toFixed(2).padStart(5,'0')}`:x.toFixed(2);
     let slow=null,quick=null;for(const r of rows){if(r.diff>=0.5&&(!slow||r.diff>slow.diff))slow=r;if(r.diff<=-0.5&&(!quick||r.diff<quick.diff))quick=r;}
-    // "went out 1.4 under the model, 4th 50 1.3 over (36.20 v 34.88)": the quick part only when it comes before the slow one
-    const bits=[];if(quick&&(!slow||rows.indexOf(quick)<rows.indexOf(slow)))bits.push(`${quick.label} ${Math.abs(quick.diff).toFixed(1)} under model`);
-    if(slow)bits.push(`${slow.label} ${slow.diff.toFixed(1)} over model (${fmt(slow.split)} v ${fmt(slow.model)})`);
+    // "1st 50 1.4 faster than model, 4th 50 1.3 slower than model (36.20 v 34.88)": the quick part only when it comes before the slow one
+    const bits=[];if(quick&&(!slow||rows.indexOf(quick)<rows.indexOf(slow)))bits.push(`${quick.label} ${Math.abs(quick.diff).toFixed(1)} faster than model`);
+    if(slow)bits.push(`${slow.label} ${slow.diff.toFixed(1)} slower than model (${fmt(slow.split)} v ${fmt(slow.model)})`);
     const headline=bits.length?bits.join(', '):'on the race model';
     return{distance:D,stroke:st,sex:sx,im,rows,headline,basis:'John Pike race model'};}
   return{VERSION,convert,pb,anchor,modeledAnchor,pointInfo,inferredPoints,rankedEvents,bestEvent,bestStroke,resolveStroke,racePace,forItem,ensurePathway,invalidate,modelFor,fiftyProfile,raceCumulative,namedSegment,pushFirst50,modelRead,RACE_MODEL};

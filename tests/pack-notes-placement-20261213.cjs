@@ -14,6 +14,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     M.state.captures=[
       {id:'cv1',athlete_id:'tn',capture_type:'video',audience:'shared',created_at:iso(2),text_content:'• Backstroke: check your hand entry path\n• Time your rotation into the stroke\n• Work on: watch your hand entry path\n• Work on: time your rotation into stroke',note:''},
       {id:'cv2',athlete_id:'tn',capture_type:'voice',audience:'shared',created_at:iso(1),text_content:'• Hold your breath through the last two strokes\n• Keep your speed into the wall\n• Work on: breathe on your third to last',note:''},
+      {id:'cv3',athlete_id:'tn',capture_type:'video',audience:'shared',created_at:iso(3),text_content:'• Tom, focus on your hand entry in freestyle\n• Good you\'ve seen the video, keep thinking about it',note:''},
       {id:'meetobs-a',athlete_id:'tn',capture_type:'text',audience:'shared',created_at:iso(7),text_content:'2026 Jasi Christmas Cracker · E75 · 50 Backstroke · H1 L3 — Tom Note, 50 Backstroke, 30.54. · Single split. · Tempo too low · Work on: Drive legs more'},
       {id:'meetobs-b',athlete_id:'tn',capture_type:'text',audience:'shared',created_at:iso(8),text_content:'2026 Jasi Christmas Cracker · E67 · 50 Freestyle · H1 L8 — Tom Note, 50 Free, 26.28. · Good rhythm · Work on: More drive from the legs'}];
     const today=new Date().toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'});let t=Date.parse(`${today}T12:00:00Z`)+3*864e5;while(new Date(t).getUTCDay()!==1)t+=864e5;const day=new Date(t).toISOString().slice(0,10);
@@ -37,6 +38,8 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.ok(by('4 x 50 Free @100p').some(n=>/Hold your breath through the last two strokes/.test(n)),'a finish/breathing note comes back on a fast swim');
   assert.match(r.cover,/What we're working on<\/h3><ul><li>Hold your breath through the last two strokes/,'his newest training note leads the list');
   assert.ok(r.items.flatMap(i=>i.notes).length<=2,'at most two Focus lines a session');
+  assert.match(r.cover,/<li>Focus on your hand entry in freestyle <small>/,'the name at the front goes; the line with nothing to coach in it is left out');
+  assert.ok(!/seen the video/.test(r.cover),'no chatter');
   assert.deepEqual(errors,[]);
   console.log('PACK_NOTES_PLACEMENT_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
