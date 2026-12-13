@@ -4,7 +4,7 @@
 // but no zone, and a descending set gets a zone per rep (engines/dosage.js systemFrom comment has the table).
 //  - on 3:45 (about 1:15 rest for a 5:00 T400 swimmer): #1 DEV, #2 THR, #3 CL; on 3:00 the fast rep is only THR;
 //  - "8 x 50 Fins MAX @2:30" stays Speed / Max; plain "8 x 100 @1:30" stays Development; a written zone wins;
-//  - the Board shows "DEV → THR → CL (est.)", no longer MAX, and no "Rest · 225 sec" copy of the send-off;
+//  - the Board showed "DEV → THR → CL (est.)" (14 Dec: no longer shown, kept for reporting), no longer MAX, and no "Rest · 225 sec" copy of the send-off;
 //  - the whole session is on brief for Aerobic Power.
 const assert=require('node:assert/strict');
 const{chromium}=require('playwright');
@@ -51,7 +51,9 @@ POST-MAIN
     M.store.putSession(M.state,s);M.state.settings.view='board';M.state.settings.selectedSessionId=s.id;M.store.save(M.state);M.ui.renderCurrent();},SESSION);
   await p.waitForTimeout(800);
   const text=await p.evaluate(()=>document.body.innerText);
-  if(/12×200/.test(text)){assert.match(text,/DEV → THR → CL \(est\.\)/,'Board shows the per-rep zones');
+  // 14 Dec 2026 (Andy: "don't need to show the zones on descending sets, just retain for reporting"): supersedes the 5 Nov
+  // Board line -- the per-rep zones are still worked out (r.main above) for reporting, the Board no longer shows them
+  if(/12×200/.test(text)){assert.doesNotMatch(text,/\(est\.\)/,'Board does not show the estimated zones');
     assert.doesNotMatch(text,/12×200 Fr MAX/);assert.doesNotMatch(text,/Rest · 225 sec/);}
   else console.log('note: Board did not render the session in this harness; Board strings checked by unit only');
   if(r.plan?.checked)assert.equal(r.plan.matches,true,`on brief: ${JSON.stringify(r.plan)}`);

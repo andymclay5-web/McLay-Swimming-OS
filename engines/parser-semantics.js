@@ -72,7 +72,11 @@
     if(patterns.length<2||patterns.some(x=>Number(x.count)<2)||patterns.reduce((n,x)=>n+Number(x.count),0)!==Math.max(1,Number(item.reps)||1))return false;
     if(!patterns.some(x=>ZONE_WORD.test(clean(x.text)))||new Set(patterns.map(x=>clean(x.text).toLowerCase())).size<2)return false;
     const dist=Number(item.distance)||0;if(!dist||typeof P.parse!=='function')return false;
-    const children=patterns.map((pt,j)=>{const count=Number(pt.count),label=clean(pt.text),line=`${count} x ${dist} ${label}`;let sub=null;try{sub=P.parse(`MAIN SET\n${line}`).blocks?.[0]?.items?.find(x=>x.kind==='set')}catch{}
+    // 14 Dec 2026 (Andy: "the 2x25 under water max 15 isn't clear they are 15 under water max"): a breakdown written
+    // '2 - 15 underwater max' under 4 x 25 is a 15m effort inside each 25 -- '2 × 25 15m underwater max'; '2 - 25 underwater
+    // max' is the whole 25 -- '2 × 25 underwater max', not '2 × 25 - 25 underwater max'
+    const partLabel=t=>{let l=clean(t).replace(/^[-–—:]\s*/,'');const m=l.match(/^(\d{1,3}(?:\.5)?)\s*m?\b\s*(.*)$/i);if(m){const n=Number(m[1]);if(n===dist)l=m[2];else if(n>0&&n<dist)l=`${m[1]}m ${m[2]}`;}return clean(l)||clean(t);};
+    const children=patterns.map((pt,j)=>{const count=Number(pt.count),label=partLabel(pt.text),line=`${count} x ${dist} ${label}`;let sub=null;try{sub=P.parse(`MAIN SET\n${line}`).blocks?.[0]?.items?.find(x=>x.kind==='set')}catch{}
       const c=U.clone(sub&&Number(sub.reps)===count&&Number(sub.distance)===dist?sub:{...item,stroke:'',zone:''});
       c.id=U.stableId('item',item.id,'block',j,label);c.order=Number(item.order||0)+j/100;c.reps=count;c.distance=dist;c.raw=`${count} × ${dist} ${label}`;c.text=c.raw;
       if(c.restSeconds==null)c.restSeconds=item.restSeconds;if(c.cycleSeconds==null)c.cycleSeconds=item.cycleSeconds;if(!(c.equipment||[]).length)c.equipment=[...(item.equipment||[])];
