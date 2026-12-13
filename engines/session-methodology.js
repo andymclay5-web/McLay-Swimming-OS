@@ -554,6 +554,8 @@
     t=t.replace(/\s*\?+\s*$/,'');
     t=t.replace(/(\bon|@)\s*(\d{1,2})(?![:.]\d)\s+\2\s*s\s*R\b/i,'$1 $2').replace(/(\bon|@)\s*(\d{1,2})[:.](\d{2})\s+(\d{1,3})\s*s\s*R\b/i,(m,a,mm,ss,r)=>Number(mm)*60+Number(ss)===Number(r)?`${a} ${mm}:${ss}`:m);
     t=t.replace(/^(\d{2,4})\s+\1\b/,'$1');
+    // '450 (200 I'm, 100 #1, 150 fr': the keyboard's I'm is IM, and a bracket left open is closed
+    t=t.replace(/\bI['’]m\b/g,'IM');if((t.match(/\(/g)||[]).length>(t.match(/\)/g)||[]).length)t+=')';
     return lead+t;}
   function splitSections(src){const out=[];let cur=null;for(const raw of String(src||'').split('\n')){const l=raw.replace(/\s+$/,'');const h=l.match(HEAD);
       if(h){const k=h[1].toLowerCase().replace(/[\s-]+/g,' ');const sec=/^warm up/.test(k)?'WARM UP':/^pre/.test(k)?'PRE SET':/^post/.test(k)?'POST SET':/down/.test(k)?'WARM DOWN':'MAIN SET';cur={sec,lines:[]};out.push(cur);if(h[2].trim()&&!/^\(/.test(h[2].trim()))cur.lines.push(h[2].trim());continue;}
