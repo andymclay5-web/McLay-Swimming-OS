@@ -138,6 +138,7 @@ jobs:
           node tests/one-here-list-20261214.cjs
           node tests/dosage-hash1-stroke-20261214.cjs
           node tests/board-season-cue-20261215.cjs
+          node tests/rounds-label-bold-20261215.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
