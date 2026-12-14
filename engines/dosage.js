@@ -210,6 +210,8 @@
     if(Number(item?.distance)>0)return'Development';
     return'Unclassified';
   }
+  // for one swimmer, a #1 set counts as the stroke the Board gives them on it (coach pick, recent, PB)
+  function ownStroke(session,item,actual,athlete){const st=strokeFrom(actual);if(st!=='#1 Stroke'||!athlete)return st;try{const B=M.boardEngine;const own=B?.displayStroke?.(session,item,athlete)||'';const ev=E.Evidence?.stroke?.(own)||own;return['Freestyle','Backstroke','Breaststroke','Butterfly','IM'].includes(ev)?ev:st;}catch{return st}}
   function strokeFrom(item){
     const direct=E.Evidence?.stroke?.(item?.stroke||'')||txt(item?.stroke||'');
     if(['Freestyle','Backstroke','Breaststroke','Butterfly','IM'].includes(direct))return direct;
@@ -220,6 +222,10 @@
     if(/\b(?:butterfly|fly)\b/i.test(raw))return'Butterfly';
     if(/\b(?:individual medley|\bIM\b)\b/i.test(raw))return'IM';
     if(/#\s*\d\s*stroke\b/i.test(raw))return'#1 Stroke';
+    // 14 Dec 2026 (Andy: "Why's the session reporting 5k free when there's 2 number 1 components" -- '4x50 #1 build' and
+    // '20x50 kick #1 on ...' were counted as Freestyle). A #1 on the set line itself is each swimmer's #1 stroke, as the
+    // Board reads it (a following '#1 IM' / '#2 Free' line is a rep label and lives in item.pattern, not here).
+    if(/#\s*1\b/.test(raw))return'#1 Stroke';
     return'Freestyle';
   }
   // 19 Nov 2026 (Andy + Mike: "we also need to log kick, pretty much the stroke of the kick if we can, pull, drill, all
@@ -300,7 +306,7 @@
   const MAX_PER_REP=500;
   function addSet(out,session,item,athlete,state,mult=1){const before=out.rawMetres;addSetDose(out,session,item,athlete,state,mult);const m=out.rawMetres-before;if(!(m>0))return;const actual=out._lastActual||item;out._lastActual=null;/* 30 Nov 2026: '16x50 (3 hbs, 1 swim)' is 3/4 kick and 1/4 swim, not all kick */const parts=(actual.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),n=parts.reduce((a,x)=>a+Number(x.count),0);const sp=String(actual?.raw||'').match(/(?:\bas\s+|\()(\d{1,3})\s+([A-Za-z#][^/()]*?)\s*\/\s*(\d{1,3})\s*([A-Za-z#][A-Za-z#.\d ]*?)(?=\)|\s+(?:(?:reg|dev|ol|thr|cl|desc|at|e)\b|@)|$)/i),dd=Number(actual?.distance)||0;/* 30 Nov 2026 (Mike: '4 x 50 fr as 25 swim/25 kick'): half kick, half swim */if(!(parts.length>1)&&sp&&dd&&dd%(+sp[1]+ +sp[3])===0){const a=componentFrom({raw:sp[2]}),b=componentFrom({raw:sp[4]});if(a!==b){const tot=+sp[1]+ +sp[3];out.components[a].metres+=m*sp[1]/tot;out.components[b].metres+=m*sp[3]/tot;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}if(parts.length>1&&n>0){const kinds=parts.map(x=>componentFrom({raw:x.text}));if(new Set(kinds).size>1){parts.forEach((x,i)=>{out.components[kinds[i]].metres+=m*Number(x.count)/n;});}else out.components[componentFrom(actual)].metres+=m;}else out.components[componentFrom(actual)].metres+=m;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;}
   function addSetDose(out,session,item,athlete,state,mult=1){
-    const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=strokeFrom(actual);
+    const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=ownStroke(session,item,actual,athlete);
     // Bounded: per-rep classification only for a real swimmable rep count. A non-finite or absurd rep count
     // (bad data) is dosed once at the item level instead of looping without limit on the main thread.
     if(!Number.isFinite(rawReps)||reps>MAX_PER_REP){const sys=repSystem(actual,1,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;add(out,sys,stroke,dist*mult*(Number.isFinite(rawReps)?reps:1),weight);out.repCountWarnings=(out.repCountWarnings||0)+1;return;}
