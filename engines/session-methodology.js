@@ -306,6 +306,50 @@
   // already run by the time this script loads; this composes on top of it, not in place of it), rather than
   // editing board.js's own monolithic render() template.
   // ---------------------------------------------------------------------------
+  // 15 Dec 2026 (Andy: "a little bit clearer on the board ... what the actual season plan is week by week ... without taking
+  // up too much space, just a little cue" / "same with the cue for that day ... a bit more blatant" / "carry the themes of
+  // that season plan across ... the presets and the post sets around the work that's not specifically at that energy zone").
+  // Read-only from the plan the brief already uses: where the week sits in the season and its phase, the week's stroke and
+  // what's next; today's focus in full; and, on each set outside the main set, which of the plan's themes it carries.
+  const DAY=864e5,dms=d=>Date.parse(`${String(d).slice(0,10)}T12:00:00Z`);
+  function seasonCue(session,state=M.state){
+    let ctx=null,b=null;try{ctx=M.coachLoopUI?.planContext?.(session);b=brief(session,state);}catch{}
+    if(!ctx?.week||!b||b.source!=='season')return null;
+    const wk=ctx.week,ws=text(wk.week_start||wk.weekStart),sea=ctx.season||{},start=text(sea.start_date||sea.startDate),end=text(sea.end_date||sea.endDate);
+    const n=start&&ws?Math.floor((dms(ws)-dms(start))/(7*DAY))+1:0,of=start&&end?Math.ceil((dms(end)-dms(start)+DAY)/(7*DAY)):0;
+    const sq=text(wk.squad).toLowerCase(),sid=text(wk.season_plan_id||wk.seasonPlanId);
+    let weeks=[];try{weeks=(M.coachLoopUI?.weekRows?.()||[]).filter(w=>text(w.squad).toLowerCase()===sq&&(!sid||text(w.season_plan_id||w.seasonPlanId)===sid)&&text(w.week_start||w.weekStart)).sort((x,y)=>text(x.week_start||x.weekStart).localeCompare(text(y.week_start||y.weekStart)));}catch{}
+    const phase=text(wk.phase||wk.focus),i=weeks.findIndex(w=>text(w.week_start||w.weekStart)===ws);
+    let pi=0,pn=0,next=null,nextWeek=null;
+    if(i>=0){let a=i;while(a>0&&text(weeks[a-1].phase||weeks[a-1].focus)===phase)a--;let z=i;while(z<weeks.length-1&&text(weeks[z+1].phase||weeks[z+1].focus)===phase)z++;pi=i-a+1;pn=z-a+1;next=weeks[z+1]||null;nextWeek=weeks[i+1]||null;}
+    const stroke=text(b.weekStroke||wk.stroke);
+    return{week:n,of,phase,phaseWeek:pi,phaseWeeks:pn,stroke,next:next?{phase:text(next.phase||next.focus),from:text(next.week_start||next.weekStart)}:null,
+      nextStroke:nextWeek?text(nextWeek.stroke):'',weekTech:text(wk.technical_focus||ctx.technicalFocus),today:{system:text(b.system),focus:text(b.sessionFocus),technical:text(b.technical)}};}
+  const shortDay=d=>{try{return new Date(dms(d)).toLocaleDateString('en-NZ',{day:'numeric',month:'short',timeZone:'UTC'});}catch{return d;}};
+  function seasonCueHtml(c,check){if(!c)return'';
+    const where=[c.week&&c.of?`<b>Wk ${c.week} of ${c.of}</b>`:'',c.phase?`${esc(c.phase)}${c.phaseWeeks>1?` ${c.phaseWeek}/${c.phaseWeeks}`:''}`:'',c.stroke?`<b>${esc(c.stroke)} week</b>`:'',c.next?`next: ${esc(c.next.phase)} from ${esc(shortDay(c.next.from))}`:(c.nextStroke&&c.nextStroke!==c.stroke?`next week ${esc(c.nextStroke)}`:'')].filter(Boolean).join(' · ');
+    const t=c.today,focus=t.focus&&t.focus!==t.system?(t.system&&t.focus.startsWith(t.system)?t.focus.slice(t.system.length).replace(/^\s*·\s*/,''):t.focus):'';
+    const today=[`<b>${esc(t.system||t.focus||'Session')}</b>`,focus?esc(focus):'',t.technical?`<span>${esc(t.technical)}</span>`:'',check].filter(Boolean).join(' · ');
+    return`<div class="msos-plan-cue" data-msos-plan-cue><div class="msos-plan-season">📅 ${where}</div><div class="msos-plan-today"><span class="eyebrow">TODAY</span> ${today}</div></div>`;}
+  // the plan's themes, each with the words that show a set is working on it
+  const THEMES=[[/streamline/i,/streamline|\bsl\b/i,'streamline'],[/body (position|line)|posture/i,/body (position|line)|posture|head|hips?\b|hold (your )?line|neck brace/i,'body line'],
+    [/efficien|distance per stroke|\bdps\b/i,/\bdps\b|distance per stroke|stroke count|\bmsc\b|fewest strokes|efficien|long strokes?/i,'stroke length'],[/rhythm|timing|tempo/i,/rhythm|timing|tempo|stroke rate|\bsr\b/i,'rhythm'],
+    [/finish/i,/finish/i,'finishes'],[/underwater/i,/underwater|u\/w|\bsdk\b|dolphin/i,'underwater'],[/turn/i,/turns?\b|walls?\b|flip/i,'turns'],[/start|dive/i,/starts?\b|dives?\b|blocks?\b/i,'starts'],
+    [/breakout/i,/breakouts?/i,'breakouts'],[/kick/i,/kick|\bhbs\b/i,'kick'],[/pull/i,/\bpull\b|paddles/i,'pull'],[/transition/i,/transition|turns?\b/i,'transitions']];
+  const STROKE_WORDS={Freestyle:/\b(free(style)?|fr)\b/i,Backstroke:/\b(back(stroke)?|bk)\b/i,Breaststroke:/\b(breast(stroke)?|br)\b/i,Butterfly:/\b(fly|butterfly)\b/i};
+  function setThemes(c,blockText){if(!c)return[];const out=[];
+    if(STROKE_WORDS[c.stroke]){out.push({label:c.stroke,hit:STROKE_WORDS[c.stroke].test(blockText)||/\b(reverse )?im\b|medley|choice of strokes?/i.test(blockText)});}
+    /* today's own technical focus first, then the week's */for(const part of [c.today.technical,c.weekTech])for(const[want,has,label]of THEMES){if(out.length>=5)break;if(want.test(part)&&!out.some(x=>x.label===label))out.push({label,hit:has.test(blockText)});}
+    return out;}
+  SM.seasonCue=seasonCue;SM.setThemes=setThemes;
+  function decorateBlocks(host,session,c){if(!c)return;host.querySelectorAll('[data-msos-set-theme]').forEach(x=>x.remove());
+    for(const sec of host.querySelectorAll('.msos-board-block')){const code=text(sec.querySelector('header small')?.textContent).toUpperCase();if(code==='MAIN'||code==='WD')continue;
+      const b=(session.blocks||[]).find(x=>String(x.id)===sec.dataset.block);if(!b)continue;
+      const words=[b.title,...(b.items||[]).flatMap(function all(i){return[i.raw,i.text,i.stroke,...(i.cues||[]).map(x=>x?.text||x),...(i.pattern||[]).map(x=>x?.text||''),...(i.children||i.items||[]).flatMap(all)];})].filter(Boolean).join(' · ');
+      const th=setThemes(c,words);if(!th.length)continue;
+      const el=document.createElement('div');el.className='msos-set-theme';el.dataset.msosSetTheme='1';
+      el.innerHTML=`<span class="eyebrow">PLAN</span> ${th.map(t=>`<span class="${t.hit?'hit':'miss'}">${t.hit?'✓':'○'} ${esc(t.label)}</span>`).join(' ')}`;
+      sec.querySelector('header')?.insertAdjacentElement('afterend',el);}}
   function currentSession(){return M.currentSession?.()||null;}
   async function installBanner(){
     const host=document.querySelector('#boardView'),s=currentSession();
@@ -322,12 +366,14 @@
     let bf=null,bc=null;try{bf=brief(s);bc=bf&&bf.source!=='none'?planTargetCheck(s,M.state,bf):null;}catch{}
     const briefLine=!bf||bf.source==='none'?'No plan covers this session yet':`${esc(bf.sessionFocus||bf.system||'Session focus')}${bc?.checked?(bc.matches?' · ✓ on brief':' · ⚠ off brief'):''}`;let themeLine='';try{themeLine=M.squadThemes?.line?.()||''}catch{}
     /* 9 Dec 2026 (Andy: goals reinforced by the plan and key sessions): the swimmers whose goals today's main set serves */let goalsHtml='',goalsN=0;try{const GL=M.goalLinks;if(GL){goalsN=GL.inPlay(s).length;goalsHtml=GL.inPlayHtml(s,esc);}if(M.swimmerGoals&&Date.now()-(M.swimmerGoals.pulledAt||0)>10*60e3)M.swimmerGoals.pull?.().catch?.(()=>{});}catch{}
-    section.innerHTML=`<details class="msos-brief-board"><summary><span class="eyebrow">TODAY'S BRIEF</span> ${briefLine}${themeLine?` · ${esc(themeLine)}`:''}${goalsN?` · 🎯 ${goalsN} goal${goalsN===1?'':'s'} in play`:''}</summary>${briefHtml(s,M.state,{compact:true})}${goalsHtml}<p class="muted">${esc(sum.dosageLine)}</p></details>${pending?`<div class="context-note msos-pending-methodology"><b>⚑ Flagged for review:</b> ${esc(pending.reasons.join('; '))}${owner?'':' Only Andy can mark this reviewed.'}</div>${owner?'<div class="hub-actions"><button type="button" data-methodology-reviewed>Mark reviewed</button></div>':''}`:(s.methodologyVerdict?.approved?'<div class="context-note ok">✓ Evidence check: this session\'s individual modifications preserve the intended stimulus.</div>':'')}`;
+    let cue=null;try{cue=seasonCue(s);}catch{}const cueHtml=seasonCueHtml(cue,bc?.checked?(bc.matches?'✓ on brief':'⚠ off brief'):'');
+    section.innerHTML=`${cueHtml}<details class="msos-brief-board"><summary><span class="eyebrow">${cue?'FULL BRIEF':"TODAY'S BRIEF"}</span> ${cue?'':briefLine}${themeLine?` · ${esc(themeLine)}`:''}${goalsN?` · 🎯 ${goalsN} goal${goalsN===1?'':'s'} in play`:''}</summary>${briefHtml(s,M.state,{compact:true})}${goalsHtml}<p class="muted">${esc(sum.dosageLine)}</p></details>${pending?`<div class="context-note msos-pending-methodology"><b>⚑ Flagged for review:</b> ${esc(pending.reasons.join('; '))}${owner?'':' Only Andy can mark this reviewed.'}</div>${owner?'<div class="hub-actions"><button type="button" data-methodology-reviewed>Mark reviewed</button></div>':''}`:(s.methodologyVerdict?.approved?'<div class="context-note ok">✓ Evidence check: this session\'s individual modifications preserve the intended stimulus.</div>':'')}`;
     // Two renders in quick succession both awaited fetchOpenReview above, then both inserted a banner (Andy's
     // Board showed TODAY'S BRIEF twice, 11 Oct). Clear again right before inserting so only the latest stays.
     host.querySelectorAll('[data-methodology-banner]').forEach(x=>x.remove());if(currentSession()?.id!==s.id)return;
     const anchor=host.querySelector('.board-hero,.session-card,.board-header,.v4-block-nav')||host.firstElementChild;
     if(anchor)anchor.insertAdjacentElement(anchor.classList?.contains('v4-block-nav')?'beforebegin':'afterend',section);else host.prepend(section);
+    try{decorateBlocks(host,s,cue);}catch{}
     section.querySelector('[data-methodology-reviewed]')?.addEventListener('click',async()=>{await markReviewed(s,pending.alertId||null);UI.renderBoard?.();});
   }
   SM.refreshBanner=()=>{if((M.state?.settings?.view||'board')==='board')installBanner();};
