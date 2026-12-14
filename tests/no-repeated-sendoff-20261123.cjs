@@ -22,7 +22,9 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     const f=await M.tvLink.buildFrame();const all=f.blocks[0].rows.filter(x=>x.k==='set').map(x=>({work:x.work,targets:x.targets||null}));const rows=all.slice(0,2),hash=all[2],strokes=Object.fromEntries(['mr','zac','el'].map(id=>[id,M.boardEngine.displayStroke(s,s.blocks[0].items[2],M.state.athletes.find(a=>a.id===id))]));
     M.nav.show('board');M.ui.renderCurrent();
     return{rows,hash,strokes};});
-  let r=null;for(let k=0;k<3&&!r;k++){try{r=await setup()}catch(e){if(!/context was destroyed|navigation/i.test(String(e.message)))throw e;await p.waitForFunction(()=>window.MSOS4?.storageEngine?.ready&&window.MSOS4?.tvLink?.buildFrame,{timeout:30000});await p.waitForTimeout(1500)}}
+  // 15 Dec 2026: CI kept losing all three tries to the start-up reloads ('Cannot set properties of null (setting \'cards\')'); wait out the navigation each time and allow more tries
+  let r=null;for(let k=0;k<6&&!r;k++){try{r=await setup()}catch(e){if(!/context was destroyed|navigation/i.test(String(e.message)))throw e;try{await p.waitForLoadState('load',{timeout:15000});}catch{}await p.waitForFunction(()=>window.MSOS4?.storageEngine?.ready&&window.MSOS4?.tvLink?.buildFrame&&window.MSOS4?.boardStateEngine?.fillPanel,{timeout:30000});await p.waitForTimeout(2500)}}
+  assert.ok(r,'setup ran (page kept reloading)');
   const cards=[];for(let i=0;i<2;i++){const btn=p.locator('#boardView [data-msos-times]').nth(i);await btn.click();await p.waitForSelector('#boardView .msos-target-card',{timeout:8000});cards.push((await p.locator('#boardView .msos-target-panel').first().innerText()).replace(/\s+/g,' ').trim());await btn.click();await p.waitForTimeout(300)}r.cards=cards;
   assert.equal(r.rows.length,2,JSON.stringify(r.rows));
   // 23 Nov 2026 (Andy: "we should be picking up their strokes if we've got them for number one and showing that")
