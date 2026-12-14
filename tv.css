@@ -178,7 +178,8 @@ body.tv-light .sb-bar{background:#00616E}
 .tv-all .tv-row,.tv-all .tv-cue,.tv-all .tv-mod,.tv-all .tv-round-label{break-inside:avoid}
 .tv-all .tv-block.tv-now .tv-block-head{box-shadow:inset .25em 0 0 #3DD6D0}
 /* keep-awake clip: playing, out of sight */
-.tv-keepawake{position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1}
+/* 15 Dec 2026 (Andy: the Fire Stick screensaver still came on): a 2px clip can count as off screen and be paused, so it is a real, still faint, 64x36 box */
+.tv-keepawake{position:fixed;right:0;bottom:0;width:64px;height:36px;opacity:.03;pointer-events:none;z-index:1;background:#000}
 .tv-clock{position:fixed;right:.6vw;bottom:.4vh;font:600 1.6vmin/1 Inter,system-ui,sans-serif;opacity:.45;pointer-events:none;z-index:5}
 .tv-all .tv-block-head{font-size:.6em;flex-wrap:nowrap}
 .tv-all .tv-block-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

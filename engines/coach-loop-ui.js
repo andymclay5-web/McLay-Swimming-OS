@@ -73,7 +73,7 @@
       linkStatus:season&&week?'season+week':week?'week':season?'season':'none'
     };
   }
-  L.planContext=planContext;
+  L.planContext=planContext;L.weekRows=()=>weekRows();
   if(M.correct)M.correct.planContext=planContext;
 
   // ---------------------------------------------------------------------------
