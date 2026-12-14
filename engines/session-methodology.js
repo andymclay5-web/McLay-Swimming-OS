@@ -332,20 +332,21 @@
     const today=[`<b>${esc(t.system||t.focus||'Session')}</b>`,focus?esc(focus):'',t.technical?`<span>${esc(t.technical)}</span>`:'',check].filter(Boolean).join(' · ');
     return`<div class="msos-plan-cue" data-msos-plan-cue><div class="msos-plan-season">📅 ${where}</div><div class="msos-plan-today"><span class="eyebrow">TODAY</span> ${today}</div></div>`;}
   // the plan's themes, each with the words that show a set is working on it
-  const THEMES=[[/streamline/i,/streamline|\bsl\b/i,'streamline'],[/body (position|line)|posture/i,/body (position|line)|posture|head|hips?\b|hold (your )?line|neck brace/i,'body line'],
-    [/efficien|distance per stroke|\bdps\b/i,/\bdps\b|distance per stroke|stroke count|\bmsc\b|fewest strokes|efficien|long strokes?/i,'stroke length'],[/rhythm|timing|tempo/i,/rhythm|timing|tempo|stroke rate|\bsr\b/i,'rhythm'],
-    [/finish/i,/finish/i,'finishes'],[/underwater/i,/underwater|u\/w|\bsdk\b|dolphin/i,'underwater'],[/turn/i,/turns?\b|walls?\b|flip/i,'turns'],[/start|dive/i,/starts?\b|dives?\b|blocks?\b/i,'starts'],
+  const THEMES=[[/streamline/i,/streamline|\bsl\b|push.?offs?|glide/i,'streamline'],[/body (position|line)|posture/i,/body (position|line)|posture|head|hips?\b|hold (your )?line|neck brace/i,'body line'],
+    [/efficien|distance per stroke|\bdps\b/i,/\bdps\b|distance per stroke|stroke counts?|counting strokes|\bmsc\b|minimum strokes?|fewest strokes|efficien|long(est)? strokes?|catch.?up|glide/i,'stroke length'],[/rhythm|timing|tempo/i,/rhythm|timing|tempo|stroke rate|\bsr\b|\btt\b|breath(ing)? pattern|\b[357]\s*hr?\b|bilateral/i,'rhythm'],
+    [/finish/i,/finish/i,'finishes'],[/underwater/i,/underwater|u\/w|\buw\b|\bsdk\b|dolphin|\b1[05]\s*m\b/i,'underwater'],[/turn/i,/turns?\b|walls?\b|flip/i,'turns'],[/start|dive/i,/starts?\b|dives?\b|blocks?\b/i,'starts'],
     [/breakout/i,/breakouts?/i,'breakouts'],[/kick/i,/kick|\bhbs\b/i,'kick'],[/pull/i,/\bpull\b|paddles/i,'pull'],[/transition/i,/transition|turns?\b/i,'transitions']];
-  const STROKE_WORDS={Freestyle:/\b(free(style)?|fr)\b/i,Backstroke:/\b(back(stroke)?|bk)\b/i,Breaststroke:/\b(breast(stroke)?|br)\b/i,Butterfly:/\b(fly|butterfly)\b/i};
+  const STROKE_WORDS={Freestyle:/\b(free(style)?|fr|fs)\b/i,Backstroke:/\b(back(stroke)?|bk)\b/i,Breaststroke:/\b(breast(stroke)?|brst|br)\b/i,Butterfly:/\b(fly|butterfly)\b/i};
   function setThemes(c,blockText){if(!c)return[];const out=[];
     if(STROKE_WORDS[c.stroke]){out.push({label:c.stroke,hit:STROKE_WORDS[c.stroke].test(blockText)||/\b(reverse )?im\b|medley|choice of strokes?/i.test(blockText)});}
-    /* today's own technical focus first, then the week's */for(const part of [c.today.technical,c.weekTech])for(const[want,has,label]of THEMES){if(out.length>=5)break;if(want.test(part)&&!out.some(x=>x.label===label))out.push({label,hit:has.test(blockText)});}
+    /* today's own technical focus first, then the week's */for(const part of [c.today.technical,c.weekTech])for(const[want,has,label]of THEMES){if(out.length>=6)break;if(want.test(part)&&!out.some(x=>x.label===label))out.push({label,hit:has.test(blockText)});}
     return out;}
   SM.seasonCue=seasonCue;SM.setThemes=setThemes;
   function decorateBlocks(host,session,c){if(!c)return;host.querySelectorAll('[data-msos-set-theme]').forEach(x=>x.remove());
     for(const sec of host.querySelectorAll('.msos-board-block')){const code=text(sec.querySelector('header small')?.textContent).toUpperCase();if(code==='MAIN'||code==='WD')continue;
       const b=(session.blocks||[]).find(x=>String(x.id)===sec.dataset.block);if(!b)continue;
-      const words=[b.title,...(b.items||[]).flatMap(function all(i){return[i.raw,i.text,i.stroke,...(i.cues||[]).map(x=>x?.text||x),...(i.pattern||[]).map(x=>x?.text||''),...(i.children||i.items||[]).flatMap(all)];})].filter(Boolean).join(' · ');
+      /* 15 Dec 2026 (Andy: '25 #1 max / 75 bk msc' under '8x100 Fins' showed no Backstroke or stroke length): read every word the set holds -- breakdowns (composition), patterns, cues, children -- not only its first line */
+      const words=(function all(v,d=0){if(v==null||d>8)return'';if(typeof v==='string')return v;if(Array.isArray(v))return v.map(x=>all(x,d+1)).join(' · ');if(typeof v==='object')return Object.entries(v).filter(([k])=>!/^(id|order|kind|type)$/.test(k)).map(([,x])=>all(x,d+1)).join(' · ');return'';})({title:b.title,items:b.items});
       const th=setThemes(c,words);if(!th.length)continue;
       const el=document.createElement('div');el.className='msos-set-theme';el.dataset.msosSetTheme='1';
       el.innerHTML=`<span class="eyebrow">PLAN</span> ${th.map(t=>`<span class="${t.hit?'hit':'miss'}">${t.hit?'✓':'○'} ${esc(t.label)}</span>`).join(' ')}`;

@@ -150,4 +150,4 @@
 .hp-details input,.hp-details select{font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid #9fbecb}
 /* 15 Dec 2026: season plan cue on the Board -- where the week sits, today's focus, and the plan's themes on sets outside the main set */
 .msos-plan-cue{display:grid;gap:3px;margin:0 0 6px}.msos-plan-season{font-size:.85em;opacity:.85}.msos-plan-today{font-size:1em;line-height:1.35}.msos-plan-today span:not(.eyebrow){opacity:.8}.msos-plan-today .eyebrow{margin-right:6px}
-.msos-set-theme{font-size:.78em;margin:2px 0 6px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.msos-set-theme .hit{color:var(--ok,#2e7d32);font-weight:600}.msos-set-theme .miss{opacity:.55}.msos-set-theme .eyebrow{margin-right:2px}
+.msos-set-theme{font-size:.78rem;margin:0;padding:5px 14px 6px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.msos-set-theme .hit{color:var(--ok,#2e7d32);font-weight:600}.msos-set-theme .miss{opacity:.55}.msos-set-theme .eyebrow{margin-right:2px}
