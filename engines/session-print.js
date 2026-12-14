@@ -149,6 +149,10 @@
     .replace(/\bdesc\b/gi,'descend (faster each one)').replace(/(\d+)\s*s\s*R\b/gi,'$1 sec rest').replace(/\bfr\b/gi,'free').replace(/\bbk\b/gi,'back').replace(/\bbr\b/gi,'breast')
     .replace(/@\s*(\d{2,3})\s*p\b/gi,'at $1 race pace').replace(/(^|\s)#1(?=\s|$)/g,'$1best stroke');}
   const plainPurpose=p=>text(p).replace(/Aerobic \+ Anaerobic Capacity/g,'Steady swimming + top speed').replace(/\bAnaerobic Capacity\b/g,'Top speed').replace(/\bAnaerobic Power\b/g,'Race pace').replace(/\bAerobic Power\b/g,'Hard steady swimming').replace(/\bAerobic Capacity\b/g,'Steady swimming').replace(/#1 stroke\b/g,'your best stroke');
+  // 14 Dec 2026 (Andy: "do I have to put first name in brackets to trigger the actual swimmer's first name"): a message he writes
+  // gets the swimmer's name wherever it says (first name), [first name], {first}, (name) or (swimmer's name)
+  function fillName(t,a,first){if(!t)return t;return String(t).replace(/[([{]\s*first(?:\s*name)?\s*[)\]}]/gi,first).replace(/[([{]\s*(?:swimmer'?s\s*)?(?:full\s*)?name\s*[)\]}]/gi,text(a?.full_name)||first);}
+  P.fillName=fillName;
   P.plainLabel=plainLabel;P.plainZoneLine=plainZoneLine;
   function swimmerPage(a,s,v){
     // v = swimmer-invite-bn.js safeSession(a,s): this swimmer's own version (null = no individual version).
@@ -409,7 +413,7 @@ ${blocks.map(b=>`<tr><td colspan="2" style="padding:10px 14px 2px"><table role="
   P.emailFor=async(a,{from,to,squads,intro='',heading='Holiday training'}={})=>{await loadAppSet();await ensureRaces(a);for(const k of [...statMemo.keys()])if(k.startsWith(`${a?.id||''}|`))statMemo.delete(k);weekPlaced.delete(a?.id||'');
     const X=M.swimmerInviteBN||null,project=X?.safeSession||null,list=sessionsFor(a,from,to,squads);if(!list.length)return null;
     const parts=[];let metres=0;for(const s of list){await yieldTurn();let v=null;try{v=project?project(a,s):null}catch{}if(!v)noVersionPage(a,s,X);metres+=Number(v?.metres||total(s))||0;parts.push(emailSession(a,s,v));}
-    const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
+    const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';intro=fillName(intro,a,first);
     const html=`<!doctype html><html><body style="margin:0;padding:0;background:#EEF3F7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3F7"><tr><td align="center" style="padding:16px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:18px;${E.font}">
 <tr><td style="background:${E.navy};padding:22px 20px;border-radius:18px 18px 0 0"><div style="font-size:12px;color:#9FB3C8">${esc(`${dayShort(from)} – ${dayShort(to)}`)}</div><div style="font-size:26px;font-weight:bold;color:#EAF2F8">${esc(heading)}</div><div style="font-size:15px;font-weight:bold;color:#BFD3E4">${esc(a.full_name||'')}</div><div style="margin-top:10px;font-size:13px;color:#9FB3C8"><span style="font-size:20px;font-weight:bold;color:${E.aqua}">${list.length}</span> sessions &nbsp;·&nbsp; <span style="font-size:20px;font-weight:bold;color:${E.aqua}">${num(metres)}</span> metres</div></td></tr>
 <tr><td style="padding:18px 20px 4px;font-size:15px;line-height:1.5;color:#0F2033">${intro?esc(intro).replace(/\n/g,'<br>'):`Hi ${esc(first)}, here's your programme. Each session is your own version.`}</td></tr>
@@ -514,7 +518,7 @@ ${(()=>{const f=swimmerFocus(a);if(!f.events.length&&!f.working.length&&!f.notes
     return{rep,focus,goal};}
   P.reportFor=reportFor;
   const pct=(x)=>Math.max(2,Math.min(100,Number(x)||0));
-  function reportPage(a,r,{from,to,heading,intro}){const rep=r.rep,t=rep.training,f=r.focus;const races=rep.racing.races,bests=races.filter(x=>x.best);
+  function reportPage(a,r,{from,to,heading,intro}){intro=fillName(intro,a,text(a.preferred_name)||text(a.full_name).split(' ')[0]||'');const rep=r.rep,t=rep.training,f=r.focus;const races=rep.racing.races,bests=races.filter(x=>x.best);
     const attended=t.missed?`<div><strong>${t.sessions}/${t.sessions+t.missed}</strong><span>sessions attended</span></div>`:`<div><strong>${t.sessions}</strong><span>sessions</span></div>`;
     return`<article class="sp-pg sp-cover sp-report"><header class="sp-hero sp-hero-cover"><span class="sp-ava">${esc(initials(a.full_name))}</span><div class="sp-hero-main"><small>${esc(`${dayShort(from)} – ${dayShort(to)}`)}</small><h1>${esc(heading)}</h1><p class="sp-pg-who">${esc(a.full_name||'')}${a.squad?` · ${esc(a.squad)}`:''}</p></div></header>
 <div class="sp-stats">${attended}<div><strong>${(t.metres/1000).toFixed(1)}</strong><span>km swum</span></div><div><strong>${races.length}</strong><span>races</span></div><div><strong>${bests.length}</strong><span>new PBs</span></div></div>`+`${intro?`<p class="sp-rp-intro">${esc(intro).replace(/\n/g,'<br>')}</p>`:''}${rep.story.length?`<div class="sp-rp-story">${rep.story.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
@@ -528,7 +532,7 @@ ${f.working.length||f.notes.length?`<section class="sp-focus"><h3>What we're wor
 <p class="sp-rp-quiet sp-rp-foot">Built by McLay Swimming from the Roll, sessions, results, test sets and coaching notes. Times are official or coach-recorded; nothing is estimated.</p></article>`;}
   P.reportPackHtml=async({from,to,athleteIds,heading='Swimmer report',intro='',onProgress})=>{const ids=new Set((athleteIds||[]).map(String));const ath=(M.state?.athletes||[]).filter(a=>ids.has(String(a.id)));const out=[];let n=0;
     for(const a of ath){await yieldTurn();const r=reportFor(a,{from,to});if(!r)continue;out.push(reportPage(a,r,{from,to,heading,intro}));n++;try{onProgress?.({done:n,total:ath.length,name:a.full_name||''})}catch{}}return out.join('');};
-  P.reportEmailFor=(a,{from,to,heading='Swimmer report',intro=''}={})=>{const r=reportFor(a,{from,to});if(!r)return null;const rep=r.rep,t=rep.training,f=r.focus,races=rep.racing.races;const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';
+  P.reportEmailFor=(a,{from,to,heading='Swimmer report',intro=''}={})=>{const r=reportFor(a,{from,to});if(!r)return null;const rep=r.rep,t=rep.training,f=r.focus,races=rep.racing.races;const first=text(a.preferred_name)||text(a.full_name).split(' ')[0]||'';intro=fillName(intro,a,first);
     const row=(k,v)=>`<tr><td style="padding:6px 0;color:${E.quiet};font-size:13px">${k}</td><td style="padding:6px 0;text-align:right;font-size:14px;color:#0F2033">${v}</td></tr>`;
     const box=(title,inner)=>`<tr><td style="padding:8px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${E.line};border-radius:14px"><tr><td style="padding:12px 14px"><div style="font-size:13px;font-weight:bold;color:${E.warm};margin-bottom:6px">${title}</div>${inner}</td></tr></table></td></tr>`;
     const html=`<!doctype html><html><body style="margin:0;padding:0;background:#EEF3F7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3F7"><tr><td align="center" style="padding:16px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:18px;${E.font}">
