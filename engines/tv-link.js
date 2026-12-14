@@ -111,6 +111,20 @@
     const c=o.capture||{};const out={...base,kind:c.type==='note'||(!c.media_id&&!c.media_path)?'note':c.type,who:text(c.who),text:text(c.text)};
     if(out.kind!=='note'){const live=(M.state.captures||[]).find(x=>x.id===c.id);/* 12 Dec 2026: while the clip's upright TV copy is on its way, the TV waits for it instead of playing the big original (sideways on the TV) */const tvComing=out.kind==='video'&&!live?.tv_media_path&&(M.state.pending||[]).some(x=>x.table==='media'&&x.record?.capture_id===c.id&&x.record?.tv&&!x.record?.tv_failed);const path=tvComing?'':(live?.tv_media_path||live?.media_path||c.media_path);/* 8 Dec 2026: the TV plays the small upright copy; coaches and swimmers get the full-quality clip */if(path){try{out.url=await signedUrl(path);if(out.url&&live?.media_shrunk_from&&live?.media_uploaded_at)out.url+=`${out.url.includes('?')?'&':'?'}tv=${encodeURIComponent(live.media_uploaded_at)}`;/* 23 Nov 2026: the smaller copy replaces the full-size one at the same place; a new link makes the TV fetch it */}catch{}}if(!out.url)out.waiting=true;}
     return out;}
+  // 14 Dec 2026 (Andy: "Can we add a tv setting to just display times for each set"). Times only: every set that has
+  // a target keeps its work line and each swimmer's time (modified swimmers beside their own work); cue lines, coaching
+  // words and sets with no times are left off -- on WHOLE as well as on a set. Set on the phone (Pool TV controls); the
+  // session itself is untouched.
+  const timesOnly=()=>!!M.state.settings?.tvTimesOnly;
+  function timesOnlyRows(rows){const out=[];for(const r of rows||[]){if(r.k==='cue')continue;
+      if(r.k==='rounds'){const inner=timesOnlyRows(r.rows);if(inner.length)out.push({...r,rows:inner});continue;}
+      const mods=(r.mods||[]).map(m=>({work:m.work,people:(m.people||[]).filter(p=>p.t)})).filter(m=>m.people.length);
+      if(!(r.targets||[]).length&&!mods.length)continue;out.push({k:r.k,id:r.id,work:r.work,...(r.targets?.length?{targets:r.targets}:{}),...(mods.length?{mods}:{})});}
+    return out;}
+  function timesOnlyFrame(frame){frame.timesOnly=true;frame.blocks=(frame.blocks||[]).map(b=>({...b,rows:timesOnlyRows(b.rows)})).filter(b=>b.rows.length||b.active&&frame.mode==='set');
+    if(!frame.blocks.length||frame.mode==='set'&&!frame.blocks[0].rows.length){frame.empty=frame.mode==='set'?'No target times for this set':'No target times in this session yet';}}
+  L.timesOnlyRows=timesOnlyRows;
+  L.setTimesOnly=on=>{M.state.settings=M.state.settings||{};M.state.settings.tvTimesOnly=!!on;M.store?.save?.(M.state);try{publish({force:true});}catch{}return!!on;};
   async function buildFrame(){const session=M.currentSession?.();const frame={v:1,at:new Date().toISOString(),mode:boardMode()};
     if(!session){frame.tvv=TV_PAGE;frame.empty='No session selected on the coach\'s phone.';if(!slotSupported)frame.overlay=await overlayFrame(null,null);return frame;}
     frame.tvv=TV_PAGE;
@@ -118,7 +132,8 @@
     const id=session.identity||{},finished=session.finish,active=activeBlock(session);
     frame.session={title:text(id.title||`${id.dayPart||''} · ${(id.squads||[]).join(' + ')}`)||'Session',date:id.date||'',distance:Number(finished?.actualDistance)||B().sessionDistance(session),finished:!!finished,swimmers:pool.length};
     if(frame.mode==='set'&&active){frame.blocks=[await blockFrame(session,active,ctx,true,true)];frame.nav=(B().workBlocks?B().workBlocks(session):(session.blocks||[])).map(b=>({code:B().blockCode(b),active:b.id===active.id}));frame.live=liveRows(session);}
-    else{frame.mode='whole';frame.blocks=[];for(const b of (B().workBlocks?B().workBlocks(session):(session.blocks||[])))frame.blocks.push(await blockFrame(session,b,ctx,false,b.id===active?.id));}
+    else{frame.mode='whole';frame.blocks=[];for(const b of (B().workBlocks?B().workBlocks(session):(session.blocks||[])))frame.blocks.push(await blockFrame(session,b,ctx,timesOnly(),b.id===active?.id));}
+    if(timesOnly())timesOnlyFrame(frame);
     if(!slotSupported)frame.overlay=await overlayFrame(session,ctx);
     return frame;}
   L.buildFrame=buildFrame;
@@ -129,14 +144,14 @@
     const cap=o?.capture?.id?(M.state.captures||[]).find(c=>c.id===o.capture.id)?.tv_media_path||(M.state.captures||[]).find(c=>c.id===o.capture.id)?.media_path||'':'';
     return JSON.stringify([session?.id||'',session?.currentSource?.hash||'',blocks.length,hash(blocks),boardMode(),session?activeBlock(session)?.id:'',present().map(a=>a.id).sort(),modified().map(a=>a.id).sort(),
       (M.state.adaptationOverrides||[]).filter(r=>r?.sessionId===session?.id).map(r=>[r.id,r.active,r.updatedAt||'',JSON.stringify(r.patch||{})]),
-      (M.state.adaptationProfiles||M.state.adaptations||[]).length,slotSupported?'':o?.id||'',slotSupported?'':o?.mode||'',slotSupported?'':o?.swimmer?.page||'',(M.state.captures||[]).length,cap,evidenceRev(),(M.state.timedSets||[]).filter(x=>x.session_id===session?.id).length,!!session?.finish]);}
+      (M.state.adaptationProfiles||M.state.adaptations||[]).length,slotSupported?'':o?.id||'',slotSupported?'':o?.mode||'',slotSupported?'':o?.swimmer?.page||'',(M.state.captures||[]).length,cap,evidenceRev(),(M.state.timedSets||[]).filter(x=>x.session_id===session?.id).length,!!session?.finish,timesOnly()]);}
   function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;}
   L.signature=signature;
 
   // ---------- publishing ----------
   let lastSig='',lastSent=0,busy=false,timer=0,take=false,lastFrame=null;
   // The TV page checks this and reloads itself when the phone expects a newer TV page (TVs cache pages hard).
-  const TV_PAGE='20261123c';
+  const TV_PAGE='20261214t';
   async function publish({force=false}={}){const c=control();if(!c?.screenId||!isCoach()||!signedIn()||busy)return null;if(status.state==='taken'&&!take)return null;
     const sig=signature();if(!force&&sig===lastSig&&Date.now()-lastSent<HEARTBEAT_MS)return null;
     busy=true;try{const frame=await buildFrame();
@@ -188,13 +203,15 @@
       return`<div class="tv-screen-row ${isMine?'mine':''}"><span><b>${esc(s.label||'Pool TV')}</b><small>${esc(ago(s.last_seen_at))}${lead?` · shows the same as ${esc(lead.label||'Pool TV')}`:isMine?(st.state==='taken'?` · ${esc(st.controller)} has it`:st.state==='error'?` · ${esc(st.error)}`:' · this phone drives it'):other?` · ${esc(other)} drives it`:''}</small></span><span class="tv-cap-acts">${drive}<button type="button" class="danger" data-tv-revoke="${esc(s.id)}">Disconnect</button></span>
         <div class="tv-look"><button type="button" data-tv-theme="${esc(s.id)}" data-v="${dark?'light':'deep'}" title="Change the TV's look">${dark?'◑ Dark (Deep Water)':'◐ White, black writing'}</button><span class="tv-size"><button type="button" data-tv-size="${esc(s.id)}" data-v="${size-1}" ${size<=-2?'disabled':''} aria-label="Smaller text">A−</button><small>Text ${size>0?'+'+size:size}</small><button type="button" data-tv-size="${esc(s.id)}" data-v="${size+1}" ${size>=3?'disabled':''} aria-label="Bigger text">A+</button></span>${shows}</div></div>`;}).join('');
     const takenLine=st.state==='taken'&&mine?`<div class="check-card warn"><b>${esc(st.controller||'Another coach')}</b> is driving the TV. <button type="button" data-tv-take="${esc(mine)}" data-tv-take-label="">Take over the whole screen</button></div>`:'';
-    el.innerHTML=`<section class="tv-link-panel"><h3>Pool TV</h3>${takenLine}${rows||''}<p class="muted">The TV follows your Board: <b>WHOLE</b> turns through the blocks one at a time; a <b>set</b> shows that block with every swimmer's target, modified swimmers on the right. The writing is as big as each screen allows — use <b>A−/A+</b> if it's too big or small from the far end.</p>${list.length?`<details><summary>Add another TV (a second screen)</summary><p class="muted">On the second TV open the same address. It shows a code — type it here. It will show the same as ${esc((list.find(x=>!x.follows)||list[0]).label||'Pool TV')}; change that with <b>Shows</b> above.</p>${pairForm}</details>`:pairForm}</section>`;
+    const timesRow=list.length?`<label class="tv-times-only"><input type="checkbox" data-tv-times-only ${timesOnly()?'checked':''}> <b>Times only</b> <small>each set with every swimmer's time — no cues, no sets without times</small></label>`:'';
+    el.innerHTML=`<section class="tv-link-panel"><h3>Pool TV</h3>${takenLine}${rows||''}${timesRow}<p class="muted">The TV follows your Board: <b>WHOLE</b> turns through the blocks one at a time; a <b>set</b> shows that block with every swimmer's target, modified swimmers on the right. The writing is as big as each screen allows — use <b>A−/A+</b> if it's too big or small from the far end.</p>${list.length?`<details><summary>Add another TV (a second screen)</summary><p class="muted">On the second TV open the same address. It shows a code — type it here. It will show the same as ${esc((list.find(x=>!x.follows)||list[0]).label||'Pool TV')}; change that with <b>Shows</b> above.</p>${pairForm}</details>`:pairForm}</section>`;
     bindPair(el,reopen);
     el.querySelectorAll('[data-tv-take]').forEach(b=>b.onclick=async()=>{b.disabled=true;await L.takeControl({id:b.dataset.tvTake,label:b.dataset.tvTakeLabel});M.toast?.('This phone is driving the TV');reopen?.();});
     el.querySelector('[data-tv-stop]')?.addEventListener('click',()=>{L.stopControl();M.toast?.('This phone stopped driving the TV');reopen?.();});
     const look=async(id,patch,btn)=>{if(btn)btn.disabled=true;try{await L.setScreen(id,patch);}catch(e){M.toast?.(e.message);}L.fillPanel(el,reopen);};
     el.querySelectorAll('[data-tv-theme]').forEach(b=>b.onclick=()=>look(b.dataset.tvTheme,{theme:b.dataset.v},b));
     el.querySelectorAll('[data-tv-size]').forEach(b=>b.onclick=()=>look(b.dataset.tvSize,{size:Number(b.dataset.v)},b));
+    el.querySelector('[data-tv-times-only]')?.addEventListener('change',e=>{L.setTimesOnly(e.currentTarget.checked);M.toast?.(e.currentTarget.checked?'TV: times only':'TV: full sets');});
     el.querySelectorAll('[data-tv-follow]').forEach(x=>x.onchange=()=>look(x.dataset.tvFollow,{follows:x.value}));
     el.querySelectorAll('[data-tv-revoke]').forEach(b=>b.onclick=async()=>{if(!confirm('Disconnect this TV? It will show a new code until it is connected again.'))return;try{await L.revoke(b.dataset.tvRevoke);M.toast?.('TV disconnected');}catch(e){M.toast?.(e.message);}reopen?.();});};
   function bindPair(el,reopen){const btn=el.querySelector('[data-tv-pair]');if(!btn)return;btn.onclick=async()=>{const out=el.querySelector('[data-tv-pair-status]');btn.disabled=true;out.textContent='Connecting…';

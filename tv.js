@@ -8,7 +8,7 @@
   const root=document.getElementById('tv'),ovl=document.getElementById('tvOverlay'),statusEl=document.getElementById('tvStatus');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const POLL_MS=g.MSOS_TV_POLL_MS||1500;
-  const TV_VERSION='20261123c';
+  const TV_VERSION='20261214t';
   const TV=g.MSOS_TV={rev:0,frame:null,state:'starting',version:TV_VERSION};
   // TVs keep old copies of pages. When the phone expects a newer TV page, reload once to fetch it.
   function maybeUpdate(f){const want=String(f?.tvv||'');if(!want||want<=TV_VERSION)return false;let tried='';try{tried=sessionStorage.getItem('msos-tv-upd')||'';}catch{}if(tried===want)return false;
@@ -66,7 +66,7 @@
   function biggest(html,lo,hi){if(tryAt(html,hi))return hi;if(!tryAt(html,lo))return 0;for(let i=0;i<7;i++){const mid=(lo+hi)/2;if(tryAt(html,mid))lo=mid;else hi=mid;}return Math.floor(lo*2)/2;}
   // a block's pages: [{list,px}] -- one page when it fits at the minimum size, otherwise as many as it needs
   const layoutCache=new Map();
-  function blockPages(f,b){const set=f.mode==='set',all=units(b,set,set?f.live:null),{min,max}=sizes();
+  function blockPages(f,b){const set=f.mode==='set',all=units(b,set||!!f.timesOnly,set?f.live:null),{min,max}=sizes();
     const key=JSON.stringify([g.innerWidth,g.innerHeight,DISPLAY,document.body.classList.contains('tv-has-side'),f.session&&f.session.title,f.session&&f.session.distance,f.mode,f.nav,(f.blocks||[]).map(x=>x.code),b]);
     if(layoutCache.has(key))return layoutCache.get(key);
     let pages=[];const whole=biggest(pageHtml(f,b,all,1,1),min,max);
@@ -79,7 +79,7 @@
   // to scroll. It's got to fit on one page"). WHOLE = every block on one screen, in 1-4 balanced columns, at the
   // biggest text that fits; only a session too long to read even at the small floor falls back to turning pages.
   function wholeHtml(f,cols){const s=f.session;const blocks=(f.blocks||[]).map(b=>{const kind=KIND[b.code]||'other',c=anyMods(b);
-      return`<section class="tv-block tv-k-${kind}${c?' tv-cols':''}${b.active?' tv-now':''}"><header class="tv-block-head"><small>${esc(b.code)}</small><h2>${esc(b.title)}</h2><b>${Number(b.distance||0).toLocaleString()}m</b></header><div class="tv-block-rows">${unitsHtml(units(b,false,null))}</div></section>`;}).join('');
+      return`<section class="tv-block tv-k-${kind}${c?' tv-cols':''}${b.active?' tv-now':''}"><header class="tv-block-head"><small>${esc(b.code)}</small><h2>${esc(b.title)}</h2><b>${Number(b.distance||0).toLocaleString()}m</b></header><div class="tv-block-rows">${unitsHtml(units(b,!!f.timesOnly,null))}</div></section>`;}).join('');
     return`<header class="tv-top"><div class="tv-top-title"><small>WHOLE SESSION${s.finished?' · FINISHED ✓':''}</small><h1>${esc(s.title)}</h1></div><b class="tv-total">${Number(s.distance||0).toLocaleString()}m${s.finished?' ✓':''}</b></header>
       <div class="tv-body tv-whole tv-all" style="column-count:${cols}">${blocks}</div>`;}
   const fitsAll=()=>root.scrollHeight<=(g.innerHeight||720)+2&&root.scrollWidth<=(g.innerWidth||1280)+2;
