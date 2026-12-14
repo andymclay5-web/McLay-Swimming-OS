@@ -133,6 +133,7 @@ jobs:
           node tests/pack-app-line-20261214.cjs
           node tests/young-plain-words-20261214.cjs
           node tests/email-intro-name-20261214.cjs
+          node tests/zone-spelling-rest-20261214.cjs
           node tests/meet-hydrate-full-copy-20261208.cjs
           node tests/board-talk-times-stroke-rate-20261208.cjs
           node tests/notes-shared-by-default-20261207.cjs
