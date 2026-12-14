@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .tv-row{padding:.18em 0;border-top:.05em solid var(--line)}
 .tv-row:first-child{border-top:0}
 .tv-work b{font-size:1em;font-weight:900}.tv-work small{display:block;font-size:.62em;font-weight:600;margin-top:.05em}
-.tv-rounds{border-left:.18em solid var(--line);padding-left:.35em;margin:.15em 0}.tv-round-label{font-weight:900;font-size:.62em;letter-spacing:.06em}
+.tv-rounds{border-left:.18em solid var(--line);padding-left:.35em;margin:.15em 0}.tv-round-label{font-weight:900;font-size:.78em;letter-spacing:.06em}/* 15 Dec 2026: round counts a little more distinct */
 .tv-cue{font-style:italic;font-weight:600;font-size:.7em;padding:.1em 0}
 /* target times: name + time chips, the time the boldest thing on the line */
 .tv-targets,.tv-mod-people{display:flex;flex-wrap:wrap;margin-top:.1em}
