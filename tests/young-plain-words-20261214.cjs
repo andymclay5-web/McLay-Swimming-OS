@@ -19,8 +19,8 @@ const SRC='MAIN SET\n2 Rounds:\n  4 × 50 AT 10sR\n4 x 100 Dev 15sR\n200 5HR\n4 
   assert.match(r.j,/4 × 50 threshold 10 sec rest|4 x 50 threshold 10 sec rest/);
   assert.match(r.j,/Threshold · effort 7–8 out of 10 — hard but steady/);
   assert.match(r.j,/steady 15 sec rest/);assert.match(r.j,/Steady · effort 5 out of 10/);
-  // 15 Dec 2026 (Andy: "it took 5HR as a breathing exercise not body position"): left as he writes it
-  assert.match(r.j,/200 5HR/);assert.doesNotMatch(r.j,/breathe every 5/);
+  // 15 Dec 2026 (Andy: "it took 5HR as a breathing exercise not body position" / "5 hit reset" / "Or 5 stroke reset")
+  assert.match(r.j,/200 5 stroke reset/);assert.doesNotMatch(r.j,/breathe every 5/);
   assert.match(r.j,/Max · effort 10 out of 10 — flat out/);
   assert.match(r.j,/best stroke at 200 race pace/);assert.match(r.j,/Race pace · effort 9 out of 10/);
   assert.match(r.j,/hands by sides descend \(faster each one\) 1-4 fewest strokes/);

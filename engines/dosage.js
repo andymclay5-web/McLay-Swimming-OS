@@ -158,7 +158,8 @@
       const skill=/\b(?:drill|scull|skill|techni|start|turn|finish|underwater|breakout)\b/i.test(effortText);
       // Max on skill work (starts, turns, finishes, drill lines) is speed work as before -- work:rest only reads swims.
       if(hard&&skill)return'Speed / Max';if(!skill){if(Number(item?.distance)>0)return hardZone(item,ctx);if(hard)return'Speed / Max';}}
-    if(either(/\b(?:drill|scull|skill|techni|underwater|breakout|streamline)\b/i))return'Skill / Technical';
+    // 15 Dec 2026 (Andy: 5HR = "5 hit reset", a body-position drill, not breathing): 3HR / 5HR are technique work
+    if(either(/\b(?:drill|scull|skill|techni|underwater|breakout|streamline|[35]\s*HR|\d\s*(?:hit|stroke)\s*reset)\b/i))return'Skill / Technical';
     // 23 Sept 2026: an authored heart-rate figure/range is as strong an explicit signal as any keyword above
     // it, and is checked here on the same footing -- after every keyword (a coach's own word for the zone
     // always wins over a derived HR reading), before the historical/structural notes and Development default
