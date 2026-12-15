@@ -145,7 +145,7 @@
   function zoneOf(i){const z=text(i?.how?.zone||i?.target?.zone||'');if(ZONE_PLAIN[z])return z;const l=text(i?.label);if(/\bmax\b/i.test(l))return'Max';if(/\b\d{2,3}\s*p\b|\bpace\b|\brp\b/i.test(l))return'Race pace';return'';}
   function plainZoneLine(i){const z=zoneOf(i);if(!z)return'';const [name,eff,feel]=ZONE_PLAIN[z];return`${name} · effort ${eff} out of 10 — ${feel}`;}
   function plainLabel(l){return text(l).replace(/\bAT\b/g,'threshold').replace(/\bThr\b/gi,'threshold').replace(/\bOL\b/g,'strong').replace(/\bDev\b/gi,'steady').replace(/\bReg\b/gi,'easy').replace(/\bCL\b/g,'hard')
-    /* 15 Dec 2026 (Andy): 5HR is a body-position drill, not a breathing pattern -- left as he writes it */.replace(/\bHBS\b/gi,'hands by sides').replace(/\bmsc\b/gi,'fewest strokes').replace(/\bIMO\b/g,'IM order')
+    /* 15 Dec 2026 (Andy): 5HR = "5 hit reset", a body-position drill, not a breathing pattern */.replace(/\b([35])\s*HR\b/gi,'$1 stroke reset').replace(/\bHBS\b/gi,'hands by sides').replace(/\bmsc\b/gi,'fewest strokes').replace(/\bIMO\b/g,'IM order')
     .replace(/\bdesc\b/gi,'descend (faster each one)').replace(/(\d+)\s*s\s*R\b/gi,'$1 sec rest').replace(/\bfr\b/gi,'free').replace(/\bbk\b/gi,'back').replace(/\bbr\b/gi,'breast')
     .replace(/@\s*(\d{2,3})\s*p\b/gi,'at $1 race pace').replace(/(^|\s)#1(?=\s|$)/g,'$1best stroke');}
   const plainPurpose=p=>text(p).replace(/Aerobic \+ Anaerobic Capacity/g,'Steady swimming + top speed').replace(/\bAnaerobic Capacity\b/g,'Top speed').replace(/\bAnaerobic Power\b/g,'Race pace').replace(/\bAerobic Power\b/g,'Hard steady swimming').replace(/\bAerobic Capacity\b/g,'Steady swimming').replace(/#1 stroke\b/g,'your best stroke');
