@@ -298,7 +298,7 @@
  // 3 Nov 2026 (Andy, Tue PM warm-up "20 mins / 100free / 15 burpees / 100 IM / 5 push ups" showed 115m): a number
  // followed by a dryland exercise is a count of exercises, not metres ("15 burpees" was counted as 15m), and a
  // distance written straight onto its stroke ("100free") is still a swim (it was dropped as a note).
- const DRYLAND=/^\s*(?:x\s*)?(?:burpees?|push[- ]?ups?|press[- ]?ups?|sit[- ]?ups?|squats?|jump(?:ing)?\s*jacks?|star\s*jumps?|lunges?|planks?|crunch(?:es)?|mountain\s*climbers?|tuck\s*jumps?|pull[- ]?ups?|dips?|v[- ]?sits?|reps?\b|secs?\b|seconds?\b)/i;
+ const DRYLAND=/^\s*(?:x\s*)?(?:(?:[a-z-]+\s+){0,2}jumps?\b|burpees?|push[- ]?ups?|press[- ]?ups?|sit[- ]?ups?|squats?|jump(?:ing)?\s*jacks?|star\s*jumps?|lunges?|planks?|crunch(?:es)?|mountain\s*climbers?|tuck\s*jumps?|pull[- ]?ups?|dips?|v[- ]?sits?|reps?\b|secs?\b|seconds?\b)/i;
  const STUCK_STROKE=/^(\d{2,4}(?:\.5)?)(free(?:style)?|back(?:stroke)?|breast(?:stroke)?|fly|butterfly|im|kick|pull|drill|choice|swim|easy|scull)\b/i;
  P.unstick=line=>String(line??'').replace(STUCK_STROKE,(m,d,w)=>`${d} ${w}`);
  function explicitRepeat(line){const t=U.text(line).replace(/^(\d{1,2}\s*x\s*)(\d{2,4}(?:\.5)?)(?=(?:free|back|breast|fly|im|kick|pull|drill|choice|swim|easy|scull))/i,'$1$2 ');let m=t.match(/^(\d{1,2})\s*x\s*(\d{1,4}(?:\.5)?)\b\s*(.*)$/i);if(!m||DRYLAND.test(m[3]||''))return null;return {reps:Number(m[1]),distance:Number(m[2]),tail:m[3]||''}}
@@ -394,6 +394,8 @@
      const pc=patternCue(line);if(pc&&current){if(pc.kind==='zone'){for(let k=0;k<pc.count;k++)current.repPattern.push({rep:current.repPattern.length+1,zone:pc.zone,text:pc.text})}else if(pc.kind==='stroke_zone'){const start=current.pattern.reduce((n,x)=>n+(Number(x.count)||0),0);current.pattern.push({kind:'pattern',count:pc.count,text:pc.text});for(let k=0;k<pc.count;k++)current.repPattern.push({rep:start+k+1,zone:pc.zone,stroke:pc.stroke,text:pc.text});current.authoredPatternPreserved=true}else current.pattern.push(pc);continue}
      const cs=cycleSeconds(line);if(cs&&current&&/^(?:@|on)\s*\d+:\d{1,2}(?:\.\d+)?$/i.test(line)){current.cycleSeconds=cs;continue}
      if(current){const inline=inlineComposition(line,current.distance);if(inline){current.composition.push(...inline);continue}}
+     /* 15 Dec 2026 (Andy's "4x10p #1@200p on 2.20" -- a typo -- became a cue on the "400 easy" above, so its metres vanished from the report without a trace): a line that starts like a set ("4x...") but whose distance can't be read stands on its own, marked, so the coach sees it -- never guessed into metres, never hidden on another set */
+     if(/^\d{1,2}\s*[x×]\s*\S/i.test(line)&&!explicitRepeat(line)){push({id:U.stableId('cue',sessionId,type,++order,line),kind:'cue',order,text:line,raw:line,unread:true});current=null;continue}
      if(current&&!strongLocalBoundary(line)){
        current.cues=current.cues||[];current.cues.push(line);
        // Real coaching failure this fixes (Andy's real 18 Sept "Dive Start 50 #1 form" / "@100 pace" session):

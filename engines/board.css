@@ -9,3 +9,6 @@
 .msos-evidence-notes{margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:.95rem}
 .msos-evidence-add{display:grid;gap:6px;margin-top:10px;padding:10px;border-radius:10px;background:#fff6e5}
 .msos-evidence-add select{font:inherit;font-size:16px;padding:8px;border-radius:8px}
+
+/* 15 Dec 2026: a set line whose distance can't be read ("4x10p") stands out instead of hiding in another set's cues */
+.msos-board-cue.unread{color:#8a4b00;background:#fff4e0;border-left:3px solid #e39a2d;font-weight:700}.msos-board-cue.unread small{font-weight:500;opacity:.8}
