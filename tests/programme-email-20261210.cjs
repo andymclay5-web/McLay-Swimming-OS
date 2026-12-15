@@ -35,7 +35,10 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   await p.fill('[data-pack-intro]','Hi team, have a great break.');await p.dispatchEvent('[data-pack-intro]','input');
   assert.match(await p.textContent('[data-pack-email]'),/Email 2 programmes/);
   await p.tap('[data-pack-email]');await p.waitForFunction(()=>/Sent 2 programmes/.test(document.querySelector('[data-pack-email-status]')?.textContent||''));
-  assert.equal(sends.length,1);const req=sends[0];assert.equal(req.organisation_id,'11111111-2222-3333-4444-555555555555');
+  // 15 Dec 2026 (Andy: "can i have the sessions send as a pdf attachment"): with the PDF ticked (the default) each swimmer
+  // goes in its own call carrying their PDF
+  assert.equal(sends.length,2);assert.ok(sends.every(x=>x.items.length===1&&/^JVBERi0/.test(x.items[0].pdf||'')),'each send carries that swimmer\'s PDF');
+  const req={...sends[0],items:sends.flatMap(x=>x.items)};assert.equal(req.organisation_id,'11111111-2222-3333-4444-555555555555');
   assert.deepEqual(req.items.map(i=>i.athlete_id).sort(),['pe-a','pe-n']);
   const amy=req.items.find(i=>i.athlete_id==='pe-a'),nina=req.items.find(i=>i.athlete_id==='pe-n');
   assert.equal(amy.audience,'parents');assert.equal(amy.subject,'Holiday training: Amy Email');

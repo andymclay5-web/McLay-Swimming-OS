@@ -34,7 +34,17 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
 const clean = (v: unknown) => String(v ?? "").trim();
-type Item = { athlete_id?: string; audience?: string; subject?: string; html?: string; text?: string };
+type Item = { athlete_id?: string; audience?: string; subject?: string; html?: string; text?: string; pdf?: string; pdf_name?: string };
+// 15 Dec 2026 (Andy: "can i have the sessions send as a pdf attachment not just the email body?"): the phone may add the
+// swimmer's own programme as a PDF (base64, made on the phone from the same pages as the Swimmer PDF). Only a real PDF
+// up to 15 MB is attached, under a cleaned file name; anything else is dropped and the email still goes.
+const MAX_PDF = 15 * 1024 * 1024;
+function pdfOf(item: Item): { filename: string; content: string } | null {
+  const b = clean(item.pdf).replace(/\s+/g, "");
+  if (!b || b.length > Math.ceil(MAX_PDF * 4 / 3) || !/^[A-Za-z0-9+/]+=*$/.test(b) || !b.startsWith("JVBERi0")) return null; // "%PDF-"
+  const name = clean(item.pdf_name).replace(/[^\w .()-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Programme";
+  return { filename: /\.pdf$/i.test(name) ? name : `${name}.pdf`, content: b };
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -85,7 +95,7 @@ Deno.serve(async (req: Request) => {
     for (const { item, to } of outgoing) {
       const id = clean(item.athlete_id);
       try {
-        const info = await tx.sendMail({ from: FROM, to: to.join(", "), ...(replyTo && replyTo.toLowerCase() !== GMAIL_USER.toLowerCase() ? { replyTo } : {}), subject: clean(item.subject).slice(0, 200) || "Your training programme", html: String(item.html).slice(0, 400000), ...(item.text ? { text: String(item.text).slice(0, 100000) } : {}) });
+        const info = await tx.sendMail({ from: FROM, to: to.join(", "), ...(replyTo && replyTo.toLowerCase() !== GMAIL_USER.toLowerCase() ? { replyTo } : {}), subject: clean(item.subject).slice(0, 200) || "Your training programme", html: String(item.html).slice(0, 400000), ...(item.text ? { text: String(item.text).slice(0, 100000) } : {}), ...(pdfOf(item) ? { attachments: [{ filename: pdfOf(item)!.filename, content: pdfOf(item)!.content, encoding: "base64", contentType: "application/pdf" }] } : {}) });
         results.push({ athlete_id: id, status: "sent", recipients: to.length });
         logs.push({ organisation_id: org, athlete_id: id, kind: "programme", subject: clean(item.subject).slice(0, 200), recipient_count: to.length, status: "sent", provider_id: clean(info?.messageId).slice(0, 200) || null, sent_by: user?.id || null });
       } catch (e) {
@@ -96,7 +106,7 @@ Deno.serve(async (req: Request) => {
     }
     try { tx.close(); } catch { /* */ }
   } else if (outgoing.length) {
-    const payload = outgoing.map(({ item, to }) => ({ from: FROM, to, ...(replyTo ? { reply_to: replyTo } : {}), subject: clean(item.subject).slice(0, 200) || "Your training programme", html: String(item.html).slice(0, 400000), ...(item.text ? { text: String(item.text).slice(0, 100000) } : {}) }));
+    const payload = outgoing.map(({ item, to }) => ({ from: FROM, to, ...(replyTo ? { reply_to: replyTo } : {}), subject: clean(item.subject).slice(0, 200) || "Your training programme", html: String(item.html).slice(0, 400000), ...(item.text ? { text: String(item.text).slice(0, 100000) } : {}), ...(pdfOf(item) ? { attachments: [{ filename: pdfOf(item)!.filename, content: pdfOf(item)!.content }] } : {}) }));
     const sr = await fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const sd = await sr.json().catch(() => ({}));
     const ok = sr.ok, ids2: string[] = ok ? (sd?.data || []).map((d: { id?: string }) => d?.id || "") : [];
