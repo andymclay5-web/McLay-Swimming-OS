@@ -57,15 +57,23 @@ async function searchAnthropic(q: string, maxMin: number) {
   return JSON.stringify(data?.content || []);
 }
 
-async function searchOpenAI(q: string, maxMin: number) {
+// 16 Dec 2026 (OpenAI retired gpt-5 and the session assistant stopped working): if the search model is ever retired
+// or unavailable to this key, the search retries once on gpt-4.1-mini instead of failing.
+const OPENAI_FALLBACK = "gpt-4.1-mini";
+const retired = (msg: string) => /deprecat|does not exist|not found|no longer|not supported|model_not_found|invalid model|do not have access/i.test(msg);
+async function searchOpenAIWith(model: string, q: string, maxMin: number) {
   const r = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: OPENAI_MODEL, input: PROMPT(q, maxMin), tools: [{ type: "web_search" }], max_output_tokens: 1500 }),
+    body: JSON.stringify({ model, input: PROMPT(q, maxMin), tools: [{ type: "web_search" }], max_output_tokens: 1500 }),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data?.error?.message || `OpenAI failed (${r.status})`);
   return JSON.stringify(data?.output || []);
+}
+async function searchOpenAI(q: string, maxMin: number) {
+  try { return await searchOpenAIWith(OPENAI_MODEL, q, maxMin); }
+  catch (e) { const msg = e instanceof Error ? e.message : String(e); if (!retired(msg) || OPENAI_MODEL === OPENAI_FALLBACK) throw e; return await searchOpenAIWith(OPENAI_FALLBACK, q, maxMin); }
 }
 
 // A video's real length, from its own YouTube page. null when YouTube doesn't say.
