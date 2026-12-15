@@ -15,7 +15,8 @@
   function shorthandPace(item){
     const parts=[item?.raw,item?.text,item?.instruction,...(item?.cues||[])].map(text).filter(Boolean);
     for(const line of parts){
-      let m=line.match(/(?:^|\s)@\s*(50|100|200|400|800|1500)\s*(?:m\s*)?(?:p|pace|rp)\b/i);
+      // 15 Dec 2026 (Andy's "2x50 #1@200p on 1.10" dosed as Development): '@' straight after '#1' with no space is the same shorthand
+      let m=line.match(/@\s*(50|100|200|400|800|1500)\s*(?:m\s*)?(?:p|pace|rp)\b/i);
       if(!m)m=line.match(/\b(50|100|200|400|800|1500)\s*(?:m\s*)?(?:race\s*pace|rp)\b/i);
       if(m)return{eventDistance:Number(m[1]),cue:m[0].trim(),source:'Coach race-pace shorthand'};
     }

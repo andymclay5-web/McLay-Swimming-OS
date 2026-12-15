@@ -322,7 +322,8 @@
         add(out,sys,stroke,dist*mult,weight);}
       return;}
     for(let rep=1;rep<=reps;rep++){const sys=repSystem(actual,rep,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
-      if(part&&sys==='Speed / Max'){add(out,sys,stroke,part.max*mult,weight);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}
+      /* 15 Dec 2026 (Andy's "50 15 max - 35 easy" dosed all Regeneration because of 'easy'): a written max part is speed even when the rest of the rep is easy or steady */
+      if(part&&['Speed / Max','Regeneration','Development'].includes(sys)){add(out,'Speed / Max',stroke,part.max*mult,WEIGHTS['Speed / Max']);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}
       add(out,sys,stroke,dist*mult,weight);}
   }
   // 19 Oct 2026 (Andy: "session analysis is putting too much weight on sprint components of kick set"): "2 x 25 Kick
