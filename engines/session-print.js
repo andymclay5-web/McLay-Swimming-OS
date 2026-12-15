@@ -429,14 +429,33 @@ ${(()=>{const f=swimmerFocus(a);if(!f.events.length&&!f.working.length&&!f.notes
     const res=await fetch(fnUrl(),{method:'POST',headers:{apikey:c.supabaseAnonKey,Authorization:`Bearer ${t}`,'Content-Type':'application/json'},body:JSON.stringify({organisation_id:M.cloud?.org?.()||M.state?.settings?.organisationId||'',...body})});
     const d=await res.json().catch(()=>({}));if(!res.ok){const e=new Error(d?.message||d?.error||`Send failed (${res.status})`);e.code=d?.error;throw e;}return d;}
   P.emailReady=()=>callSend({check:true}).then(d=>!!d.ready).catch(()=>null);
-  P.emailProgrammes=async({athletes,from,to,squads,audience='parents',subject,subjectFor,intro,onProgress})=>{
-    const items=[],skipped=[];let i=0;
-    for(const a of athletes){i++;try{onProgress?.({stage:'build',done:i,total:athletes.length,name:a.full_name||''})}catch{}const e=await P.emailFor(a,{from,to,squads,intro});if(!e){skipped.push(a.full_name);continue;}items.push({athlete_id:String(a.id),audience,subject:(subjectFor&&subjectFor(a))||subject||`Holiday training: ${a.full_name}`,html:e.html,text:e.text});}
-    const results=[];for(let k=0;k<items.length;k+=40){try{onProgress?.({stage:'send',done:k,total:items.length})}catch{}const r=await callSend({items:items.slice(k,k+40)});results.push(...(r.results||[]));}
+  // 15 Dec 2026: pdf (default on) also attaches the swimmer's own pages as a PDF; then each swimmer goes in its own call
+  // (the file makes the request large). A swimmer whose PDF can't be made still gets the email, and is named.
+  P.emailProgrammes=async({athletes,from,to,squads,audience='parents',subject,subjectFor,intro,onProgress,pdf=true,test=false})=>{
+    const items=[],skipped=[],noPdf=[];let i=0;
+    for(const a of athletes){i++;try{onProgress?.({stage:'build',done:i,total:athletes.length,name:a.full_name||''})}catch{}const e=await P.emailFor(a,{from,to,squads,intro});if(!e){skipped.push(a.full_name);continue;}
+      const item={athlete_id:String(a.id),audience,subject:(subjectFor&&subjectFor(a))||subject||`Holiday training: ${a.full_name}`,html:e.html,text:e.text};
+      if(pdf){try{onProgress?.({stage:'pdf',done:i,total:athletes.length,name:a.full_name||''})}catch{}try{const f=await P.pdfFor(a,{from,to,squads});if(f){item.pdf=M.packPdf.base64(f.bytes);item.pdf_name=f.name;}else noPdf.push(a.full_name);}catch(err){noPdf.push(a.full_name);try{M.freezeLog?.note?.('pack-pdf',String(err?.message||err).slice(0,200));}catch{}}
+        // send each as soon as it's made, so the phone never holds every file at once
+        try{onProgress?.({stage:'send',done:i-1,total:athletes.length,name:a.full_name||''})}catch{}const r=await callSend({items:[item],...(test?{test:true}:{})});items.push({athlete_id:item.athlete_id,sentWith:r.results||[]});if(test)break;continue;}
+      items.push(item);if(test)break;}
+    const results=[];
+    if(pdf)for(const it of items)results.push(...(it.sentWith||[]));
+    else for(let k=0;k<items.length;k+=40){try{onProgress?.({stage:'send',done:k,total:items.length})}catch{}const r=await callSend({items:items.slice(k,k+40),...(test?{test:true}:{})});results.push(...(r.results||[]));}
     const by=st=>results.filter(r=>r.status===st);const name=id=>(M.state?.athletes||[]).find(a=>String(a.id)===String(id))?.full_name||id;
-    return{sent:by('sent').length,failed:by('failed').map(r=>name(r.athlete_id)),noAddress:by('no_address').map(r=>name(r.athlete_id)),noSessions:skipped,error:by('failed')[0]?.error||''};
+    return{sent:by('sent').length,failed:by('failed').map(r=>name(r.athlete_id)),noAddress:by('no_address').map(r=>name(r.athlete_id)),noSessions:skipped,noPdf,error:by('failed')[0]?.error||''};
   };
 
+  // 15 Dec 2026 (Andy: "can i have the sessions send as a pdf attachment not just the email body?"): the swimmer's own
+  // pages, as on the Swimmer PDF, made into a file on the phone by engines/pack-pdf.js.
+  P.pdfFor=async(a,{from,to,squads,onPage}={})=>{if(!M.packPdf)throw new Error('PDF maker not loaded');
+    const html=await P.swimmerPackHtml({from,to,squads,athleteIds:[a.id]});if(!html||!/sp-pg/.test(html))return null;
+    const bytes=await M.packPdf.fromPages(()=>{ensureStyle();const root=document.createElement('div');root.id='msos-pdf-root';root.setAttribute('aria-hidden','true');
+      root.style.cssText='position:fixed;left:-20000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';
+      root.innerHTML=`<div class="sp-print-pages" style="max-width:none;margin:0;padding:0">${html}</div>`;document.body.append(root);
+      return{root,pages:[...root.querySelectorAll('.sp-pg')],close:()=>root.remove()};},{onPage});
+    const name=`${String(a.full_name||'Programme').replace(/[^\w .-]+/g,' ').replace(/\s+/g,' ').trim()} programme ${from}${to&&to!==from?` to ${to}`:''}.pdf`;
+    return{bytes,name};};
   // ---------- print view ----------
   const CSS=`#msos-print-root{position:fixed;inset:0;z-index:99990;background:#0A1626;overflow:auto;-webkit-overflow-scrolling:touch}
 #msos-print-root .sp-print-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#12233A;border-bottom:1px solid #1F3A57;color:#EAF2F8}
@@ -586,7 +605,7 @@ ${owner?`<section class="page-card"><div class="eyebrow">EMAIL EACH FAMILY THEIR
     q('[data-rp-pdf]').onclick=()=>pdf(people);q('[data-rp-preview]').onclick=()=>pdf(people.slice(0,1));
     const send=async(test)=>{est.className='bn-access-status';est.textContent=test?'Sending a test to you…':'Building…';const list=test?people.slice(0,1):people.filter(reachR);
       try{const r=await P.emailReports({athletes:list,from:rui.from,to:rui.to,audience:rui.audience,heading:rui.heading||'Swimmer report',intro:rui.intro,test,subjectFor:test?(a=>`TEST · ${rui.heading||'Swimmer report'}: ${a.full_name}`):null,onProgress:p=>{est.textContent=p.stage==='build'?`Building ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`:'Sending…';}});
-        est.className=`bn-access-status ${r.failed.length?'warn':'ok'}`;est.textContent=test?(r.sent?`Test sent to you — ${list[0]?.full_name}'s report. Check your inbox.`:`Test didn't go${r.error?`: ${r.error}`:''}.`):[`Sent ${r.sent} report${r.sent===1?'':'s'}.`,r.failed.length?`Didn't go (${r.failed.length}): ${r.failed.join(', ')}${r.error?` — ${r.error}`:''}.`:'',r.noAddress.length?`No address: ${r.noAddress.join(', ')}.`:''].filter(Boolean).join(' ');
+        est.className=`bn-access-status ${r.failed.length?'warn':'ok'}`;est.textContent=test?(r.sent?`Test sent to you — ${list[0]?.full_name}'s report. Check your inbox.`:`Test didn't go${r.error?`: ${r.error}`:''}.`):[`Sent ${r.sent} report${r.sent===1?'':'s'}.`,r.failed.length?`Didn't go (${r.failed.length}): ${r.failed.join(', ')}${r.error?` — ${r.error}`:''}.`:'',r.noAddress.length?`No address: ${r.noAddress.join(', ')}.`:'',r.noPdf?.length?`Sent without the PDF (couldn't make it): ${r.noPdf.join(', ')}.`:''].filter(Boolean).join(' ');
       }catch(err){est.className='bn-access-status warn';est.textContent=err?.code==='not_set_up'?"Email sending isn't switched on yet — it needs the Gmail app password step.":(err?.message||String(err));}};
     const t=q('[data-rp-test]');if(t)t.onclick=()=>send(true);const em=q('[data-rp-email]');if(em)em.onclick=()=>{if(confirm(`Email ${people.filter(reachR).length} reports now?`))send(false);};
   };
@@ -629,6 +648,7 @@ ${owner?`<section class="page-card"><div class="eyebrow">EMAIL EACH SWIMMER THEI
 <label style="display:grid;gap:3px">Subject <input type="text" data-pack-subject placeholder="Holiday training: (swimmer's name)" value="${esc(ui.subject)}"></label>
 <label style="display:grid;gap:3px">Message at the top <textarea rows="3" data-pack-intro placeholder="Hi (first name), here's your programme. Each session is your own version.">${esc(ui.intro)}</textarea></label></div>
 <p style="margin-top:8px"><b>${emailable}</b> of ${withSessions.length} have an email address${withSessions.length-emailable?` · ${withSessions.length-emailable} missing (Coach Hub › Contacts)`:''}.</p>
+<label style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" data-pack-pdf ${ui.pdf===false?'':'checked'}> Attach their programme as a PDF too <small style="opacity:.75">(takes a few seconds per swimmer)</small></label>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-pack-email ${emailable?'':'disabled'}>Email ${emailable} programme${emailable===1?'':'s'}</button><button type="button" data-pack-email-preview ${withSessions.length?'':'disabled'}>Preview one</button><button type="button" data-pack-email-test ${withSessions.length?'':'disabled'}>Send me a test</button></div>
 <p class="bn-access-status" data-pack-email-status></p></section>
 <section class="page-card"><div class="eyebrow">SWIMMERS' APP</div>
@@ -656,18 +676,21 @@ ${owner?`<section class="page-card"><div class="eyebrow">EMAIL EACH SWIMMER THEI
     const aud=body.querySelector('[data-pack-aud]');if(aud)aud.onchange=()=>{ui.audience=aud.value;rerender();};
     const subj=body.querySelector('[data-pack-subject]');if(subj)subj.oninput=()=>{ui.subject=subj.value;};
     const intro=body.querySelector('[data-pack-intro]');if(intro)intro.oninput=()=>{ui.intro=intro.value;};
+    const pdfBox=body.querySelector('[data-pack-pdf]');if(pdfBox)pdfBox.onchange=()=>{ui.pdf=pdfBox.checked;};
     const est=body.querySelector('[data-pack-email-status]');
     if(est)P.emailReady().then(r=>{if(r===false&&est.isConnected&&!est.textContent){est.className='bn-access-status warn';est.textContent="Email sending isn't switched on yet — it needs the one-off email service setup.";}});
     body.querySelector('[data-pack-email-preview]')?.addEventListener('click',async()=>{const a=withSessions[0];if(!a)return;const e=await P.emailFor(a,{from:ui.from,to:ui.to,squads:scope,intro:ui.intro});if(!e)return;const inner=(/<body[^>]*>([\s\S]*)<\/body>/i.exec(e.html)||[,e.html])[1];const w=P.showPrintView(`<div data-email-preview>${inner}</div>`,`Email preview · ${a.full_name}`);w.root.querySelector('[data-print-go]').hidden=true;});
     // 11 Dec 2026: "send a test to you first" -- the first swimmer's email, to the signed-in head coach only.
     body.querySelector('[data-pack-email-test]')?.addEventListener('click',async e=>{const btn=e.currentTarget,a=withSessions[0];if(!a)return;btn.disabled=true;est.className='bn-access-status';est.textContent='Sending a test to you…';
       try{const m=await P.emailFor(a,{from:ui.from,to:ui.to,squads:scope,intro:ui.intro});if(!m)throw new Error('No sessions for that swimmer in these dates.');const subject=`TEST · ${(ui.subject||'Holiday training: (swimmer name)').replace(/\(swimmer'?s? name\)|\{name\}/gi,a.full_name)}`;
-        const r=await callSend({test:true,items:[{athlete_id:String(a.id),audience:'parents',subject,html:m.html,text:m.text}]});const x=(r.results||[])[0]||{};
-        est.className=`bn-access-status ${x.status==='sent'?'ok':'warn'}`;est.textContent=x.status==='sent'?`Test sent to you — ${a.full_name}'s programme. Check your inbox.`:`Test didn't go${x.error?`: ${x.error}`:''}.`;
+        const item={athlete_id:String(a.id),audience:'parents',subject,html:m.html,text:m.text};
+        if(ui.pdf!==false){est.textContent='Making the PDF…';try{const f=await P.pdfFor(a,{from:ui.from,to:ui.to,squads:scope});if(f){item.pdf=M.packPdf.base64(f.bytes);item.pdf_name=f.name;}}catch(err){est.textContent=`PDF couldn't be made (${err?.message||err}) — sending the email without it…`;}}
+        const r=await callSend({test:true,items:[item]});const x=(r.results||[])[0]||{};
+        est.className=`bn-access-status ${x.status==='sent'?'ok':'warn'}`;est.textContent=x.status==='sent'?`Test sent to you — ${a.full_name}'s programme${item.pdf?' with the PDF':''}. Check your inbox.`:`Test didn't go${x.error?`: ${x.error}`:''}.`;
       }catch(err){est.className='bn-access-status warn';est.textContent=err?.code==='not_set_up'?"Email sending isn't switched on yet — it needs the one-off email service setup.":(err?.message||String(err));}finally{btn.disabled=false;}});
     body.querySelector('[data-pack-email]')?.addEventListener('click',async e=>{const btn=e.currentTarget;btn.disabled=true;est.className='bn-access-status';est.textContent='Building…';
       try{const subjectFor=ui.subject?a=>ui.subject.replace(/\(swimmer'?s name\)|\{name\}/gi,a.full_name):null;
-        const r=await P.emailProgrammes({athletes:withSessions.filter(reach),from:ui.from,to:ui.to,squads:scope,audience:ui.audience,subject:'',intro:ui.intro,subjectFor,onProgress:p=>{est.textContent=p.stage==='build'?`Building ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`:'Sending…';}});
+        const r=await P.emailProgrammes({athletes:withSessions.filter(reach),from:ui.from,to:ui.to,squads:scope,audience:ui.audience,subject:'',intro:ui.intro,subjectFor,pdf:ui.pdf!==false,onProgress:p=>{est.textContent=p.stage==='build'?`Building ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`:p.stage==='pdf'?`Making PDF ${p.done}/${p.total}${p.name?` · ${p.name}`:''}`:p.stage==='send'&&p.name?`Sending ${p.done+1}/${p.total} · ${p.name}`:'Sending…';}});
         est.className=`bn-access-status ${r.failed.length?'warn':'ok'}`;
         est.textContent=[`Sent ${r.sent} programme${r.sent===1?'':'s'}.`,r.failed.length?`Didn't go (${r.failed.length}): ${r.failed.join(', ')}${r.error?` — ${r.error}`:''}.`:'',r.noAddress.length?`No address: ${r.noAddress.join(', ')}.`:''].filter(Boolean).join(' ');
       }catch(err){est.className='bn-access-status warn';est.textContent=err?.code==='not_set_up'?"Email sending isn't switched on yet — it needs the one-off email service setup.":(err?.message||String(err));}finally{btn.disabled=false;}});
