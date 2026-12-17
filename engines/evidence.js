@@ -15,6 +15,12 @@
   function blank(){return{athletes:[],trainingTestTypes:[],trainingTestResults:[],adaptationProfiles:[],adaptationOverrides:[],coachResults:[],resultsEventHistory:[],resultsPbBoard:[],courseConversions:[],worldAquaticsBaseTimes:[],_refs:{}};}
   function readDb(name){return new Promise(resolve=>{try{const req=indexedDB.open(name);req.onerror=()=>resolve(null);req.onupgradeneeded=()=>{try{req.transaction.abort();}catch{}resolve(null);};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('state')){db.close();resolve(null);return;}const q=db.transaction('state','readonly').objectStore('state').get('latest');q.onerror=()=>{db.close();resolve(null);};q.onsuccess=()=>{const row=q.result||null;db.close();resolve(row?.payload||null);};};}catch{resolve(null);}});}
   function aliasNames(ath){const out=new Set();for(const v of [ath?.full_name,ath?.display_name,ath?.preferred_name,ath?.match_name])if(v)out.add(text(v));for(const list of [ath?.aliases,ath?.match_names,ath?.matchNames,(ath?.source_profile?.results_aliases||[]).map?.(x=>x?.name||x)]){if(Array.isArray(list))for(const v of list)if(v)out.add(text(v));else if(typeof list==='string')for(const v of list.split(/\s*\|\s*/))if(v)out.add(text(v));}return out;}
+  /* 18 Dec 2026 (Andy: swimmers' names now follow the meet files -- "Madison Mackie", "Charly-Estelle Ringland"): the first names a swimmer
+     answers to on deck. Their own first name, its first half when hyphenated, and the first name of every other name kept for them (so a
+     spoken "Maddy" is still Madison). An other name that is another active swimmer's own first name is left out. The one list voice, notes,
+     Roll search and the swimmer app use. */
+  function callNames(ath,state){const low=v=>v.toLowerCase(),own=text(ath?.full_name).split(' ')[0]||'',out=[];const add=n=>{n=text(n);if(n.length>1&&!out.some(x=>low(x)===low(n)))out.push(n);};add(own);const extra=[own.split('-')[0],...[...aliasNames(ath)].flatMap(n=>{const f=text(n).split(' ')[0]||'';return[f,f.split('-')[0]];})];
+    const taken=new Set((state?.athletes||[]).filter(a=>a&&a.active!==false&&String(a.id)!==String(ath?.id)).map(a=>low(text(a.full_name).split(' ')[0]||'')));for(const n of extra)if(n&&n.length>2&&!taken.has(low(n)))add(n);return out;}
   // athleteAliases() scans the whole roster with fuzzy name matching (roster x alias x alias sameName), and
   // is called per item x swimmer x reference-squad candidate by Modification.profile()/relativeEvidence()
   // and per lookup by identityFor() -- O(roster^2) per prescription. Measured as the dominant cost of Coach
@@ -53,5 +59,5 @@
   // stroke (and course, where one is asked for). Same time twice -> the newer one. A test the coach marks not
   // valid for anchor is never used. This replaces the 31 Aug 2026 latest-first rule (PR #117).
   function t400Order(a,b){const as=seconds(a),bs=seconds(b);if(as!==bs)return as-bs;const ad=resultDateMs(a),bd=resultDateMs(b);return(bd??-Infinity)-(ad??-Infinity);}
-  return{VERSION,hydrate,merge,key,text,nameTokens,sameName,stroke,seconds,course,distance,rowStroke,rowName,points,athleteAliases,sameAthlete,pbRows,t400Rows,t400Order,t400Stroke,t400Course,isT400,ensureVerified,resultDateMs};
+  return{VERSION,hydrate,merge,key,text,nameTokens,sameName,stroke,seconds,course,distance,rowStroke,rowName,points,athleteAliases,sameAthlete,pbRows,t400Rows,t400Order,t400Stroke,t400Course,isT400,ensureVerified,resultDateMs,callNames};
 });

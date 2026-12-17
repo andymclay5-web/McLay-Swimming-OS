@@ -360,8 +360,10 @@
   const markSeen=x=>{try{const all=liveSeen();all[x.id]=liveKey(x);const ks=Object.keys(all);for(const k of ks.slice(0,Math.max(0,ks.length-80)))delete all[k];localStorage.setItem(LIVE_SEEN,JSON.stringify(all))}catch{}};
   const liveKey=x=>x.lines.join('|')||'clip';
   const ago=v=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(v))/60000));return m<1?'just now':m<60?`${m} min ago`:`${Math.floor(m/60)} hr ago`;};
-  function liveRow(x){const C=window.MSOS4?.swimmerCues,own=String(pld().athlete?.full_name||'').split(/\s+/)[0];if(!x?.id||!C?.cleanLine)return null;let stroke='';
-    const got=String(x.text||'').split(/\n|•/).map(t=>t.trim()).filter(Boolean).map(t=>{if(/^(freestyle|backstroke|breaststroke|butterfly|im)$/i.test(t)){stroke=t;return null;}const c=C.cleanLine(t,{own});if(c?.stroke)stroke=stroke||c.stroke;return c;}).filter(c=>c&&(!x.group||x.tagged||c.kind!=='see'));
+  // every first name they answer to (their page carries the list; an older page has only the full name)
+  const myNames=()=>{const a=pld().athlete||{},f=String(a.full_name||'').split(/\s+/)[0];return a.call_names?.length?a.call_names:[f,f.split('-')[0]].filter((n,i,l)=>n&&l.indexOf(n)===i);};
+  function liveRow(x){const C=window.MSOS4?.swimmerCues,own=myNames();if(!x?.id||!C?.cleanLine)return null;let stroke='';
+    const got=String(x.text||'').split(/\n|•/).map(t=>t.trim()).filter(Boolean).map(t=>{if(/^(freestyle|backstroke|breaststroke|butterfly|im)$/i.test(t)){stroke=t;return null;}const c=C.cleanLine(t,{called:own});if(c?.stroke)stroke=stroke||c.stroke;return c;}).filter(c=>c&&(!x.group||x.tagged||c.kind!=='see'));
     const dos=got.filter(c=>c.kind==='do'),rest=got.filter(c=>c.kind==='see'&&!dos.length),good=got.filter(c=>c.kind==='good');const lines=[...dos,...rest].map(c=>c.text),video=x.has_media&&x.type==='video',photo=x.has_media&&x.type==='photo';
     /* 18 Dec 2026 (Andy: the group clip "didn't land on his phone"): a clip tagged to this swimmer, alone or with others, says so straight away and fills in as the words and the video arrive */const coming=!!x.tagged&&!x.has_media&&/^(video|photo)$/.test(x.type)&&Date.now()-Date.parse(x.at)<5*60e3;const t0=String(x.text||'').trim(),title=t0&&!/[\n•]/.test(t0)&&t0.split(/\s+/).length<=5&&!stroke&&!got.length?t0:'';
     return lines.length||good.length||video||photo||coming?{...x,lines,good:good.map(c=>c.text),stroke,video,photo,coming,title}:null;}
@@ -520,9 +522,9 @@
      swimmer since the page was last put together come straight from the cloud (whoever's phone made them), go to the
      top of "From your coaches", and each clip gets its own short-lived link (msos-swimmer-media checks it is theirs). */
   // 17 Dec 2026: plain words only -- race data, a transcript or a line to another swimmer never shows as a note
-  function plainShared(x){const own=String(pld().athlete?.full_name||'').split(/\s+/)[0].toLowerCase(),raw=`${x.title||''} ${x.text||''}`;
+  function plainShared(x){const own=myNames().map(n=>n.toLowerCase()),raw=`${x.title||''} ${x.text||''}`;
     if(/^meetobs-/.test(String(x.id))||/[{}]|🎙|·\s*E\d+\s*·/u.test(raw))return null;
-    const line=v=>String(v||'').split(/\n|•/).map(t=>t.trim()).filter(t=>{const m=t.match(/^([A-Z][a-z]+),\s/);return t&&!(m&&m[1].toLowerCase()!==own&&!/^(Freestyle|Backstroke|Breaststroke|Butterfly|Today|Good|Great|Nice|Also)$/.test(m[1]));}).map(t=>/[.!?]$/.test(t)?t:`${t}.`).join(' ');
+    const line=v=>String(v||'').split(/\n|•/).map(t=>t.trim()).filter(t=>{const m=t.match(/^([A-Z][A-Za-z-]+),\s/);return t&&!(m&&!own.includes(m[1].toLowerCase())&&!/^(Freestyle|Backstroke|Breaststroke|Butterfly|Today|Good|Great|Nice|Also)$/.test(m[1]));}).map(t=>/[.!?]$/.test(t)?t:`${t}.`).join(' ');
     const txt=line(x.text),media=!!x.has_media;return txt||media?{...x,title:line(x.title).replace(/\.$/,''),text:txt}:null;}
   async function mergeNewShared(){const p=SNAP?.payload;const fresh=(SNAP?.new_shared||[]).filter(x=>x&&x.id).map(plainShared).filter(Boolean);if(!p||!fresh.length)return;
     const have=new Map((p.sharedEvidence||[]).map(x=>[String(x.id),x]));const add=[];
