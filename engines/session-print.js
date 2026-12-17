@@ -82,6 +82,7 @@
       // breath through the last two strokes; keep your speed into the wall") fits any fast swim -- race pace, max, build, overload
       const fastSet=swimSet&&!k.topics.has('kick')&&(/\b(max|race|pace|\d{2,3}\s*p|rp|build|sprint|fast|overload|ol|speed)\b/i.test(str)||i.target?.kind==='race');
       const fastSkill=skills.length&&skills.every(t=>t==='finish'||t==='breathing')&&fastSet&&(!nonFree.length||nonFree.some(x=>k.strokes.has(x)));
+      if(n.only==='fast'&&!(swimSet&&(/\b(max|race|pace|\d{2,3}\s*p|rp|sprint)\b/i.test(str)||i.target?.kind==='race')))continue;
       const okSkill=skills.length&&skills.some(t=>k.topics.has(t))&&(nonFree.length?nonFree.some(x=>k.strokes.has(x)):true);
       // a note about a skill (starts, turns, underwater, finish...) only goes where that skill is -- its technique words
       // ("hips up off the blocks") don't make it fit an ordinary swim set
@@ -109,7 +110,7 @@
   // a note appears on a set at most once a week across the whole programme, not in every session (12 Dec)
   // placed counts per swimmer across one programme (reset per pack/email): a note fits a set -> it can come back every session
   // it fits, the least-shown first; each note once per session, at most two Focus lines a session
-  const weekPlaced=new Map();P.resetPlaced=()=>weekPlaced.clear();
+  const weekPlaced=new Map();P.resetPlaced=()=>weekPlaced.clear();P.resetPlacedFor=id=>weekPlaced.delete(id);
   function placeNotes(notes,v,a,date){const map=new Map();if(!notes.length)return map;const key=a?.id||'';const counts=weekPlaced.get(key)||new Map();
     // 13 Dec (William's PDF: the one hand-entry note on every session): a note rests the session after it was shown
     const idx=(counts.get('#session')||0)+1;counts.set('#session',idx);
@@ -153,7 +154,7 @@
   // gets the swimmer's name wherever it says (first name), [first name], {first}, (name) or (swimmer's name)
   function fillName(t,a,first){if(!t)return t;return String(t).replace(/[([{]\s*first(?:\s*name)?\s*[)\]}]/gi,first).replace(/[([{]\s*(?:swimmer'?s\s*)?(?:full\s*)?name\s*[)\]}]/gi,text(a?.full_name)||first);}
   P.fillName=fillName;
-  P.plainLabel=plainLabel;P.plainZoneLine=plainZoneLine;
+  P.plainLabel=plainLabel;P.plainZoneLine=plainZoneLine;/* 17 Dec 2026: the swimmer app puts cues on sets with the same placement (swimmer-cues.js) */P.placeNotes=placeNotes;P.keysOf=keysOf;P.youngSwimmer=youngSwimmer;
   function swimmerPage(a,s,v){
     // v = swimmer-invite-bn.js safeSession(a,s): this swimmer's own version (null = no individual version).
     if(!v)return squadPage(s).replace('<article class="sp-pg">',`<article class="sp-pg"><p class="sp-pg-note">${esc(a.full_name||'')} · squad session</p>`);
@@ -314,7 +315,7 @@
     // plan names none or there are no PBs in that course yet
     const course=seasonCourse(a);
     try{const B=M.swimmerTrainingBG;const pick=c=>{const v=B?.viewFor?.(a,c?{course:c}:undefined);return(v?.performanceLinks||[]).filter(e=>Number(e?.pbSeconds)>0&&(!c||text(e.course).toUpperCase()===c));};let links=course?pick(course):[];if(!links.length)links=pick('');events=links.slice().sort((x,y)=>(Number(y.points)||0)-(Number(x.points)||0)).slice(0,3).map(e=>({event:text(e.event),course:text(e.course),pb:Number(e.pbSeconds),next:e.next&&Number(e.next.seconds)>0?{label:text(e.next.label),seconds:Number(e.next.seconds)}:null}));}catch{}
-    try{const w=M.raceElementsUI?.portalWorkingOn?.(a);working=(w?.lines||[]).map(l=>({key:text(l.key),head:text(l.head),body:text(l.body),helps:text(l.helps)})).filter(l=>l.head&&!/·\s*E\d+\s*·|\bH\d+\s*L\d+\b/.test(l.head)&&l.head.split(/\s+/).length>=3).slice(0,3);}catch{}
+    try{const w=M.raceElementsUI?.portalWorkingOn?.(a);working=(w?.lines||[]).map(l=>({key:text(l.key),head:text(l.head),body:text(l.body),helps:text(l.helps)})).filter(l=>l.head&&!/^race-note:/.test(l.key)/* race points are read below, with the race they came from */&&!/·\s*E\d+\s*·|\bH\d+\s*L\d+\b/.test(l.head)&&l.head.split(/\s+/).length>=3).slice(0,3);}catch{}
     // His notes from the last 90 days on captures he SHARED (audience shared/swimmer -- the ones the swimmer app shows;
     // coach-only captures never). 11 Dec (Andy, on the test email: "I'd like to see notes from captures"): the swimmer
     // wording when there is one, otherwise his note on the capture, led by what it's about ("Breaststroke — ...").
@@ -322,7 +323,7 @@
       // 13 Dec 2026 (Thomas's PDF: "Backstroke: check your hand entry path • Time your rotation into the stroke • Work on: watch
       // your hand entry path • Work on: time your rotation into stroke"): a bulleted voice/video note says each thing twice -- the
       // cue and its "Work on:" echo. Keep the cues (first two), or the work-ons when there are no cues.
-      const bullets=v=>{const raw=String(v||'');if(!/[•\n]/.test(raw))return text(raw);const items=raw.split(/\s*(?:\n|•)\s*/).map(x=>x.trim().replace(/^[-–]\s*/,'')).filter(Boolean);if(items.length<2)return text(raw);
+      const otherName=(()=>{const own=text(a.full_name).split(' ')[0].toLowerCase(),l=[...new Set((M.state?.athletes||[]).map(x=>text(x.full_name).split(' ')[0]).filter(n=>n.length>2&&n.toLowerCase()!==own))].map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));return l.length?new RegExp(`\\b(?:${l.join('|')})\\b`):null;})();const bullets=v=>{const raw=String(v||'');if(!/[•\n]/.test(raw))return text(raw);const items0=raw.split(/\s*(?:\n|•)\s*/).map(x=>x.trim().replace(/^[-–]\s*/,'')).filter(Boolean);/* 17 Dec 2026: 'William, continue kicking well' inside Luke's note lost the name and read as Luke's */const items=items0.filter(x=>!(otherName&&otherName.test(x)));if(items0.length<2)return text(raw);if(!items.length)return'';
         // 13 Dec (William's PDF: "William, focus on your hand entry in freestyle; good you've seen the video, keep thinking about it"):
         // the swimmer's name at the front goes, and a line with nothing to coach in it (no stroke, skill or technique) is left out
         const tidy=x=>{const y=x.replace(/^[A-Z][a-z]+,\s+(?=[a-z])/,'');return y?y[0].toUpperCase()+y.slice(1):y;},coachy=x=>{const k=keysOf(x);return k.strokes.size||k.topics.size;};
@@ -331,7 +332,7 @@
         return pick.map((x,k)=>k?x[0].toLowerCase()+x.slice(1):x).join('; ').replace(/[.;]\s*;/g,';');};
       const short=v=>{v=bullets(v).replace(/^[•\-]\s*/gm,'').replace(/\s*\n\s*/g,'; ');if(v.length<=160)return v;const m=v.match(/^(.{20,160}?[.!?;])(\s|$)/);return m?m[1].replace(/;$/,''):'';};
       // a meet race note is the race report -- too long for a programme (11 Dec: "that's too much"); its first line only
-      const noteOf=c=>{const n0=noteOf0(c);return n0?short(n0):'';};const noteOf0=c=>{const sw=text(c.swimmer_text);if(sw)return sw;const n=text(c.note),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
+      const noteOf=c=>{const n0=noteOf0(c);return n0?short(n0):'';};const noteOf0=c=>{const sw=text(c.swimmer_text);if(sw)return sw;/* 17 Dec 2026: on the phone a typed note is capture_note (note is the cloud column), so his typed notes never reached a PDF. A typed note goes in once it reads as a clean cue */const cn=text(c.capture_note),n=text(c.note)||(cn&&cn[0]!=='{'?(M.swimmerCues?.cleanLine?.(cn,{own:text(a.full_name).split(' ')[0]})?.text||''):''),lab=text(c.text_content||c.title);if(n)return lab&&lab.length<=40&&!n.toLowerCase().startsWith(lab.toLowerCase())?`${lab} — ${n}`:n;return lab.split(' ').length>=4?lab:'';};
       /* 12 Dec 2026 (Andy, on Seth's programme: "needs to actually comprehend the message ... not just random garble repeated, if
          there's not enough info there yet leave it"): a meet race report ("2026 Jasi Christmas Cracker · E76 · 1500 Freestyle · H3 L8 —
          splits ...") is race evidence for the race report, not a training focus, so it never goes in a programme. Only real coaching

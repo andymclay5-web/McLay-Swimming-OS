@@ -215,3 +215,9 @@ body.sp-deep .sp-event .sp-main small{white-space:normal}
 .sp-goals .sp-goal-err{color:#FF9B9B;margin:0;font-size:13px}
 .sp-goals .sp-goal-done summary{margin-top:10px;color:#9FB3C8;font-weight:600;cursor:pointer}
 .sp-goals .sp-goal-link{color:#9CC3FF}
+
+.sp-cue{background:#2A1E14;border-left-color:#FFB37A}.sp-cue small{color:#FFB37A}.sp-cue b{color:#FFF1E4}.sp-cue em{color:#CDB49E}
+.sp-last-race{background:#10302F;color:#BFEDEA}.sp-plain{color:#B9CBDA}.sp-wo li .sp-wo-good{color:#8FE0B8}
+.sp-item-main .sp-cue small{color:#FFB37A}body.sp-deep .sp-wo ol{list-style:none;padding-left:0;gap:16px}.sp-wo ol li{min-width:0}.sp-wo-reply{justify-self:start;margin-top:6px}
+.sp-wo li:not(.sp-wo-latest){border-top:1px solid #2A5577;padding-top:14px}.sp-wo li:not(.sp-wo-latest) .sp-wo-reply{background:none;border:1px solid #3DD6D0;color:#3DD6D0}.sp-wo ol+p{margin-top:16px}
+body.sp-deep .sp-note{display:grid;gap:4px;padding:12px 14px}

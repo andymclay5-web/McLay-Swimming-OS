@@ -24,7 +24,7 @@ const SESSION=`WARM-UP\n400 Free\n\nMAIN SET\n4 x 100 Free kick 15 sr\n8 x 50 Fr
       {id:'cap-private',session_id:s.id,athlete_id:mr.id,athlete_ids:[mr.id],capture_type:'text',title:'8 x 50 Free',text_content:'8 x 50 Free',capture_note:'Coach only: lazy on the walls',block_id:main.id,created_at:at(2),audience:'coach'}];
     M.store.save(M.state);return M.raceElementsUI.portalWorkingOn(mr);},{S:SESSION,d:daysAgo(1)});
   const flat=JSON.stringify(portalCard);
-  assert.match(flat,/Knees bending a lot/,flat);assert.match(flat,/kick from the hips, not the knees/i,flat);
+  /* 17 Dec 2026 (Andy: cues "clean and in plain language"): the card says what to do, not the coach's shorthand */assert.match(flat,/Kick from your hips/,flat);assert.doesNotMatch(flat,/Knees bending a lot/,flat);
   assert.doesNotMatch(flat,/lazy on the walls|cap-private/,'a coach-only note must never be published to the swimmer');
   const line=portalCard.lines[0];assert.equal(line.session,'session-mr');assert.ok(line.clips.some(c=>c.id==='cap-shared'),flat);
 
@@ -42,7 +42,7 @@ const SESSION=`WARM-UP\n400 Free\n\nMAIN SET\n4 x 100 Free kick 15 sr\n8 x 50 Fr
   assert.ok(await sp.evaluate(()=>/LATEST/.test(document.querySelector('.sp-wo li.sp-wo-latest')?.innerText||'')),'the newest focus is marked Latest');
   assert.ok(await sp.evaluate(()=>!!document.querySelector('.sp-wo li.sp-wo-latest details[open] video')),'and its clip is already open');
   assert.equal(await sp.evaluate(()=>document.querySelectorAll('.sp-wo li.sp-wo-latest').length),1);if(process.env.SHOT)await sp.screenshot({path:process.env.SHOT});
-  assert.match(card,/WHAT I’M WORKING ON/);assert.match(card,/Free kick — kick from the hips, not the knees/,card);assert.match(card,/Knees bending a lot/,card);assert.match(card,/▶ Clip/,card);
+  assert.match(card,/WHAT I’M WORKING ON/);assert.match(card,/Kick from your hips/,card);assert.match(card,/▶ Watch the clip/,card);
   assert.doesNotMatch(card,/lazy on the walls/);
   assert.ok(await sp.evaluate(()=>!!document.querySelector('.sp-wo video')),'the shared clip plays on the swimmer card');
   await sp.click('[data-focus-reply="0"]');await sp.selectOption('.sp-modal [name=feeling]','Getting better');await sp.fill('.sp-modal [name=note]','Easier with fins, lost it when tired');await sp.click('.sp-modal [data-save]');

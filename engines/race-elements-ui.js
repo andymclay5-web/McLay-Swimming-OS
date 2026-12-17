@@ -150,7 +150,11 @@
   const cap1=h=>{h=String(h||'');return h?h[0].toUpperCase()+h.slice(1):''};
   UI.portalWorkingOn=a=>{try{const R=RE();if(!R||!a)return null;const shared=c=>['shared','swimmer'].includes(String(c?.audience||''))||!([c?.athlete_id,...(c?.athlete_ids||[])].filter(Boolean).length);
     /* 7 Dec 2026: a meet race note shows the swimmer its positive rewording (race_summary.swimmer) when there is one */const swim=c0=>{const c=M.forSwimmer?M.forSwimmer(c0):c0;let m=null;try{m=R.meetMeta?.(c)}catch{}const sw=m?.race_summary?.swimmer;return sw?{...c,meet_race:{...m,race_summary:{...m.race_summary,...sw}}}:c;};const state={...M.state,captures:(M.state.captures||[]).filter(shared).map(swim)};const t=UI.workingOnText(a,{state});
-    return{at:new Date().toISOString(),first:t.first,lately:t.lately,developing:t.developing,lines:t.lines.map(l=>({key:l.key,head:cap1(l.head),body:l.body,helps:l.helps,session:l.session,clips:l.clips.map(([label,id])=>({label,id}))}))};}catch(err){try{M.freezeRecorder?.note?.('working-on-error',{athlete:a?.id,message:String(err?.message||err),stack:String(err?.stack||'').slice(0,700)})}catch{}return null;}};
+    const old=t.lines.map(l=>({key:l.key,head:cap1(l.head),body:l.body,helps:l.helps,session:l.session,clips:l.clips.map(([label,id])=>({label,id}))}));
+    /* 17 Dec 2026 (Andy: "clean and in plain language ... our commercial product"): the notes on the swimmer's card are the clean cues
+       from swimmer-cues.js; the race-evidence line stays, and the training-gap line shows only when there is nothing else */
+    if(M.swimmerCues?.cardLines){const cues=M.swimmerCues.cardLines(a),race=old.filter(l=>/^race:/.test(l.key)),gap=old.filter(l=>/^gap:/.test(l.key));const lines=[...cues,...race];return{at:new Date().toISOString(),first:t.first,lately:t.lately,developing:t.developing,lines:lines.length?lines:gap};}
+    return{at:new Date().toISOString(),first:t.first,lately:t.lately,developing:t.developing,lines:old};}catch(err){try{M.freezeRecorder?.note?.('working-on-error',{athlete:a?.id,message:String(err?.message||err),stack:String(err?.stack||'').slice(0,700)})}catch{}return null;}};
   /* what the swimmer said back about a focus ("focus_note" from the portal), newest first, per swimmer */
   UI.replies=UI.replies||{};
   UI.replyFor=(a,l)=>{const list=UI.replies[a?.id]||[];const clipIds=new Set([...l.clips.map(([,id])=>id),...(l.c?.ids||[])]);const head=String(l.head||'').toLowerCase();
