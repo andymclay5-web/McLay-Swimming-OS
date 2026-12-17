@@ -22,12 +22,21 @@
   function programme(r){return text(r?.programme||r?.standard_name||r?.name||r?._label);}
   function kind(r){const k=norm(r?.standard_kind||r?._kind),l=norm(programme(r));if(k==='record'||/record/.test(l))return'record';if(/winner|1st/.test(k+' '+l))return'winner';if(/medal|bronze|silver|gold|3rd/.test(k+' '+l))return'medal';if(/finalist|final|8th/.test(k+' '+l))return'finalist';if(k==='qualifying'||/qualif|division|nzsc|nags|champ/.test(l))return'qualifying';return k||'benchmark';}
   function stageRank(k){return({qualifying:10,finalist:20,medal:30,winner:40,record:50,benchmark:60})[k]||70;}
-  function family(label){const n=norm(label);if(/division ii|division 2/.test(n))return'div2';if(/canterbury sc|south island sc/.test(n))return'regional_sc';if(/secondary.*school|nzss/.test(n))return'nzss';if(/national sc|nzsc|new zealand short course/.test(n))return'nzsc';if(/national lc age|nags|age group/.test(n))return'nags';if(/national lc open|nz championships|nz champs|open/.test(n))return'nzopen';if(/world.*short|world sc/.test(n))return'world_sc';if(/world.*long|world lc/.test(n))return'world_lc';if(/olymp/.test(n))return'olympics';return n.replace(/\s+/g,'_');}
-  function familyTrack(f){if(['nzsc','div2','regional_sc','nzss','world_sc'].includes(f))return'SCM';if(['nags','nzopen','world_lc','olympics'].includes(f))return'LCM';return'';}
+  function family(label){const n=norm(label);if(/division ii|division 2/.test(n))return'div2';
+    /* 17 Dec 2026 (Andy: Alex "needs to see qualifying standards for meets like Canterbury champs, south island champs, div 2, nz secondary
+       school"; Matthew Callow, 14, "next goal opens final"): long-course regionals and Australian Age are their own meets, and the national
+       age final / medal / win marks belong to NAGS -- without a meet they had no date, so no age, and were dropped, leaving only opens. */
+    if(/^canterbury lc/.test(n))return'canterbury_lc';if(/^south island lc/.test(n))return'south_island_lc';if(/^australian age/.test(n))return'aus_age';if(/^national age (finalist|medal|winner)/.test(n))return'nags';if(/canterbury sc|south island sc/.test(n))return'regional_sc';if(/secondary.*school|nzss/.test(n))return'nzss';if(/national sc|nzsc|new zealand short course/.test(n))return'nzsc';if(/national lc age|nags|age group/.test(n))return'nags';if(/national lc open|nz championships|nz champs|open/.test(n))return'nzopen';if(/world.*short|world sc/.test(n))return'world_sc';if(/world.*long|world lc/.test(n))return'world_lc';if(/olymp/.test(n))return'olympics';return n.replace(/\s+/g,'_');}
+  function familyTrack(f){if(['nzsc','div2','regional_sc','nzss','world_sc'].includes(f))return'SCM';if(['nags','nzopen','canterbury_lc','south_island_lc','aus_age','world_lc','olympics'].includes(f))return'LCM';return'';}
   function trackFor(r){const f=family(programme(r)),fixed=familyTrack(f);if(fixed)return fixed;const c=courseOf(r);if(c==='SCM'||c==='LCM'||c==='BOTH')return c;return c||'BOTH';}
-  function programmePriority(f,track){const scm={div2:10,regional_sc:20,nzss:25,nzsc:30,nags:40,nzopen:50,world_sc:60,world_lc:70,olympics:80};const lcm={regional_sc:10,nags:30,nzopen:40,world_lc:60,olympics:80,nzsc:90};return(track==='LCM'?lcm:scm)[f]??55;}
+  function programmePriority(f,track){const scm={div2:10,regional_sc:20,nzss:25,nzsc:30,nags:40,nzopen:50,world_sc:60,world_lc:70,olympics:80};const lcm={regional_sc:10,canterbury_lc:10,south_island_lc:20,nags:30,aus_age:35,nzopen:40,world_lc:60,olympics:80,nzsc:90};return(track==='LCM'?lcm:scm)[f]??55;}
   function strengthOrder(a,b,track){const as=Number(a?.seconds),bs=Number(b?.seconds);if(Number.isFinite(as)&&Number.isFinite(bs)&&as!==bs)return bs-as;return programmePriority(a?.family,track)-programmePriority(b?.family,track)||stageRank(a?.kind)-stageRank(b?.kind)||text(a?.label).localeCompare(text(b?.label));}
-  function actionOrder(a,b,track){return programmePriority(a?.family,track)-programmePriority(b?.family,track)||stageRank(a?.kind)-stageRank(b?.kind)||strengthOrder(a,b,track);}
+  // 17 Dec 2026: the next step is the CLOSEST one still ahead (the slowest standard not yet met), whichever meet it is for -- it was always
+  // the first meet on a fixed list. For a swimmer under 18, opens come after every age-group step (Andy, 16 Nov, on Matthew Callow: "he's
+  // not interested in opens yet"), and records last of all.
+  const isOpen=s=>['nzopen','world_sc','world_lc','olympics'].includes(s?.family)||/\bopen\b/i.test(text(s?.label));
+  const stepTier=(s,age)=>s?.kind==='record'?3:/target (20)?\d\d/i.test(text(s?.label))?2/* regional target squads: shown on the ladder, never the headline over a meet */:isOpen(s)&&age!=null&&age<18?1:0;
+  function actionOrder(a,b,track,age=null){return stepTier(a,age)-stepTier(b,age)||strengthOrder(a,b,track);}
   function addYears(date,years){const d=new Date(`${date}T00:00:00Z`);if(!Number.isFinite(d.getTime()))return'';d.setUTCFullYear(d.getUTCFullYear()+years);return d.toISOString().slice(0,10);}
   function latestProgrammeDate(rows){return rows.map(dateOf).filter(Boolean).sort().pop()||'';}
   function futureMeetDate(label,rows,now=today(),idx){
@@ -71,11 +80,11 @@
   function nativeRows(rows,track){const native=(rows||[]).filter(r=>courseOf(r)===track);return native.length?native:rows;}
   function chooseProgrammeRows(rows,ath,event,viewCourse,now=today(),idx){
     if(!rows.length)return[];const label=programme(rows[0]),f=family(label),route=familyTrack(f)||trackFor(rows[0])||text(viewCourse).toUpperCase(),target=futureMeetDate(label,rows,now,idx),age=ageOn(ath?.date_of_birth,target.date),sourceSeason=sourceSeasonFor(rows),targetYr=targetSeason(target.date);
-    const sourceYearRows=sourceSeason?rows.filter(r=>Number(r?.season)===sourceSeason):rows;
+    /* the newest season of each programme (the 2025 final / medal marks go with the 2026 qualifying times) */const newest=new Map();for(const r of rows){const k=norm(programme(r)),y=Number(r?.season);if(Number.isFinite(y)&&!(newest.get(k)>=y))newest.set(k,y);}const sourceYearRows=sourceSeason?rows.filter(r=>{const y=newest.get(norm(programme(r)));return y==null||Number(r?.season)===y;}):rows;
     const ageRows=sourceYearRows.filter(r=>ageFits(r,age));
     let preferred=ageRows.length?ageRows:sourceYearRows.filter(r=>{const{min,max}=ageBounds(r);return min==null&&max==null;});
     preferred=nativeRows(preferred,route);
-    const dedupe=new Map();for(const r of preferred){const sec=secondsOf(r);if(!Number.isFinite(sec)||sec<=0)continue;const k=`${kind(r)}|${sec.toFixed(2)}|${route}`;if(dedupe.has(k))continue;dedupe.set(k,{raw:r,label:programme(r),family:f,kind:kind(r),seconds:sec,course:route,officialCourse:route,sourceCourse:courseOf(r)||route,converted:!!(courseOf(r)&&courseOf(r)!==route),targetDate:target.date,targetSeason:targetYr,sourceSeason,planningProxy:target.planningProxy,sourceDate:target.sourceDate,ageAtTarget:age,sourceStatus:text(r?.source_status||r?.source_version),sourceUrl:text(r?.source_url)});}
+    const dedupe=new Map();for(const r of preferred){const sec=secondsOf(r);if(!Number.isFinite(sec)||sec<=0)continue;const k=`${kind(r)}|${sec.toFixed(2)}|${route}`;if(dedupe.has(k))continue;dedupe.set(k,{raw:r,label:programme(r),family:f,kind:kind(r),seconds:sec,course:route,officialCourse:route,sourceCourse:courseOf(r)||route,converted:!!(courseOf(r)&&courseOf(r)!==route),targetDate:target.date,targetSeason:targetYr,sourceSeason:Number(r?.season)||sourceSeason,planningProxy:target.planningProxy||!!(kind(r)==='qualifying'&&targetYr&&Number(r?.season)<targetYr),sourceDate:target.sourceDate,ageAtTarget:age,sourceStatus:text(r?.source_status||r?.source_version),sourceUrl:text(r?.source_url)});}
     return[...dedupe.values()];
   }
   function staticDeep(event,viewCourse,ath,now=today(),idx){
@@ -83,15 +92,21 @@
     for(const r of rows){const sec=Number(r?._seconds??M.pathway?.seconds?.(r));if(!Number.isFinite(sec)||sec<=0)continue;const k=kind(r);if(k==='qualifying')continue;const label=text(r?._label||M.pathway?.standardLabel?.(r)||programme(r)||'Benchmark'),f=family(label),route=familyTrack(f)||trackFor({...r,programme:label})||courseOf(r)||viewCourse,target=futureMeetDate(label,[r],now,idx),targetYr=targetSeason(target.date);out.push({raw:r,label,family:f,kind:k,seconds:sec,course:route,officialCourse:route,sourceCourse:courseOf(r)||route,converted:!!(courseOf(r)&&courseOf(r)!==route),targetDate:target.date,targetSeason:targetYr,sourceSeason:Number(r?.season)||null,planningProxy:target.planningProxy,sourceDate:target.sourceDate,ageAtTarget:ageOn(ath?.date_of_birth,target.date),sourceStatus:text(r?.source_status||r?.source_version),sourceUrl:text(r?.source_url)});}
     return out;
   }
+  // plain names: "14 yrs national final", "Canterbury LC Champs 2027 (2026 times)"
+  function stepName(s){const m=norm(s.label).match(/^national (sc )?(age|open) (finalist|medal|winner)/)||norm(s.label).match(/^nz (open) (finalist|medal|winner)/);
+    if(m){const k={finalist:'final',medal:'medal',winner:'win'}[m[m.length-1]],open=/\bopen\b/.test(norm(s.label));return`${open?'Open':s.ageAtTarget!=null?`${s.ageAtTarget} yrs`:'Age group'} national ${k}`;}
+    if(!s.planningProxy)return s.label;return s.sourceSeason&&s.targetSeason&&s.sourceSeason!==s.targetSeason?`${s.label} ${s.targetSeason} (${s.sourceSeason} times)`:`${s.label} ${s.targetSeason||''} planning`;}
   function buildEventLadder(ath,event,{course='',now=today(),idx}={}){
     if(!ath||!event)return{course:text(course).toUpperCase(),steps:[],next:null,tracks:{SCM:[],LCM:[]}};const c=text(course||event?.course||event?.pb?.course||'SCM').toUpperCase(),pbSeconds=Number(event?.pbSeconds??event?.seconds??event?.pb?.result_seconds),byProgramme=rowsByProgramme(event,ath,idx),steps=[];
     for(const rows of byProgramme.values())steps.push(...chooseProgrammeRows(rows,ath,event,c,now,idx));
-    steps.push(...staticDeep(event,c,ath,now,idx));
-    const seen=new Set(),clean=[];for(const s of steps){const key=`${s.family}|${s.kind}|${s.seconds.toFixed(2)}|${s.course}|${s.targetSeason||''}`;if(seen.has(key))continue;seen.add(key);const achieved=Number.isFinite(pbSeconds)?pbSeconds<=s.seconds:false,gapSeconds=Number.isFinite(pbSeconds)?Math.max(0,pbSeconds-s.seconds):null,gapPercentage=Number.isFinite(gapSeconds)&&s.seconds>0?gapSeconds/s.seconds*100:null;clean.push({...s,achieved,gapSeconds,gapPercentage,displayLabel:s.planningProxy?`${s.label} ${s.targetSeason||''} planning`:s.label});}
+    // The profile's own age marks are for the age today; the programme rows above are for the age on the day. One age, not both.
+    const ageMark=s=>/^national (sc )?age /.test(norm(s.label)),haveAge=new Set(steps.filter(ageMark).map(s=>`${norm(s.label)}|${s.course}`));
+    steps.push(...staticDeep(event,c,ath,now,idx).filter(s=>!ageMark(s)||!haveAge.has(`${norm(s.label)}|${s.course}`)));
+    const seen=new Set(),clean=[];for(const s of steps){const key=`${s.family}|${s.kind}|${s.seconds.toFixed(2)}|${s.course}|${s.targetSeason||''}`;if(seen.has(key))continue;seen.add(key);const achieved=Number.isFinite(pbSeconds)?pbSeconds<=s.seconds:false,gapSeconds=Number.isFinite(pbSeconds)?Math.max(0,pbSeconds-s.seconds):null,gapPercentage=Number.isFinite(gapSeconds)&&s.seconds>0?gapSeconds/s.seconds*100:null;clean.push({...s,achieved,gapSeconds,gapPercentage,displayLabel:stepName(s)});}
     clean.sort((a,b)=>(a.course===c?0:1)-(b.course===c?0:1)||strengthOrder(a,b,c));
     const tracks={SCM:clean.filter(s=>s.course==='SCM'||s.course==='BOTH'),LCM:clean.filter(s=>s.course==='LCM'||s.course==='BOTH')};
     for(const key of ['SCM','LCM'])tracks[key].sort((a,b)=>strengthOrder(a,b,key));
-    const currentTrack=tracks[c]||clean,actionable=currentTrack.filter(s=>!s.achieved).slice().sort((a,b)=>actionOrder(a,b,c));
+    const currentTrack=tracks[c]||clean,ageNow=ageOn(ath?.date_of_birth,now),actionable=currentTrack.filter(s=>!s.achieved).slice().sort((a,b)=>actionOrder(a,b,c,ageNow));
     const next=actionable[0]||null;
     const nextQualifying=actionable.find(s=>s.kind==='qualifying')||null;
     const nextFinal=currentTrack.filter(s=>s.kind==='finalist'&&!s.achieved).slice().sort((a,b)=>strengthOrder(a,b,c))[0]||null;
@@ -116,8 +131,8 @@
   // medal / winner benchmarks, NZ and Canterbury age records) for his age now and the age he moves up to, with the WA
   // points that time is worth and how far his PB is from it. Rows come from the same standards the ladder uses
   // (same sex / para / active rules); a standard printed for the other course is never shown as this course's.
-  const AGE_ROWS={LCM:[['NAGS qualifying',/^nags$/],['Age finalist',/^national age finalist/],['Age medal',/^national age medal/],['Age winner',/^national age winner/],['NZ age record',/^nz record$/],['Canterbury age record',/^canterbury record$/]],
-    SCM:[['NZSC qualifying',/^nzsc$/],['Division II qualifying',/^division ii$/],['Age finalist',/^national sc age finalist/],['Age medal',/^national sc age medal/],['Age winner',/^national sc age winner/],['Canterbury age record',/^canterbury record$/]]};
+  const AGE_ROWS={LCM:[['Canterbury champs',/^canterbury lc/],['South Island champs',/^south island lc/],['NAGS qualifying',/^nags$/],['Australian Age qualifying',/^australian age/],['Age finalist',/^national age finalist/],['Age medal',/^national age medal/],['Age winner',/^national age winner/],['NZ age record',/^nz record$/],['Canterbury age record',/^canterbury record$/]],
+    SCM:[['Canterbury champs',/^canterbury sc/],['South Island champs',/^south island sc/],['Division II qualifying',/^division ii$/],['NZ Secondary Schools',/^nz secondary schools/],['NZSC qualifying',/^nzsc$/],['Age finalist',/^national sc age finalist/],['Age medal',/^national sc age medal/],['Age winner',/^national sc age winner/],['Canterbury age record',/^canterbury record$/]]};
   function ageTable(ath,event,course,{now=today(),ages=null}={}){
     const c=text(course||event?.course||'SCM').toUpperCase()==='LCM'?'LCM':'SCM',age=ageOn(ath?.date_of_birth,now);
     const cols=(ages||(age!=null?[age,age+1]:[])).filter(x=>Number.isFinite(Number(x)));if(!cols.length)return null;
@@ -127,13 +142,14 @@
     const rows=[];
     for(const[label,re]of AGE_ROWS[c]){
       const mine=usable.filter(r=>re.test(norm(programme(r))));if(!mine.length)continue;
-      const cells=cols.map(ag=>{const fit=mine.filter(r=>{const{min,max}=ageBounds(r);return min!=null&&max!=null&&ag>=min&&ag<=max&&max-min<=3;});
+      const cells=cols.map(ag=>{const fit=mine.filter(r=>{const{min,max}=ageBounds(r);return min!=null&&max!=null&&ag>=min&&ag<=max&&(max-min<=3||min>=15&&kind(r)==='qualifying');});
         const own=fit.filter(r=>courseOf(r)===c),pool=own.length?own:fit.filter(r=>courseOf(r)==='BOTH');if(!pool.length)return{age:ag};
         const best=pool.sort((x,y)=>Number(y?.season||0)-Number(x?.season||0)||(ageBounds(x).max-ageBounds(x).min)-(ageBounds(y).max-ageBounds(y).min))[0],sec=secondsOf(best);
         if(!Number.isFinite(sec)||sec<=0)return{age:ag};const gap=Number.isFinite(pb)?pb-sec:null;
         return{age:ag,seconds:sec,points:pts(sec),gap,achieved:gap!=null&&gap<=0,season:text(best?.season),group:text(best?.age_group)};});
       if(cells.some(x=>x.seconds))rows.push({label,cells});
     }
+    /* easiest first, so the table reads as steps up */const at=x=>x.cells.find(k=>k.seconds)?.seconds||0;rows.sort((x,y)=>at(y)-at(x));
     return rows.length?{course:c,age,ages:cols,pb:Number.isFinite(pb)?{seconds:pb,points:pts(pb)}:null,rows}:null;
   }
   P.ageTable=ageTable;

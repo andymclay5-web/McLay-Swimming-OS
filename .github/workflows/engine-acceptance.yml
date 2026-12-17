@@ -101,6 +101,7 @@ jobs:
           node tests/swimmer-display-regression.cjs
           node tests/performance-wps-regression.cjs
           node tests/performance-pathway-ck.cjs
+          node tests/pathway-age-meets-20261217.cjs
           node tests/board-evidence-regression.cjs
           node tests/friday-session-board-regression.cjs
           node tests/persisted-round-repair-20260826.cjs
