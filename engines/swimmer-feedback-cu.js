@@ -78,13 +78,6 @@
   // at that line instead of just having a note attached.
   function canApplyBoundary(a){return a.action_type==='finish'&&a.item_id&&M.athleteSessionBE?.endAtItem&&M.state?.canonicalSessions?.[a.session_id];}
   async function applyBoundary(a){const session=M.state.canonicalSessions[a.session_id],ath=selected();if(!session||!ath)return;M.athleteSessionBE.endAtItem(session,ath.id,a.item_id,{});try{await M.swimmerInviteBN?.acknowledgeSessionAction?.(a.id)}catch{}M.ui.renderCurrent?.();M.toast?.(`${ath.full_name||'Swimmer'} · session boundary applied`);}
-  function annotatePerformance(){
-    const root=document.querySelector('#athletesView');if(!root)return;
-    root.querySelectorAll('.cn-event>summary').forEach(summary=>{
-      const pb=summary.querySelector('strong');if(pb&&!/^PB\b/i.test(text(pb.textContent)))pb.textContent=`PB ${text(pb.textContent)}`;
-      const next=summary.querySelector('[data-cn-next]');if(next&&!/pathway|^next:/i.test(text(next.textContent)))next.textContent=`Pathway · ${text(next.textContent)||'next step'}`;
-    });
-  }
   async function render(){
     const ath=selected(),panel=document.querySelector('#athletesView [data-cn-panel]');if(!ath||!panel||M.state?.settings?.loopAthleteTab!=='training')return;
     panel.querySelector('[data-cu-feedback]')?.remove();
@@ -106,10 +99,9 @@
   function install(){
     const athleteRoot=document.querySelector('#athletesView');
     athleteRoot?.addEventListener('click',e=>{if(e.target.closest?.('[data-cn-tab="training"]'))setTimeout(render,0);});
-    if(athleteRoot){const observer=new MutationObserver(annotatePerformance);observer.observe(athleteRoot,{subtree:true,childList:true,characterData:true});annotatePerformance();}
     if(M.state?.settings?.view==='athletes'&&M.state?.settings?.loopAthleteTab==='training')setTimeout(render,0);
     const s=document.createElement('style');s.textContent='.cu-feedback-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 0;border-top:1px solid #e4edf1;align-items:center}.cu-feedback-row>div{display:grid;gap:2px}.cu-feedback-row span{font-size:12px}.cu-feedback-row small{font-size:10px;color:#647a86}.cu-feedback-row button{font-size:11px}.cu-feedback-actions{display:flex;flex-direction:column;gap:4px;align-items:stretch}.cu-stroke-verdict{font-size:11px;font-weight:700;margin:2px 0;padding:5px 7px;border-radius:8px;background:#eef6f0;color:#1b6b50}.cu-stroke-verdict.hold{background:#fdf3e4;color:#8a5a12}';document.head.append(s);
   }
   if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();}
-  X.render=render;X.annotatePerformance=annotatePerformance;X.evaluateStrokeChallenge=evaluateStrokeChallenge;X.applyStrokeOverride=applyStrokeOverride;X.canApplyStroke=canApplyStroke;X.strokeChallengeContext=strokeChallengeContext;X.strokeAlreadyApplied=strokeAlreadyApplied;
+  X.render=render;X.evaluateStrokeChallenge=evaluateStrokeChallenge;X.applyStrokeOverride=applyStrokeOverride;X.canApplyStroke=canApplyStroke;X.strokeChallengeContext=strokeChallengeContext;X.strokeAlreadyApplied=strokeAlreadyApplied;
 })(globalThis);

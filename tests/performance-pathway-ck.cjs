@@ -44,7 +44,8 @@ assert.equal(q('NAGS','LCM').seconds,312.73,'NAGS outlook must use the native LC
 assert.equal(q('NAGS','SCM'),undefined,'NAGS must not leak into the SCM ladder');
 assert.equal(q('NZ Championships','LCM').seconds,311.36,'NZ Championships stays on native LCM track');
 assert.equal(q('NZ Championships','SCM'),undefined,'NZ Championships must not leak into the SCM ladder');
-assert.equal(q('Division II','SCM').targetSeason,2027,'past Division II becomes next-edition SCM planning level');
+assert.equal(q('Division II','LCM').targetSeason,2027,'Division II is a long course meet from 2027 (Andy, 18 Dec 2026)');
+assert.equal(q('Division II','SCM'),undefined,'Division II is no longer a short course meet');
 assert.equal(q('Canterbury SC Champs','SCM').targetSeason,2027,'past regional SC champs becomes next-edition planning level');
 assert.equal(q('Canterbury SC Champs','SCM').ageAtTarget,17,'future regional level uses age at projected next edition');
 const nzscFinal=ladder.steps.find(s=>s.family==='nzsc'&&s.kind==='finalist');

@@ -40,3 +40,22 @@ assert.equal(ladder(76,'LCM',{deeper:deep}).tracks.LCM.filter(s=>/national final
 const rows=P.ageTable(ath,{distance:100,stroke:'Freestyle',seconds:76.49,course:'LCM'},'LCM',{now:'2026-12-17'}).rows.map(r=>r.label);
 for(const x of ['South Island champs','Canterbury champs','Australian Age qualifying'])assert.ok(rows.includes(x),x);
 console.log('PATHWAY_AGE_MEETS_PASS');
+// 18 Dec 2026 (Andy): Division II 2027 is long course; both course times on each event; enter each meet with the best time it takes.
+global.MSOS4.targets={convert:(sec,from,to)=>from===to?{seconds:sec}:{seconds:sec+(to==='LCM'?1.7:-1.7)}};
+standards.push({...q('Division II','LCM',2027,14,14,66.3,'2027-06-11'),ceiling_seconds:64.46});
+const both=(SCM,LCM,course)=>ladder(course==='LCM'?LCM:SCM,course,{bests:{SCM,LCM}});
+l=both(79.99,76.49,'SCM');
+assert.equal(l.nextBy.SCM.label,'Canterbury SC Champs');assert.equal(l.nextBy.SCM.via,'converted');assert.ok(Math.abs(l.nextBy.SCM.gapSeconds-(74.79-67.3))<.001,'gap from the converted long course time');
+assert.equal(l.nextBy.LCM.label,'Canterbury LC Champs');assert.equal(l.nextBy.LCM.via,'own');assert.ok(Math.abs(l.nextBy.LCM.gapSeconds-1.49)<.001);
+assert.equal(both(70,74,'LCM').nextBy.LCM.label,'Division II','Division II sits in the long course ladder');
+// A meet that only takes times swum on its own course, and a national final, are not met by a converted time -- they say so.
+l=both(59.5,63.5,'LCM');const aus=l.tracks.LCM.find(s=>/^Australian Age/.test(s.label)),fin=l.tracks.LCM.find(s=>/age finalist/.test(s.label)),nags=l.tracks.LCM.find(s=>s.label==='NAGS');
+assert.equal(aus.achieved,false);assert.equal(aus.needsSwim,true);assert.equal(fin.achieved,false);assert.equal(fin.needsSwim,true);assert.equal(nags.achieved,true);
+assert.equal(l.tracks.LCM.find(s=>s.label==='Division II').tooFast,true,'past the Division II ceiling');
+// Never raced long course: the gap is from the short course time, nothing is invented as a long course best.
+l=ladder(79.99,'SCM',{bests:{SCM:79.99}});assert.ok(Math.abs(l.nextBy.LCM.gapSeconds-(81.69-77.15))<.001);assert.equal(l.bests.LCM,undefined);
+// Para: no conversion; a qualifying time counts from either course exactly as swum.
+P.isPara=()=>true;global.MSOS4.pathway.isPara=()=>false;l=both(64,70,'LCM');const pn=l.tracks.LCM.find(s=>s.label==='NAGS');if(pn){assert.equal(pn.achieved,true);assert.equal(pn.via,'either');assert.equal(pn.entrySeconds,64);}P.isPara=()=>false;
+let x=P.compareCourses({distance:100,stroke:'Freestyle',bests:{SCM:79.99,LCM:76.49}});assert.equal(x.stronger,'LCM');assert.ok(Math.abs(x.worth-74.79)<.001&&Math.abs(x.by-5.2)<.001);
+assert.equal(P.compareCourses({distance:100,stroke:'Freestyle',bests:{SCM:79.99}}),null);
+console.log('PATHWAY_TWO_COURSES_PASS');

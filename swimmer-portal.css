@@ -20,3 +20,5 @@
 .sp-last-race{margin:7px 0 2px;padding:7px 11px;border-radius:10px;background:#e8f6f6;color:#0f4f52;font-size:.88rem;line-height:1.4}
 .sp-plain{margin:4px 0 2px;color:#486475;font-size:.9rem;line-height:1.35}
 .sp-wo-good{color:#1f6b4a}
+
+.sp-event>summary>.sp-courses{grid-column:1/-1;display:grid;gap:5px}.sp-c{display:grid;grid-template-columns:42px 74px minmax(0,1fr);gap:6px;align-items:baseline}.sp-c i{font-style:normal;font-size:.82rem;color:#6d818c}.sp-c strong{text-align:left;font-variant-numeric:tabular-nums}.sp-c small,.sp-diff{font-size:.82rem;line-height:1.35;color:#5b707c}.sp-c small b{display:inline;font-weight:600;color:#33515f}.sp-diff{color:#0d6b7a}body.sp-deep .sp-c small b{color:#DCE7F1}body.sp-deep .sp-c i,body.sp-deep .sp-c small{color:#9FB3C8}body.sp-deep .sp-c strong,body.sp-deep .sp-diff{color:#3DD6D0}
