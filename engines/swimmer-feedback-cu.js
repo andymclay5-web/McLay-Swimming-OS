@@ -82,7 +82,7 @@
     const root=document.querySelector('#athletesView');if(!root)return;
     root.querySelectorAll('.cn-event>summary').forEach(summary=>{
       const pb=summary.querySelector('strong');if(pb&&!/^PB\b/i.test(text(pb.textContent)))pb.textContent=`PB ${text(pb.textContent)}`;
-      const next=summary.querySelector('[data-cn-next]');if(next&&!/pathway/i.test(text(next.textContent)))next.textContent=`Pathway · ${text(next.textContent)||'next step'}`;
+      const next=summary.querySelector('[data-cn-next]');if(next&&!/pathway|^next:/i.test(text(next.textContent)))next.textContent=`Pathway · ${text(next.textContent)||'next step'}`;
     });
   }
   async function render(){
