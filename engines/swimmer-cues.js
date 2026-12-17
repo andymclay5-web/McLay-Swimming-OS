@@ -92,7 +92,7 @@
       const title=titleOf(c),ts=strokeOfTitle(title);let src=sourceLines(c),group=false;
       if(!mine){const named=N.unique?N.own:N.full;const re=new RegExp(`(?:^|[\\s•])${esc(named)}\\b`);const about=src.filter(l=>re.test(l));
         if(about.length)src=about.map(l=>N.unique?l:l.replace(N.full,N.own));else if(!who.length&&inGroup(a,base.session))group=true;else continue;}
-      let lead='';const lines=src.map(l=>{const x=C.cleanLine(l,N);if(!x)return null;if(x.stroke)lead=x.stroke;return{...x,stroke:x.stroke||lead||ts};}).filter(x=>x&&(!group||x.kind==='do'));
+      let lead='';const lines=src.map(l=>{const only=STROKES[l.toLowerCase()];if(only){lead=only;return null;}const x=C.cleanLine(l,N);if(!x)return null;if(x.stroke)lead=x.stroke;return{...x,stroke:x.stroke||lead||ts};}).filter(x=>x&&(!group||x.kind==='do'));
       if(!lines.length&&!base.clip)continue;out.push({...base,lines,group,topic:title&&!(N.own&&title.toLowerCase().includes(N.own.toLowerCase()))?title:ts});}
     return out.sort((x,y)=>y.at.localeCompare(x.at));};
 
@@ -136,10 +136,12 @@
 
   // Typed notes from before notes were tidied on save: one at a time, in the background, the server's clean swimmer wording is
   // added beside the coach's own words (the same clean_note a typed note gets today). Each note is tried once.
-  C.needsTidy=c=>shared(c)&&!isRace(c)&&!text(c.swimmer_text)&&text(typed(c)).split(' ').length>=2&&(Date.parse(c.created_at||0)||0)>Date.now()-NOTE_DAYS*DAY;
-  C.tidyBacklog=async()=>{const st=M.state?.settings;if(!st||!M.intake?.cleanNote||!M.cloud?.ready?.())return null;const tried=st.cueTidyTried||(st.cueTidyTried={});
-    const c=(M.state.captures||[]).filter(x=>C.needsTidy(x)&&!tried[x.id]).sort((x,y)=>String(y.created_at||'').localeCompare(String(x.created_at||'')))[0];if(!c)return null;
-    try{const before=typed(c),title=titleOf(c),r=await M.intake.cleanNote(title?`${title}: ${before}`:before);tried[c.id]=1;const out=(r?.swimmerNotes||[]).map(text).filter(Boolean);
-      const live=(M.state.captures||[]).find(x=>x.id===c.id);if(out.length&&live&&!text(live.swimmer_text)&&typed(live)===before){live.swimmer_text=out.length===1?out[0]:out.map(x=>`• ${x}`).join('\n');live.updated_at=new Date().toISOString();M.store?.save?.(M.state);try{M.cloud.stageCapture?.(live);}catch{}return live.id;}
+  // the words to tidy: a typed note, or a clip whose written-up words were replaced by its title (they are still in original_text)
+  const roughOf=c=>text(typed(c)).split(' ').length>=2?typed(c):titleOf(c)&&text(c.original_text).split(' ').length>=4&&text(c.original_text)!==text(c.text_content)?String(c.original_text):'';
+  C.needsTidy=c=>shared(c)&&!isRace(c)&&!text(c.swimmer_text)&&!!roughOf(c)&&(Date.parse(c.created_at||0)||0)>Date.now()-NOTE_DAYS*DAY;
+  C.tidyBacklog=async only=>{const st=M.state?.settings;if(!st||!M.intake?.cleanNote||!M.cloud?.ready?.())return null;const tried=st.cueTidyTried||(st.cueTidyTried={});
+    const c=(M.state.captures||[]).filter(x=>(!only||x.id===only)&&C.needsTidy(x)&&!tried[x.id]).sort((x,y)=>String(y.created_at||'').localeCompare(String(x.created_at||'')))[0];if(!c)return null;
+    try{const before=roughOf(c),title=titleOf(c),r=await M.intake.cleanNote(title?`${title}: ${before}`:before);tried[c.id]=1;const out=(r?.swimmerNotes||[]).map(text).filter(Boolean);
+      const live=(M.state.captures||[]).find(x=>x.id===c.id);if(out.length&&live&&!text(live.swimmer_text)&&roughOf(live)===before){live.swimmer_text=out.length===1?out[0]:out.map(x=>`• ${x}`).join('\n');live.updated_at=new Date().toISOString();M.store?.save?.(M.state);try{M.cloud.stageCapture?.(live);}catch{}return live.id;}
       M.store?.save?.(M.state);return null;}catch{return null;}};/* offline or refused: tried again next time */
 })(globalThis);

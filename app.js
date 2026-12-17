@@ -756,7 +756,7 @@
  // Deliberately excludes every Meet-specific table/type (meet_schedule/meet_entries/live_meet_results/
  // meet_qualifying), per the standing "Meet is shelved" instruction.
  C.CORE_WRITE_TABLES=['sessions','session_blocks','attendance','captures','session_transcriptions','session_adaptations','timed_sets','training_test_results','session_reviews','athletes','coach_results','world_aquatics_base_times','pathway_standards'];
- C.WRITE_ORDER={athletes:5,world_aquatics_base_times:6,pathway_standards:7,sessions:10,session_blocks:20,attendance:25,training_test_results:25,timed_sets:25,session_adaptations:25,coach_results:26,media:30,captures:40,session_transcriptions:50,session_reviews:60};
+ C.WRITE_ORDER={athletes:5,world_aquatics_base_times:6,pathway_standards:7,sessions:10,session_blocks:20,attendance:25,training_test_results:25,timed_sets:25,session_adaptations:25,coach_results:26,captures:40,session_transcriptions:50,session_reviews:60,/* 17 Dec 2026: the words go before the video, so a swimmer reads the note while the clip is still uploading (the capture row is sent again with its clip) */media:70};
  C.SCHEMA_CONTRACT=Object.freeze({
   sessions:['id','organisation_id','session_date','day_part','venue','title','squads','planned_distance','primary_system','technical_focus','plan_cue','next_session_cue','season_name','week_start','week_phase','week_objective','week_carry_forward','season_plan_id','weekly_plan_id','lane_count','pool_course','workout','sets','step_number','previous_session_id','status','updated_at','created_by','last_editor_role','last_editor_name'],
   session_blocks:['id','organisation_id','session_id','block_type','title','sort_order','items','notes','status','source_transcription_id','updated_at','created_by'],
