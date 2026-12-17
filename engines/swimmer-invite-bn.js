@@ -170,7 +170,7 @@ function safeMeet(a){return(M.state.meetEntries||[]).filter(x=>String(x.athlete_
   // indistinguishable from a true hang. onStep (optional) now fires between each sub-step so the next
   // occurrence's breadcrumb names the specific one still running, the same diagnostic-first approach that
   // found the real pathway_standards staleness bug on the 18th.
-  function athleteShapeFor(a){return{id:String(a.id),full_name:a.full_name||'',preferred_name:a.preferred_name||a.nickname||'',squad:a.squad||'',date_of_birth:a.date_of_birth||'',current_s_class:a.current_s_class||'',current_sb_class:a.current_sb_class||'',current_sm_class:a.current_sm_class||''};}
+  function athleteShapeFor(a){return{id:String(a.id),full_name:a.full_name||'',call_names:globalThis.MSOSEngines?.Evidence?.callNames?.(a,M.state)||[],preferred_name:a.preferred_name||a.nickname||'',squad:a.squad||'',date_of_birth:a.date_of_birth||'',current_s_class:a.current_s_class||'',current_sb_class:a.current_sb_class||'',current_sm_class:a.current_sm_class||''};}
   function sessionsPartFor(a,step){step('sessions');const sessions=sessionsFor(a),currentId=String(M.currentSession?.()?.id||''),session=sessions.find(s=>s.id===currentId)||safeSession(a);return{session,sessions};}
   function payloadFor(a,onStep){
     const step=name=>{try{onStep?.(name)}catch{}};

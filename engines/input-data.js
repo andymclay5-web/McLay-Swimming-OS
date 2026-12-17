@@ -51,7 +51,7 @@
     pool=athletes().filter(a=>(Array.isArray(a?.source_profile?.results_aliases)?a.source_profile.results_aliases:[]).some(x=>lc(String(x?.name||x||'')).replace(/[^a-z' ()-]/g,' ').replace(/\s+/g,' ').trim()===base));if(pool.length)return{candidates:pool,kind:'full'};
     pool=athletes().filter(a=>lc(boardName(a))===base||lc(a.preferred_name||a.board_name||a.nickname)===base);if(pool.length)return{candidates:pool,kind:'deck'};
     const first=base.split(' ')[0],rest=base.split(' ').slice(1).join(' ');
-    pool=athletes().filter(a=>{const parts=lc(a.full_name).split(' ');return parts[0]===first||parts[0].startsWith(first)&&first.length>=3;});
+    pool=athletes().filter(a=>{const parts=lc(a.full_name).split(' ');return parts[0]===first||parts[0].startsWith(first)&&first.length>=3||(globalThis.MSOSEngines?.Evidence?.callNames?.(a,M.state)||[]).some(n=>lc(n)===first);});
     if(rest)pool=pool.filter(a=>{const parts=lc(a.full_name).split(' ');const last=parts.slice(1).join(' ');return last.startsWith(rest)||parts.slice(1).some(p=>p.startsWith(rest));});
     return{candidates:pool,kind:pool.length===1?'first':pool.length?'ambiguous':'none'};}
   // One entry -> {name, seconds, stroke, distance, date, course, candidates, athleteId}

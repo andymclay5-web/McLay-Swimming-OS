@@ -27,7 +27,7 @@
   const tidyWords=v=>{let x=v;for(const[a,b]of TERMS)x=x.replace(a,b);return x.replace(/\s+([,.;!?])/g,'$1').replace(/[\s;,.–—-]+$/,'').trim();};
 
   // One line of a note -> {text, kind:'do'|'good'|'see', stroke} or null when it isn't something to say to a swimmer.
-  C.cleanLine=(raw,{own='',others=null}={})=>{
+  C.cleanLine=(raw,{own='',called=null,others=null}={})=>{/* called: every first name they answer to */const me=(called?.length?called:own?[own]:[]).map(esc).join('|');
     let t=text(raw).replace(/^[\s•*\-–—]+/,'').replace(/[“”"]/g,'');let stroke='';if(!t)return null;
     if(/[{}🎙]|https?:|\b\d+[:.]\d{2}\b|·\s*E\d+\s*·|\bsplits?\b/iu.test(t))return null;
     if(others&&others.test(t))return null;
@@ -35,11 +35,11 @@
     for(let k=0;k<4;k++){const before=t;
       t=t.replace(new RegExp(`^(${strokeWord})\\s*(?::|[–—]|\\s-\\s)\\s*`,'i'),(_,m)=>{lead(m);return'';});
       t=t.replace(new RegExp(`^(?:in|on|during)\\s+(?:your\\s+)?(${strokeWord})\\s*,\\s*`,'i'),(_,m)=>{lead(m);return'';});
-      if(own)t=t.replace(new RegExp(`^${esc(own)}\\s*[,:]\\s*`,'i'),'');
+      if(me)t=t.replace(new RegExp(`^(?:${me})\\s*[,:]\\s*`,'i'),'');
       t=t.replace(/^[•\s]+/,'').replace(/^work on\s*:\s*/i,'');
       t=t.replace(/^(?:and|but|so|then|also|now)\s+/i,'').replace(/^(?:please\s+)?(?:you\s+)?(?:need|want|try|aim|remember|make sure)s?\s+to\s+/i,'').replace(/^(?:work on\s+)?(?:more|better) focus on\s+/i,'focus on ').replace(/^you\s+(?:can|could|should|must)\s+/i,'').replace(/^you\s+keep\s+your\b/i,'keep your');
       if(t===before)break;}
-    if(!t||TALK.test(t)||own&&new RegExp(`\\b${esc(own)}\\b`,'i').test(t)||/\b(it'll|it will|this will|that will|because|as a result)\b/i.test(t))return null;
+    if(!t||TALK.test(t)||me&&new RegExp(`\\b(?:${me})\\b`,'i').test(t)||/\b(it'll|it will|this will|that will|because|as a result)\b/i.test(t))return null;
     const nb=t.match(/^your (.+?) needs? to be (\w+)\b(.*)$/i);if(nb)t=`Make your ${nb[1]} ${nb[2]}${nb[3]}`;
     const f=t.match(/^(?:focus(?:ing)?|work(?:ing)?|concentrate) on\s+(.+)$/i)||t.match(/^(?:looking at|think(?:ing)? about)\s+(.+)$/i);
     if(f){let r=f[1];const w=r.split(' ')[0],v=toVerb(w);
@@ -60,11 +60,12 @@
   const meta=c=>{try{const m=M.raceElements?.meetMeta?.(c);if(m)return m;}catch{}return null;};
   const isRace=c=>/^meetobs-/i.test(String(c?.id||''))||!!meta(c)||/·\s*E\d+\s*·/.test(String(c?.text_content||''));
   const firstOf=a=>text(a?.preferred_name||a?.full_name).split(' ')[0]||'';
-  function namesFor(a){const all=(M.state.athletes||[]),own=text(a.full_name).split(' ')[0],lc=own.toLowerCase();const same=all.filter(x=>x.active!==false&&text(x.full_name).split(' ')[0].toLowerCase()===lc);
-    const oth=[...new Set(all.filter(x=>String(x.id)!==String(a.id)).map(x=>text(x.full_name).split(' ')[0]).filter(n=>n.length>2&&n.toLowerCase()!==lc))];
+  const calls=a=>globalThis.MSOSEngines?.Evidence?.callNames?.(a,M.state)||[text(a.full_name).split(' ')[0]].filter(Boolean);
+  function namesFor(a){const called=calls(a),mineLc=new Set(called.map(n=>n.toLowerCase())),all=(M.state.athletes||[]),own=text(a.full_name).split(' ')[0],lc=own.toLowerCase();const same=all.filter(x=>x.active!==false&&text(x.full_name).split(' ')[0].toLowerCase()===lc);
+    const oth=[...new Set(all.filter(x=>String(x.id)!==String(a.id)).flatMap(calls).filter(n=>n.length>2&&!mineLc.has(n.toLowerCase())))];
     const otherFull=same.filter(x=>String(x.id)!==String(a.id)).map(x=>text(x.full_name));
     const list=[...oth,...otherFull].map(esc);
-    return{own,unique:same.length<=1,full:text(a.full_name),others:list.length?new RegExp(`\\b(?:${list.join('|')})\\b`):null};}
+    return{own,called,unique:same.length<=1,full:text(a.full_name),others:list.length?new RegExp(`\\b(?:${list.join('|')})\\b`):null};}
   // was this swimmer in the group: on that session's Roll; when no Roll was taken, their squad was down for the session
   function inGroup(a,sessionId){if(!sessionId)return false;const rows=(M.state.attendance||[]).filter(r=>r.session_id===sessionId);const on=r=>/present|modified|late/i.test(String(r.status||''));
     if(rows.some(on))return rows.some(r=>String(r.athlete_id)===String(a.id)&&on(r));
@@ -90,7 +91,7 @@
         const ln=[...src.map(x=>C.cleanLine(x,N)).filter(x=>x?.kind==='do'),...good.map(x=>C.cleanLine(x,N)).filter(x=>x?.kind==='good')];if(!ln.length)continue;
         const stroke=STROKES[text(m.stroke).toLowerCase()]||L.stroke||'';out.push({...base,clip:false,lines:ln.map(x=>({...x,stroke:x.stroke||stroke})),race:{event:m.distance&&stroke?`${m.distance} ${stroke}`:L.event,meet:text(m.meet||L.meet).replace(/^\d{4}\s+/,''),stroke}});continue;}
       const title=titleOf(c),ts=strokeOfTitle(title);let src=sourceLines(c),group=false;
-      if(!mine){const named=N.unique?N.own:N.full;const re=new RegExp(`(?:^|[\\s•])${esc(named)}\\b`);const about=src.filter(l=>re.test(l));
+      if(!mine){const named=N.unique?N.called.map(esc).join('|'):esc(N.full);const re=new RegExp(`(?:^|[\\s•])(?:${named})\\b`);const about=src.filter(l=>re.test(l));
         if(about.length)src=about.map(l=>N.unique?l:l.replace(N.full,N.own));else if(!who.length&&inGroup(a,base.session))group=true;else continue;}
       let lead='';const lines=src.map(l=>{const only=STROKES[l.toLowerCase()];if(only){lead=only;return null;}const x=C.cleanLine(l,N);if(!x)return null;if(x.stroke)lead=x.stroke;return{...x,stroke:x.stroke||lead||ts};}).filter(x=>x&&(!group||x.kind==='do'));
       if(!lines.length&&!base.clip)continue;out.push({...base,lines,group,topic:title&&!(N.own&&title.toLowerCase().includes(N.own.toLowerCase()))?title:ts});}
