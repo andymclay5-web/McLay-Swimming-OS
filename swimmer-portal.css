@@ -13,3 +13,10 @@
 .sp-whole{margin:12px 0 6px;border:1px solid #d3e6ee;border-radius:12px;padding:8px 12px;background:#fff}
 .sp-whole summary{cursor:pointer;font-weight:600;color:#2b6178}
 .sp-whole pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:.92rem;line-height:1.4;color:#102f40;margin:8px 0 0}
+
+/* 17 Dec 2026: the coach's cue on a set */
+.sp-cue{display:grid;gap:2px;margin:8px 0 4px;padding:9px 12px;border-radius:12px;border-left:3px solid #d9822b;background:#fff4ea}
+.sp-cue small{font-size:.75rem;font-weight:700;color:#8a4a12}.sp-cue b{font-size:.98rem;font-weight:600;line-height:1.35;color:#4a2808}.sp-cue em{font-style:normal;font-size:.8rem;color:#7a5a3e}
+.sp-last-race{margin:7px 0 2px;padding:7px 11px;border-radius:10px;background:#e8f6f6;color:#0f4f52;font-size:.88rem;line-height:1.4}
+.sp-plain{margin:4px 0 2px;color:#486475;font-size:.9rem;line-height:1.35}
+.sp-wo-good{color:#1f6b4a}
