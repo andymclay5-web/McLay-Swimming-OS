@@ -99,6 +99,7 @@ jobs:
           node tests/goal-links-20261209.cjs
           node tests/parent-view-20261209.cjs
           node tests/swimmer-page-self-updating-20261209.cjs
+          node tests/agreements-20261219.cjs
           node tests/live-set-timeline-20261209.cjs
           node tests/simple-swimmer-details-20261209.cjs
           node tests/swimmer-plain-words-20261209.cjs

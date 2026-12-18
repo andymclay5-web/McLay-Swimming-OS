@@ -32,6 +32,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   const q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));
   await q.route('**/rest/v1/rpc/msos_swimmer_portal_snapshot',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({athlete_id:'a-matt',payload:{athlete:{id:'a-matt',full_name:'Matthew Robertson'},session:payload,sessions:[payload]}})}));
   await q.route('**/rest/v1/rpc/msos_swimmer_session_actions_snapshot',r=>r.fulfill({contentType:'application/json',body:'[]'}));
+  /* 19 Dec 2026: this swimmer has agreed to the terms (engines/agreements-text.js); the terms screen has its own test */await q.route('**/rest/v1/rpc/msos_agreement_status',r=>r.fulfill({json:{agreed:{swimmer_terms:1},under_13:false}}));
   await q.addInitScript(()=>{try{localStorage.setItem('msos_swimmer_device_token_v1','test-device');}catch{}});
   await q.goto(new URL('swimmer-portal.html',BASE).href);
   await q.waitForSelector('.sp-session-item',{timeout:15000});

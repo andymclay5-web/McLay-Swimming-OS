@@ -31,7 +31,7 @@ const SESSION=`WARM-UP\n400 Free\n\nMAIN SET\n4 x 100 Free kick 15 sr\n8 x 50 Fr
   // ---- 2: the swimmer's own portal ----
   const sp=await (await b.newContext({viewport:{width:390,height:844}})).newPage();sp.on('pageerror',e=>errors.push(e.message));
   const sent=[];
-  await sp.route('**/rest/v1/rpc/**',async route=>{const name=route.request().url().split('/rpc/')[1];const body=JSON.parse(route.request().postData()||'{}');
+  await sp.route('**/rest/v1/rpc/**',async route=>{const name=route.request().url().split('/rpc/')[1];/* 19 Dec 2026: this swimmer has agreed to the terms (engines/agreements-text.js); the terms screen has its own test */if(name==='msos_agreement_status')return route.fulfill({json:{agreed:{swimmer_terms:1},under_13:false}});const body=JSON.parse(route.request().postData()||'{}');
     if(name==='msos_swimmer_portal_snapshot')return route.fulfill({json:{athlete_id:'athlete-matthew-robertson',payload:{athlete:{full_name:'Matthew Robertson',squad:'National'},sessions:[],workingOn:portalCard,sharedEvidence:[{id:'cap-shared',type:'video',title:'Free kick',text:'Knees bending a lot',url:'data:video/mp4;base64,AAAA'}]}}});
     if(name==='msos_swimmer_submit_session_action'){sent.push(body);return route.fulfill({json:{id:'act-1',action_type:body.p_action_type,payload:body.p_payload}});}
     return route.fulfill({json:[]});});

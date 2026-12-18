@@ -394,7 +394,35 @@
   const wakeWanted=()=>{try{return localStorage.getItem('msos-live-awake')===new Date().toLocaleDateString('en-CA')}catch{return false}};
   async function keepAwake(on){try{localStorage.setItem('msos-live-awake',on?new Date().toLocaleDateString('en-CA'):'')}catch{}try{if(on){if(!wakeLock||wakeLock.released)wakeLock=await navigator.wakeLock.request('screen');}else{await wakeLock?.release?.();wakeLock=null;}}catch{}}
   function awakeButton(s){let today='';try{today=new Date().toLocaleDateString('en-CA')}catch{}return navigator.wakeLock&&s&&String(s.date||'').slice(0,10)===today?`<button type="button" class="sp-awake" data-awake aria-pressed="${wakeWanted()}">${wakeWanted()?'Screen staying on · tap to turn off':'Keep my screen on for this session'}</button>`:'';}
-  function draw(){const p=pld(),a=p.athlete||{};const name=a.preferred_name||a.full_name||'Swimmer',first=String(name).split(/\s+/)[0];
+  /* 19 Dec 2026 (Andy: terms agreed inside MSOS). Before the page opens the first time -- and again whenever the
+     terms' version goes up -- the swimmer (13 and over) or a parent/guardian taps I agree. The cloud records who agreed
+     to which version (msos_agreement_accept); a swimmer under 13 can only be agreed for by a parent, checked there too.
+     The wording lives in engines/agreements-text.js, shared with the coach app. */
+  const AGREE_KEY='msos_agreed_v1';let AGREE=null,AGREE_BUSY=false,AGREE_ERR='',AGREE_AS='',PARENT_TOKEN='';
+  const agreeIdent=()=>PARENT?`parent:${PARENT_TOKEN.slice(0,8)}`:DEVICE?`device:${DEVICE.slice(0,8)}`:`account:${loadAccountSession()?.email||''}`;
+  function agreeLocal(){try{return JSON.parse(localStorage.getItem(AGREE_KEY)||'{}')||{}}catch{return{}}}
+  function agreeRemember(v){try{const l=agreeLocal();l[agreeIdent()]=v;localStorage.setItem(AGREE_KEY,JSON.stringify(l))}catch{}}
+  function agreeCall(name,body){return PARENT?rpc(name,{...body,p_parent_token:PARENT_TOKEN}):DEVICE?rpc(name,{...body,p_device_token:DEVICE}):accountRpc(name,body);}
+  async function checkAgreement(){const A=window.MSOS_AGREEMENTS;if(!A){AGREE={need:false,under13:false};return;}const v=A.versions.swimmer_terms;
+    try{const st=await agreeCall('msos_agreement_status',{});const have=Number(st?.agreed?.swimmer_terms)||0;AGREE={need:have<v,under13:!!st?.under_13};if(!AGREE.need)agreeRemember(have);}
+    catch{AGREE={need:(Number(agreeLocal()[agreeIdent()])||0)<v,under13:false};}}
+  function drawAgreement(){const A=window.MSOS_AGREEMENTS,a=pld().athlete||{},name=a.preferred_name||a.full_name||'the swimmer';
+    const parentOnly=PARENT||AGREE?.under13,as=parentOnly?'parent':AGREE_AS;
+    const who=parentOnly?`<p class="muted">${PARENT?'Before the parent page opens':`${esc(name)} is under ${A.parentAge}, so a parent or guardian needs to agree first`}.</p>`:
+      `<div class="sp-agree-who"><button class="sp-agree-pick ${as==='swimmer'?'on':''}" data-agree-as="swimmer">I'm ${esc(String(name).split(/\s+/)[0])}</button><button class="sp-agree-pick ${as==='parent'?'on':''}" data-agree-as="parent">I'm a parent or guardian</button></div>`;
+    const form=as==='parent'?`<label>Parent or guardian's full name<input type="text" data-agree-name autocomplete="name" placeholder="Your name"></label>`:'';
+    ROOT.innerHTML=`<section class="portal-card sp-agree"><p class="eyebrow">MCLAY SWIMMING OS · BEFORE YOU START</p><h1>Our terms</h1>${who}
+      <div class="sp-agree-doc">${A.html.swimmer_terms}</div>
+      <details class="sp-agree-privacy"><summary>Read our privacy statement</summary><div class="sp-agree-doc">${A.html.privacy}</div></details>
+      ${AGREE_ERR?`<p class="sp-account-error">${esc(AGREE_ERR)}</p>`:''}${form}
+      ${as?`<button class="sp-finish" data-agree-yes ${AGREE_BUSY?'disabled':''}>${AGREE_BUSY?'Saving…':'I agree'}</button>`:''}</section>`;
+    ROOT.querySelectorAll('[data-agree-as]').forEach(b=>b.onclick=()=>{AGREE_AS=b.dataset.agreeAs;AGREE_ERR='';drawAgreement();});
+    ROOT.querySelector('[data-agree-yes]')?.addEventListener('click',async()=>{const nm=text(ROOT.querySelector('[data-agree-name]')?.value||'');
+      if(as==='parent'&&nm.length<2){AGREE_ERR="Type the parent or guardian's name.";return drawAgreement();}
+      AGREE_BUSY=true;AGREE_ERR='';drawAgreement();
+      try{const v=A.versions.swimmer_terms;await agreeCall('msos_agreement_accept',{p_doc:'swimmer_terms',p_version:v,p_role:as,p_name:nm,p_device_label:String(navigator.userAgent||'').slice(0,120)});agreeRemember(v);AGREE={need:false,under13:!!AGREE?.under13};AGREE_BUSY=false;draw();}
+      catch(err){AGREE_BUSY=false;AGREE_ERR=err?.message||String(err);drawAgreement();}});}
+  function draw(){if(AGREE===null){checkAgreement().then(draw);return;}if(AGREE.need)return drawAgreement();const p=pld(),a=p.athlete||{};const name=a.preferred_name||a.full_name||'Swimmer',first=String(name).split(/\s+/)[0];
     let today='';try{today=new Date().toLocaleDateString('en-NZ',{weekday:'long',day:'numeric',month:'short'});}catch{}
     if(PARENT&&!['progress','racing','coach'].includes(TAB))TAB='progress';
     const body=TAB==='progress'?goalsCard(p)+reportsCard(p)+performance(p)+(PARENT?'':training(p)+tests(p)):TAB==='racing'?racing(p):TAB==='coach'?todayFeedback()+coachTab(p):todayFeedback()+workingOn(p,{latestOnly:true})+sessionView(p);
@@ -540,7 +568,7 @@
       DEVICE=localStorage.getItem(DEVICE_KEY)||'';
       {const pt=params.get('parent');if(pt){try{localStorage.setItem(PARENT_KEY,pt)}catch{}history.replaceState({},'',location.pathname);}
         const parentToken=pt||(!DEVICE&&!params.get('invite')?(()=>{try{return localStorage.getItem(PARENT_KEY)||''}catch{return''}})():'');
-        if(parentToken){PARENT=true;TAB='progress';try{SNAP=parentSnap(await rpc('msos_parent_snapshot',{p_token:parentToken}));draw();}catch(err){if(/expired|turned off/i.test(String(err?.message||''))){try{localStorage.removeItem(PARENT_KEY)}catch{}}ROOT.innerHTML=`<section class="portal-card error"><p class="eyebrow">PARENT VIEW</p><h1>We couldn't open this page.</h1><p>${esc(err?.message||err)}</p><p class="muted">Ask the coach for a new parent link.</p></section>`;}return;}}
+        if(parentToken){PARENT=true;PARENT_TOKEN=parentToken;TAB='progress';try{SNAP=parentSnap(await rpc('msos_parent_snapshot',{p_token:parentToken}));draw();}catch(err){if(/expired|turned off/i.test(String(err?.message||''))){try{localStorage.removeItem(PARENT_KEY)}catch{}}ROOT.innerHTML=`<section class="portal-card error"><p class="eyebrow">PARENT VIEW</p><h1>We couldn't open this page.</h1><p>${esc(err?.message||err)}</p><p class="muted">Ask the coach for a new parent link.</p></section>`;}return;}}
       if(swimmerInvite){history.replaceState({},'',location.pathname);return startAccountInviteFlow(swimmerInvite);}
       if(joinCode){history.replaceState({},'',location.pathname);return startJoinRequestFlow(joinCode);}
       if(invite){const claimed=await rpc('msos_claim_swimmer_invite',{p_invite_token:invite,p_device_label:[navigator.platform,navigator.userAgent].filter(Boolean).join(' · ').slice(0,120)});DEVICE=claimed?.device_token||'';if(!DEVICE)throw new Error('The QR code could not be claimed.');localStorage.setItem(DEVICE_KEY,DEVICE);if(claimed?.athlete_id)localStorage.setItem(ATHLETE_KEY,claimed.athlete_id);history.replaceState({},'',location.pathname);}
