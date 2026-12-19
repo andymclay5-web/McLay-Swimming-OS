@@ -139,6 +139,13 @@ jobs:
           node tests/one-here-list-20261214.cjs
           node tests/dosage-hash1-stroke-20261214.cjs
           node tests/anaerobic-subzones-20261220.cjs
+          node tests/dosage-cue-classification-20260918.cjs
+          node tests/dosage-no-intensity-defaults-to-development-20260921.cjs
+          node tests/dosage-race-pace-requires-explicit-pace-20260921.cjs
+          node tests/dosage-rushton-hr-zone-20260923.cjs
+          node tests/dosage-structural-default-20260918.cjs
+          node tests/dosage-volume-without-targets-20261005.cjs
+          node tests/dosage-zone-raw-text-fallback-20260917.cjs
           node tests/rushton-anaerobic-reports-20261019.cjs
           node tests/work-rest-zones-20261105.cjs
           node tests/board-season-cue-20261215.cjs

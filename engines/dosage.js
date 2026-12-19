@@ -143,7 +143,7 @@
   // A whole-distance MAX (20 Dec 2026, Andy: "a whole 50 with enough rest can still be anaerobic capacity"):
   //   50 or less with rest at least 3x the swim (or rest not written) -> top-end speed (Anaerobic Capacity), returns null;
   //   rest shorter than the swim -> lactate tolerance; otherwise -> lactate production.
-  function maxKind(item,ctx){const rr=restRatio(item,ctx),d=Number(item?.distance)||0;if(d>0&&d<=50&&(!rr||rr.ratio>=3))return null;return rr&&rr.ratio<1?'Lactate tolerance':'Lactate production';}
+  function maxKind(item,ctx){const rr=restRatio(item,ctx),d=Number(item?.distance)||0;/* no T400 to time the swim: written rest shorter than a fast swim of the distance (~0.6 s a metre) is short rest */if(!rr&&Number(item?.restSeconds)>0&&Number(item.restSeconds)<d*0.6)return'Lactate tolerance';if(d>0&&d<=50&&(!rr||rr.ratio>=3))return null;return rr&&rr.ratio<1?'Lactate tolerance':'Lactate production';}
   // Which Anaerobic Power system a line is, or null when it is not Anaerobic Power work.
   function anpKind(item,ctx={}){const w=anpWords(item);if(w)return w;if(paceOf(item))return'Race pace';const ri=item?.raceIntent;
     // a descending set that ends at max ('descend 1 to 3 ... to max effort') climbs the zones rep by rep (5 Nov rule), it
@@ -360,7 +360,35 @@
     return item;
   }
   const MAX_PER_REP=500;
-  function addSet(out,session,item,athlete,state,mult=1){const before=out.rawMetres;addSetDose(out,session,item,athlete,state,mult);const m=out.rawMetres-before;if(!(m>0))return;const actual=out._lastActual||item;out._lastActual=null;/* 30 Nov 2026: '16x50 (3 hbs, 1 swim)' is 3/4 kick and 1/4 swim, not all kick */const parts=(actual.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),n=parts.reduce((a,x)=>a+Number(x.count),0);const sp=String(actual?.raw||'').match(/(?:\bas\s+|\()(\d{1,3})\s+([A-Za-z#][^/()]*?)\s*\/\s*(\d{1,3})\s*([A-Za-z#][A-Za-z#.\d ]*?)(?=\)|\s+(?:(?:reg|dev|ol|thr|cl|desc|at|e)\b|@)|$)/i),dd=Number(actual?.distance)||0;/* 30 Nov 2026 (Mike: '4 x 50 fr as 25 swim/25 kick'): half kick, half swim */if(!(parts.length>1)&&sp&&dd&&dd%(+sp[1]+ +sp[3])===0){const a=componentFrom({raw:sp[2]}),b=componentFrom({raw:sp[4]});if(a!==b){const tot=+sp[1]+ +sp[3];out.components[a].metres+=m*sp[1]/tot;out.components[b].metres+=m*sp[3]/tot;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}if(parts.length>1&&n>0){const kinds=parts.map(x=>componentFrom({raw:x.text}));if(new Set(kinds).size>1){parts.forEach((x,i)=>{out.components[kinds[i]].metres+=m*Number(x.count)/n;});}else out.components[componentFrom(actual)].metres+=m;}else out.components[componentFrom(actual)].metres+=m;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;}
+  function addSet(out,session,item,athlete,state,mult=1){const before=out.rawMetres;addSetDose(out,session,item,athlete,state,mult);const m=out.rawMetres-before;if(!(m>0))return;const actual=out._lastActual||item;out._lastActual=null;{const mx=mixedPlan(actual);if(mx){/* 20 Dec 2026: a mixed set's kick / swim / drill pieces each get their share */const ws=mx.kind==='within'?mx.parts.map(x=>x.metres):mx.parts.map(x=>x.count||1),tw=ws.reduce((a,b)=>a+b,0)||1;mx.parts.forEach((x,i)=>{const k=componentFrom({raw:x.text});out.components[k].metres+=m*ws[i]/tw;});for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}/* 30 Nov 2026: '16x50 (3 hbs, 1 swim)' is 3/4 kick and 1/4 swim, not all kick */const parts=(actual.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),n=parts.reduce((a,x)=>a+Number(x.count),0);const sp=String(actual?.raw||'').match(/(?:\bas\s+|\()(\d{1,3})\s+([A-Za-z#][^/()]*?)\s*\/\s*(\d{1,3})\s*([A-Za-z#][A-Za-z#.\d ]*?)(?=\)|\s+(?:(?:reg|dev|ol|thr|cl|desc|at|e)\b|@)|$)/i),dd=Number(actual?.distance)||0;/* 30 Nov 2026 (Mike: '4 x 50 fr as 25 swim/25 kick'): half kick, half swim */if(!(parts.length>1)&&sp&&dd&&dd%(+sp[1]+ +sp[3])===0){const a=componentFrom({raw:sp[2]}),b=componentFrom({raw:sp[4]});if(a!==b){const tot=+sp[1]+ +sp[3];out.components[a].metres+=m*sp[1]/tot;out.components[b].metres+=m*sp[3]/tot;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}if(parts.length>1&&n>0){const kinds=parts.map(x=>componentFrom({raw:x.text}));if(new Set(kinds).size>1){parts.forEach((x,i)=>{out.components[kinds[i]].metres+=m*Number(x.count)/n;});}else out.components[componentFrom(actual)].metres+=m;}else out.components[componentFrom(actual)].metres+=m;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;}
+  // 20 Dec 2026 (Andy: "Mixed sets need to pull two different components for reporting but hold the value/dosage as they
+  // are within the set itself"). A set whose reps or parts of a rep are different work is reported as each piece, with the
+  // set's own metres shared out -- nothing added or lost. Read from the coach's own words (the canonical session is not
+  // changed):
+  //   by rep count  -- "3x50 1 build, 1@200pace, 1 max" / "6 x 50" + "1 build / 1 @200 pace / 1 max" (cycles through);
+  //   odd / even    -- "8 x 100" + "Odd Threshold / Even Easy";
+  //   inside a rep  -- "4 x 100 (50 @200 pace / 50 easy)", "4 x 50 as 25 swim / 25 kick" (parts add up to the rep).
+  // A part-line that is only a send-off ("#1 @ 1:00") is a per-rep interval, not different work, so no plan is made.
+  function mixedPlan(item){
+    if(!item||item.kind!=='set'||(item.repPattern||[]).length||(item.repInstructions||[]).some(x=>x?.raceIntent))return null;
+    const reps=Math.max(1,Number(item.reps)||1),dist=Number(item.distance)||0;if(!(dist>0))return null;
+    const head=String(item.raw||item.text||'').replace(/^\s*\d+\s*[x×]\s*\d+(?:\.\d+)?\s*/i,'').replace(/^\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?\s*/i,'');
+    const pats=(item.pattern||[]).filter(x=>x?.text&&Number(x.count)>0).map(x=>`${x.count} ${x.text}`);
+    const sources=[head,...(item.cues||[]),...pats].map(txt).filter(Boolean);
+    for(const src of sources){const oe=src.match(/\bodd(?:s)?\s+([^/;,]+?)\s*[/;,]\s*even(?:s)?\s+([^/;,]+)$/i);if(oe&&reps>1)return{kind:'oddeven',parts:[{text:oe[1]},{text:oe[2]}]};}
+    for(const src of sources){
+      const inner=(src.match(/\(([^)]*)\)/)||[])[1]||src.replace(/^(?:as\s+)/i,'');
+      const segs=inner.split(/\s*(?:,|\/|;|\bthen\b)\s*/i).map(x=>x.trim()).filter(Boolean);if(segs.length<2)continue;
+      const parts=[];let ok=true;for(let si=0;si<segs.length;si++){/* a stroke word before the first count ('Choice 2 x 15m max; 2 x underwater') and a send-off after the last ('@ 1:00') aren't part of the pieces */let sg=segs[si].replace(/\s*(?:@|\bon\b)\s*\d+[:.]\d+.*$/i,'').trim();if(si===0)sg=sg.replace(/^(?:[A-Za-z#][A-Za-z#1]*\s+){1,2}(?=\d)/,'');const m=sg.match(/^(?:as\s+)?(\d{1,3})\s*(?:x\s*)?(?:m\b\s*)?(.*)$/i);if(!m||!txt(m[2])||/^@\s*\d+[:.]\d/.test(txt(m[2]))){ok=false;break;}parts.push({n:Number(m[1]),text:txt(m[2])});}
+      if(!ok||new Set(parts.map(x=>x.text.toLowerCase())).size<2)continue;
+      const sum=parts.reduce((a,x)=>a+x.n,0);
+      if(sum===dist)return{kind:'within',parts:parts.map(x=>({metres:x.n,text:x.text}))};
+      if(sum>1&&sum<=reps&&reps%sum===0)return{kind:'cycle',parts:parts.map(x=>({count:x.n,text:x.text}))};
+    }
+    return null;
+  }
+  // one piece of a mixed set, classified on its own words -- it doesn't inherit the whole line's race-pace intent
+  function pieceOf(actual,text,distance){const t=txt(text);return{kind:'set',raw:`${distance} ${t}`,text:t,cues:[],pattern:[],reps:1,distance,cycleSeconds:actual?.cycleSeconds,restSeconds:actual?.restSeconds,equipment:actual?.equipment,stroke:actual?.stroke,zone:'',raceIntent:null,repInstructions:[],repPattern:[]};}
   function addSetDose(out,session,item,athlete,state,mult=1){
     const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=ownStroke(session,item,actual,athlete);
     // Bounded: per-rep classification only for a real swimmable rep count. A non-finite or absurd rep count
@@ -373,10 +401,15 @@
     // drill as skill), cycling through the pattern.
     const pat=(actual?.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),cyc=pat.reduce((a,x)=>a+Number(x.count),0);
     if(pat.length>1&&cyc>0&&!(actual?.repPattern||[]).length){const order=pat.flatMap(x=>Array(Number(x.count)).fill(x.text));
-      for(let rep=1;rep<=reps;rep++){const t=String(order[(rep-1)%cyc]),sub={...actual,raw:`${dist} ${t}`,text:t,cues:[],pattern:[],reps:1},sys=repSystem(sub,1,{athlete,state,session}),pm=partialMax(sub,dist),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
+      for(let rep=1;rep<=reps;rep++){const t=String(order[(rep-1)%cyc]),sub=pieceOf(actual,t,dist),sys=repSystem(sub,1,{athlete,state,session}),pm=partialMax(sub,dist),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
         if(pm&&SPEED_SYSTEMS.includes(sys)){add(out,sys,stroke,pm.max*mult,weight);add(out,pm.rest,stroke,(dist-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);continue;}
         addWork(out,sys,stroke,dist*mult,sub,{athlete,state,session});}
       return;}
+    const mix=mixedPlan(actual);
+    if(mix){const ctx0={athlete,state,session},piece=(t,d)=>{const sub=pieceOf(actual,t,d),sys=repSystem(sub,1,ctx0),pm=partialMax(sub,d);if(pm&&SPEED_SYSTEMS.includes(sys)){const sk=speedKind(sub);add(out,sk,stroke,pm.max*mult,WEIGHTS[sk]);add(out,pm.rest,stroke,(d-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);return;}addWork(out,sys,stroke,d*mult,sub,ctx0);};
+      if(mix.kind==='within'){for(let rep=1;rep<=reps;rep++)for(const p of mix.parts)piece(p.text,p.metres);return;}
+      const order=mix.kind==='oddeven'?[mix.parts[0].text,mix.parts[1].text]:mix.parts.flatMap(x=>Array(x.count).fill(x.text));
+      for(let rep=1;rep<=reps;rep++)piece(order[(rep-1)%order.length],dist);return;}
     for(let rep=1;rep<=reps;rep++){const sys=repSystem(actual,rep,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
       /* 15 Dec 2026 (Andy's "50 15 max - 35 easy" dosed all Regeneration because of 'easy'): a written max part is speed even when the rest of the rep is easy or steady */
       if(part&&[...SPEED_SYSTEMS,'Regeneration','Development'].includes(sys)){const sk=speedKind(actual);add(out,sk,stroke,part.max*mult,WEIGHTS[sk]);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}

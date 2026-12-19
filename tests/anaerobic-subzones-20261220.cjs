@@ -34,6 +34,14 @@ const CASES=[
   ['50 #1 max on 2.30',{'Speed / Max':50}],
   ['8 x 50 MAX @ 3:00',{'Speed / Max':400}],
   ['4 x 50 max @1:00',{'Lactate tolerance':200}],
+  // 20 Dec 2026 (Andy: "Mixed sets need to pull two different components for reporting but hold the value/dosage as they
+  // are within the set itself"): each piece reported as itself, the set's metres shared out, nothing added or lost
+  ['3x50 1 build, 1@200pace, 1 max  @ 1:30',{'Development':50,'Race pace':50,'Lactate production':50},{'200':50}],
+  ['6 x 50 @1:30\n1 build / 1 @200 pace / 1 max',{'Development':100,'Race pace':100,'Lactate production':100},{'200':100}],
+  ['8 x 100\nOdd Threshold / Even Easy',{'Threshold':400,'Regeneration':400}],
+  ['4 x 100 (50 @200 pace / 50 easy)',{'Race pace':200,'Regeneration':200},{'200':200}],
+  ['4 x 25 Choice 2 x 15m max; 2 x underwater on 60',{'Speed / Max':30,'Development':20,'Skill / Technical':50}],
+  ['3 x 50 #1 @ 200 Pace\n#1 @ 1:00\n#2 @ 1:15\n#3 @ 1:30',{'Race pace':150},{'200':150}],
 ];
 (async()=>{const b=await chromium.launch({args:['--no-sandbox']});try{
   const p=await b.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));

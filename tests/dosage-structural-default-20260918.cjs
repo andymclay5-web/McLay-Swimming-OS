@@ -123,7 +123,7 @@ function run(){
   // No regression: an explicit keyword anywhere still wins outright, unaffected by this default.
   assert.equal(D.systemFrom('Overload',{raw:'4 x 400',distance:400,restSeconds:20}),'Overload',
     'an item already classifiable from a real keyword must be unaffected by the structural default');
-  /* 20 Dec 2026 (Andy): a whole-rep 100 MAX is Anaerobic Power -- lactate production here (no T400 to measure the rest against) */assert.equal(D.systemFrom('',{raw:'4 x 100 MAX',distance:100,restSeconds:20,cues:['MAX']}),'Lactate production',
+  /* 20 Dec 2026 (Andy): a whole-rep 100 MAX is Anaerobic Power -- on 20s rest, lactate tolerance */assert.equal(D.systemFrom('',{raw:'4 x 100 MAX',distance:100,restSeconds:20,cues:['MAX']}),'Lactate tolerance',
     'an explicit MAX keyword must still win outright over the structural default');
 
   // No regression to the prior fixes' own "genuinely unclassifiable" claims: an item with NO real distance at
