@@ -42,6 +42,18 @@ const CASES=[
   ['4 x 100 (50 @200 pace / 50 easy)',{'Race pace':200,'Regeneration':200},{'200':200}],
   ['4 x 25 Choice 2 x 15m max; 2 x underwater on 60',{'Speed / Max':30,'Development':20,'Skill / Technical':50}],
   ['3 x 50 #1 @ 200 Pace\n#1 @ 1:00\n#2 @ 1:15\n#3 @ 1:30',{'Race pace':150},{'200':150}],
+  // 20 Dec 2026 (Andy: "the word broken is specific enough that any time it's used it can infer it's a broken swim at
+  // race intensity"): a line starting "Broken 200" is a 200 set, race pace for the distance it breaks
+  ['Broken 200 #1 race simulation',{'Race pace':200},{'200':200}],
+  ['Broken 100 (4 x 25 @ 5sR)',{'Race pace':100},{'100':100}],
+  ['4 x 50 broken 200 10sR',{'Race pace':200},{'200':200}],
+  // 20 Dec 2026 (Andy: "fix the no comma parsing"): pieces with a count each and no separator
+  ['6 x 100 Free 3 Dev 3 OL',{'Development':300,'Overload':300}],
+  ['5 x 100 #1 3 Dev 2 Thr',{'Development':300,'Threshold':200}],
+  ['4 x 50 (25 max / 25 easy) @1:30',{'Speed / Max':100,'Regeneration':100}],
+  // still one zone where nothing is split
+  ['8 x 100 Free @1:30',{'Development':800}],
+  ['4 x 100 Free 10 sec rest',{'Development':400}],
 ];
 (async()=>{const b=await chromium.launch({args:['--no-sandbox']});try{
   const p=await b.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));

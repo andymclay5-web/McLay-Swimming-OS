@@ -113,7 +113,7 @@
     if(rest==null)return null;return{ratio:Math.max(0,rest)/swim,swim,rest:Math.max(0,rest)};
   }
   function hardZone(item,ctx){
-    const dist=Number(item?.distance)||0,rr=restRatio(item,ctx),long=rr?rr.ratio>=0.5:null;
+    const dist=Number(item?.distance)||0,rr=restRatio(item,ctx),long=item?.continuous?false:(rr?rr.ratio>=0.5:null);/* a piece inside a rep runs straight into the next piece: no rest */
     if(dist>=400)return'Threshold';
     if(dist>=200)return long?'Clearance':'Threshold';
     if(dist>50)return'Clearance';
@@ -134,16 +134,16 @@
   // A MAX shorter than 50 (dive 15 / 25 max) is top-end speed (Anaerobic Capacity), not Anaerobic Power. Andy agreed the
   // split 20 Dec 2026; weights stay 1.00 like race pace (provisional, CLAUDE.md 2.71).
   const ANP_SYSTEMS=Object.freeze(['Race pace','Lactate tolerance','Lactate production']);
-  const ANP_WORD=/\banaerobic\s+power\b|\bhvo\b|\bbroken\s+(?:50|100|200|400)\b|\brace\s+sim(?:ulation)?\b/i;
+  const ANP_WORD=/\banaerobic\s+power\b|\bhvo\b|\bbroken\b|\brace\s+sim(?:ulation)?\b/i;/* 20 Dec 2026 (Andy): 'broken' is always a broken swim at race intensity */
   function anpText(item){return txt([item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' '));}
   function anpWords(item){const t=anpText(item);if(/\blactate\s+production\b|\bpeak\s+lactate\b/i.test(t)||/\bLP\b/.test(t))return'Lactate production';if(/\blactate\s+tolerance\b|\btolerance\b/i.test(t)||/\bLT\b/.test(t))return'Lactate tolerance';if(ANP_WORD.test(t)||/\bAnP\b/.test(t))return'Race pace';return null;}
   // the race distance a pace set is written at (@200p, 200 pace, @100 race pace) -- null when none is written
   function paceOf(item){const ri=item?.raceIntent;if(ri&&ri.effort!=='max'&&Number(ri.distance)>0)return Number(ri.distance);let sh=null;try{sh=E.RaceTargetIntent?.shorthandPace?.(item);}catch{}if(Number(sh?.eventDistance)>0)return Number(sh.eventDistance);
-    const t=anpText(item),m=t.match(/@\s*(50|100|200|400|800|1500)\s*(?:m\s*)?(?:p|pace|rp)\b/i)||t.match(/\b(50|100|200|400|800|1500)\s*(?:m\s*)?(?:(?:im|free(?:style)?|back(?:stroke)?|breast(?:stroke)?|fly|butterfly)\s+)?(?:race\s*)?(?:pace|rp)\b/i);return m?Number(m[1]):null;}
+    const t=anpText(item),m=t.match(/@\s*(50|100|200|400|800|1500)\s*(?:m\s*)?(?:p|pace|rp)\b/i)||t.match(/\b(50|100|200|400|800|1500)\s*(?:m\s*)?(?:(?:im|free(?:style)?|back(?:stroke)?|breast(?:stroke)?|fly|butterfly)\s+)?(?:race\s*)?(?:pace|rp)\b/i);if(m)return Number(m[1]);/* a broken swim is race pace for the distance it breaks: 'Broken 200' / '4 x 50 broken 200' */const bk=t.match(/\bbroken\s+(50|100|200|400|800|1500)\b/i)||(/\bbroken\b/i.test(t)&&[50,100,200,400,800,1500].includes(Number(item?.distance))?[null,item.distance]:null);return bk?Number(bk[1]):null;}
   // A whole-distance MAX (20 Dec 2026, Andy: "a whole 50 with enough rest can still be anaerobic capacity"):
   //   50 or less with rest at least 3x the swim (or rest not written) -> top-end speed (Anaerobic Capacity), returns null;
   //   rest shorter than the swim -> lactate tolerance; otherwise -> lactate production.
-  function maxKind(item,ctx){const rr=restRatio(item,ctx),d=Number(item?.distance)||0;/* no T400 to time the swim: written rest shorter than a fast swim of the distance (~0.6 s a metre) is short rest */if(!rr&&Number(item?.restSeconds)>0&&Number(item.restSeconds)<d*0.6)return'Lactate tolerance';if(d>0&&d<=50&&(!rr||rr.ratio>=3))return null;return rr&&rr.ratio<1?'Lactate tolerance':'Lactate production';}
+  function maxKind(item,ctx){if(item?.continuous)return'Lactate tolerance';const rr=restRatio(item,ctx),d=Number(item?.distance)||0;/* no T400 to time the swim: written rest shorter than a fast swim of the distance (~0.6 s a metre) is short rest */if(!rr&&Number(item?.restSeconds)>0&&Number(item.restSeconds)<d*0.6)return'Lactate tolerance';if(d>0&&d<=50&&(!rr||rr.ratio>=3))return null;return rr&&rr.ratio<1?'Lactate tolerance':'Lactate production';}
   // Which Anaerobic Power system a line is, or null when it is not Anaerobic Power work.
   function anpKind(item,ctx={}){const w=anpWords(item);if(w)return w;if(paceOf(item))return'Race pace';const ri=item?.raceIntent;
     // a descending set that ends at max ('descend 1 to 3 ... to max effort') climbs the zones rep by rep (5 Nov rule), it
@@ -192,7 +192,7 @@
     if((EFFORT.test(effortText)||descentOf(item))&&!hrZone(raw)/* a written HR figure wins (checked below) */){const hard=/\b(?:max(?:imal|imum)?|sprint|all[\s-]?out)\b/i.test(effortText);
       const skill=/\b(?:drill|scull|skill|techni|start|turn|finish|underwater|breakout)\b/i.test(effortText);
       // Max on skill work (starts, turns, finishes, drill lines) is speed work as before -- work:rest only reads swims.
-      if(hard&&skill)return'Speed / Max';if(!skill){const dd=Number(item?.distance)||0;/* 20 Dec 2026: a whole-rep MAX of 50-200 is Anaerobic Power (tolerance on short rest, production on long) */if(hard&&dd>=50&&dd<=200&&!descentOf(item)&&!/\bdesc/i.test(effortText)&&speedKind(item)==='Speed / Max')return maxKind(item,ctx)||'Speed / Max';/* fins / parachute / cords MAX stays top-end speed (assisted / resisted) */if(dd>0)return hardZone(item,ctx);if(hard)return'Speed / Max';}}
+      if(hard&&skill)return'Speed / Max';/* a MAX piece inside a rep ('25 max / 25 easy') is a part-rep burst, as partialMax reads '15m MAX' */if(hard&&item?.continuous)return'Speed / Max';if(!skill){const dd=Number(item?.distance)||0;/* 20 Dec 2026: a whole-rep MAX of 50-200 is Anaerobic Power (tolerance on short rest, production on long) */if(hard&&dd>=50&&dd<=200&&!descentOf(item)&&!/\bdesc/i.test(effortText)&&speedKind(item)==='Speed / Max')return maxKind(item,ctx)||'Speed / Max';/* fins / parachute / cords MAX stays top-end speed (assisted / resisted) */if(dd>0)return hardZone(item,ctx);if(hard)return'Speed / Max';}}
     // 15 Dec 2026 (Andy: 5HR = "5 hit reset", a body-position drill, not breathing): 3HR / 5HR are technique work
     if(either(/\b(?:drill|scull|skill|techni|underwater|breakout|streamline|[35]\s*HR|\d\s*(?:hit|stroke)\s*reset)\b/i))return'Skill / Technical';
     // 23 Sept 2026: an authored heart-rate figure/range is as strong an explicit signal as any keyword above
@@ -376,7 +376,9 @@
     const pats=(item.pattern||[]).filter(x=>x?.text&&Number(x.count)>0).map(x=>`${x.count} ${x.text}`);
     const sources=[head,...(item.cues||[]),...pats].map(txt).filter(Boolean);
     for(const src of sources){const oe=src.match(/\bodd(?:s)?\s+([^/;,]+?)\s*[/;,]\s*even(?:s)?\s+([^/;,]+)$/i);if(oe&&reps>1)return{kind:'oddeven',parts:[{text:oe[1]},{text:oe[2]}]};}
-    for(const src of sources){
+    // 20 Dec 2026 (Andy: "fix the no comma parsing"): '6 x 100 Free 3 Dev 3 OL' -- a count starting each piece, no separator
+    const noComma=src=>{const i=src.search(/\b\d{1,2}\s+[A-Za-z@#]/);if(i<0)return null;const out=src.slice(0,i)+src.slice(i).replace(/\s+(?=\d{1,2}\s+[A-Za-z@#])/g,' / ');return out!==src?out:null;};
+    for(const src of [...sources,...sources.map(noComma).filter(Boolean)]){
       const inner=(src.match(/\(([^)]*)\)/)||[])[1]||src.replace(/^(?:as\s+)/i,'');
       const segs=inner.split(/\s*(?:,|\/|;|\bthen\b)\s*/i).map(x=>x.trim()).filter(Boolean);if(segs.length<2)continue;
       const parts=[];let ok=true;for(let si=0;si<segs.length;si++){/* a stroke word before the first count ('Choice 2 x 15m max; 2 x underwater') and a send-off after the last ('@ 1:00') aren't part of the pieces */let sg=segs[si].replace(/\s*(?:@|\bon\b)\s*\d+[:.]\d+.*$/i,'').trim();if(si===0)sg=sg.replace(/^(?:[A-Za-z#][A-Za-z#1]*\s+){1,2}(?=\d)/,'');const m=sg.match(/^(?:as\s+)?(\d{1,3})\s*(?:x\s*)?(?:m\b\s*)?(.*)$/i);if(!m||!txt(m[2])||/^@\s*\d+[:.]\d/.test(txt(m[2]))){ok=false;break;}parts.push({n:Number(m[1]),text:txt(m[2])});}
@@ -388,7 +390,7 @@
     return null;
   }
   // one piece of a mixed set, classified on its own words -- it doesn't inherit the whole line's race-pace intent
-  function pieceOf(actual,text,distance){const t=txt(text);return{kind:'set',raw:`${distance} ${t}`,text:t,cues:[],pattern:[],reps:1,distance,cycleSeconds:actual?.cycleSeconds,restSeconds:actual?.restSeconds,equipment:actual?.equipment,stroke:actual?.stroke,zone:'',raceIntent:null,repInstructions:[],repPattern:[]};}
+  function pieceOf(actual,text,distance,continuous=false){const t=txt(text);return{kind:'set',raw:`${distance} ${t}`,text:t,cues:[],pattern:[],reps:1,distance,continuous,cycleSeconds:continuous?undefined:actual?.cycleSeconds,restSeconds:continuous?undefined:actual?.restSeconds,equipment:actual?.equipment,stroke:actual?.stroke,zone:'',raceIntent:null,repInstructions:[],repPattern:[]};}
   function addSetDose(out,session,item,athlete,state,mult=1){
     const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=ownStroke(session,item,actual,athlete);
     // Bounded: per-rep classification only for a real swimmable rep count. A non-finite or absurd rep count
@@ -406,8 +408,8 @@
         addWork(out,sys,stroke,dist*mult,sub,{athlete,state,session});}
       return;}
     const mix=mixedPlan(actual);
-    if(mix){const ctx0={athlete,state,session},piece=(t,d)=>{const sub=pieceOf(actual,t,d),sys=repSystem(sub,1,ctx0),pm=partialMax(sub,d);if(pm&&SPEED_SYSTEMS.includes(sys)){const sk=speedKind(sub);add(out,sk,stroke,pm.max*mult,WEIGHTS[sk]);add(out,pm.rest,stroke,(d-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);return;}addWork(out,sys,stroke,d*mult,sub,ctx0);};
-      if(mix.kind==='within'){for(let rep=1;rep<=reps;rep++)for(const p of mix.parts)piece(p.text,p.metres);return;}
+    if(mix){const ctx0={athlete,state,session},piece=(t,d,cont=false)=>{const sub=pieceOf(actual,t,d,cont),sys=repSystem(sub,1,ctx0),pm=partialMax(sub,d);if(pm&&SPEED_SYSTEMS.includes(sys)){const sk=speedKind(sub);add(out,sk,stroke,pm.max*mult,WEIGHTS[sk]);add(out,pm.rest,stroke,(d-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);return;}addWork(out,sys,stroke,d*mult,sub,ctx0);};
+      if(mix.kind==='within'){for(let rep=1;rep<=reps;rep++)for(const p of mix.parts)piece(p.text,p.metres,true);return;}
       const order=mix.kind==='oddeven'?[mix.parts[0].text,mix.parts[1].text]:mix.parts.flatMap(x=>Array(x.count).fill(x.text));
       for(let rep=1;rep<=reps;rep++)piece(order[(rep-1)%order.length],dist);return;}
     for(let rep=1;rep<=reps;rep++){const sys=repSystem(actual,rep,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
