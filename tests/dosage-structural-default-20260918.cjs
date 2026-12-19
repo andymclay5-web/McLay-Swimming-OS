@@ -123,7 +123,7 @@ function run(){
   // No regression: an explicit keyword anywhere still wins outright, unaffected by this default.
   assert.equal(D.systemFrom('Overload',{raw:'4 x 400',distance:400,restSeconds:20}),'Overload',
     'an item already classifiable from a real keyword must be unaffected by the structural default');
-  assert.equal(D.systemFrom('',{raw:'4 x 100 MAX',distance:100,restSeconds:20,cues:['MAX']}),'Speed / Max',
+  /* 20 Dec 2026 (Andy): a whole-rep 100 MAX is Anaerobic Power -- lactate production here (no T400 to measure the rest against) */assert.equal(D.systemFrom('',{raw:'4 x 100 MAX',distance:100,restSeconds:20,cues:['MAX']}),'Lactate production',
     'an explicit MAX keyword must still win outright over the structural default');
 
   // No regression to the prior fixes' own "genuinely unclassifiable" claims: an item with NO real distance at
@@ -159,7 +159,7 @@ function runEndToEndOnAndyRealSession(){
   assert.equal(development.metres,3360,
     'both the no-rest lines AND the 1600m post-set 4x400 (which has an authored rest but no intensity keyword) must land on Development now that rest no longer escalates the classification');
 
-  const speedMax=dose.systems['Speed / Max'];
+  /* 20 Dec 2026: Anaerobic Capacity = max bursts + resisted + assisted (parachute MAX is resisted speed) */const speedMax={metres:['Speed / Max','Resisted speed','Assisted speed'].reduce((a,k)=>a+(Number(dose.systems[k]?.metres)||0),0)};
   /* 19 Oct 2026 (Andy, partial MAX): 290m -- see tests/dosage-cue-classification-20260918.cjs */assert.equal(speedMax.metres,290,'the cues-fix\'s own Speed / Max work (290m since only the 15m MAX part of each 25 counts) (see tests/dosage-cue-classification-20260918.cjs), which comes from a real MAX keyword, must be unaffected by this fix');
 
   assert.ok(!dose.systems['Threshold']||dose.systems['Threshold'].metres===0,

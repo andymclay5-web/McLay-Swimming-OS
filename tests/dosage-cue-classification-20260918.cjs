@@ -100,7 +100,7 @@ function run(){
 
   // The exact shape of Andy's real main-set lines: a real intensity keyword sitting in the item's own cue,
   // not in its raw text or zone.
-  assert.equal(D.systemFrom('',{raw:'4 x 25 Small Parachute',cues:['15m MAX']}),'Speed / Max',
+  /* 20 Dec 2026 (Andy): top-end speed split -- a parachute MAX is Resisted speed (Anaerobic Capacity) */assert.equal(D.systemFrom('',{raw:'4 x 25 Small Parachute',cues:['15m MAX']}),'Resisted speed',
     'an item whose own cue plainly says "MAX" must classify as Speed / Max even though neither its raw text nor its zone carries any keyword');
   assert.equal(D.systemFrom('',{raw:'150 Swim',cues:['Easy pace throughout']}),'Regeneration',
     'a cue-only "Easy" descriptor must also be picked up (not just MAX), proving this is a general cues fix, not a MAX special-case');
@@ -136,7 +136,7 @@ function runEndToEndOnAndyRealSession(){
   // here, is that the two "4 x 25 ... Parachute" lines' own cue-authored "15m MAX" is what puts them in Speed
   // / Max -- that classification happens on the keyword-match path, before the structural default ever runs,
   // so it is unaffected by anything added after it.
-  const speedMax=dose.systems['Speed / Max'];
+  /* 20 Dec 2026: Anaerobic Capacity is now max bursts + resisted + assisted -- the parachute MAX is resisted speed */const speedMax={metres:['Speed / Max','Resisted speed','Assisted speed'].reduce((a,k)=>a+(Number(dose.systems[k]?.metres)||0),0)};
   assert.ok(speedMax,'dosage report must include a Speed / Max system entry once the Parachute lines are classified');
   // 19 Oct 2026, Andy: "session analysis is putting too much weight on sprint components of kick set" -- only the
   // 15m MAX part of each 25 is speed work. The Parachute lines are still classified Speed / Max by their "15m MAX"

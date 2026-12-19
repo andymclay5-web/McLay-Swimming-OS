@@ -120,7 +120,7 @@
   function trainingLoad(a,r){if(!a||!r||r.relay)return null;const st=normStroke(r.stroke)||'Freestyle',day=new Date().toISOString().slice(0,10),key=`${a.id}|${st}|${day}|${(M.state.attendance||[]).length}`;if(loadCache.has(key))return loadCache.get(key);
     const since=Date.now()-28*864e5,ids=new Set((M.state.attendance||[]).filter(x=>x.athlete_id===a.id&&x.status!=='absent').map(x=>x.session_id));let n=0,total=0,stroke=0,rp=0,speed=0;
     for(const s of Object.values(M.state.canonicalSessions||{})){if(!s||!ids.has(s.id))continue;const t=Date.parse(`${s.identity?.date}T12:00:00Z`);if(!(t>=since))continue;let d=null;try{d=M.dosageEngine?.session?.(s,M.state,{delivered:true})}catch{}if(!d)continue;n++;total+=Number(d.rawMetres||0);
-      const sm=k=>Number(d.strokes?.[k]?.metres||0),im=sm('IM');stroke+=st==='IM'?im:sm(st)+im/4;rp+=Number(d.systems?.['Race pace']?.metres||0);speed+=Number(d.systems?.['Speed / Max']?.metres||0);}
+      const sm=k=>Number(d.strokes?.[k]?.metres||0),im=sm('IM');stroke+=st==='IM'?im:sm(st)+im/4;for(const k of['Race pace','Lactate tolerance','Lactate production'])rp+=Number(d.systems?.[k]?.metres||0);for(const k of['Speed / Max','Resisted speed','Assisted speed'])speed+=Number(d.systems?.[k]?.metres||0);}
     const out={n,total,stroke,rp,speed,st};loadCache.set(key,out);return out;}
   function loadText(l){if(!l)return'';if(!l.n)return'No sessions on the Roll for the last 4 weeks on this phone';const st=l.st==='IM'?'IM':l.st.replace(/stroke$/i,'').replace('Butterfly','Fly').replace('Freestyle','Free');
     /* 8 Dec 2026 (Andy: racing links to the relevant main sets, never warm-up or total metres): race pace and speed

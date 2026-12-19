@@ -43,7 +43,7 @@
       const squadSystem=D.systemFrom('',item,{session,state});
       let adapted;try{adapted=E.Modification.adaptItem(item,athlete,state,session);}catch{continue;}
       const athSystem=D.systemFrom('',adapted,{session,state,athlete});
-      if(athSystem!==squadSystem)flagged.push({athleteId:athlete.id,athleteName:athlete.full_name||'Swimmer',itemId:item.id,squadSystem,athSystem,reason:text(adapted.adaptationReason||'')});
+      const fold=x=>D.foldName?D.foldName(x):x;/* 20 Dec 2026: a lactate tolerance/production or resisted/assisted difference is the same energy system */if(fold(athSystem)!==fold(squadSystem))flagged.push({athleteId:athlete.id,athleteName:athlete.full_name||'Swimmer',itemId:item.id,squadSystem,athSystem,reason:text(adapted.adaptationReason||'')});
     }
     return flagged;
   }
@@ -172,9 +172,9 @@
   function brief(session,state=M.state){if(!session)return null;return withFocus(planBrief(session,state),session?.metadata?.coachFocus);}
   SM.FOCUS_OPTIONS=FOCUS_OPTIONS;SM.planBrief=planBrief;
   SM.brief=brief;
-  function namedSystem(t){const x=text(t);if(!x)return null;const s=seasonPlannerSystem(x)||D.systemFrom(x);return s&&s!=='Unclassified'?s:null;}
+  function namedSystem(t){const x=text(t);if(!x)return null;const s=seasonPlannerSystem(x)||D.systemFrom(x);return s&&s!=='Unclassified'?(D.foldName?D.foldName(s):s):null;}
   function mainBlocks(session){return(session?.blocks||[]).filter(b=>b?.type==='main_set'||b?.type==='main'||/\bmain\b/i.test(text(b?.title)));}
-  function rankedSystems(dose){return Object.entries(dose?.systems||{}).filter(([,v])=>v.pctDose>0).sort((a,b)=>b[1].pctDose-a[1].pctDose);}
+  function rankedSystems(dose){return Object.entries((D.foldSystems?D.foldSystems(dose?.systems):dose?.systems)||{}).filter(([,v])=>v.pctDose>0).sort((a,b)=>b[1].pctDose-a[1].pctDose);}
   // The check the brief panel, the Board banner and the assistant-coach review all share. Today's slot
   // system is checked first, then the week's focus, then technical text -- previously all three were run
   // together and the first vocabulary phrase found won, so a week named "Aerobic Power" could override a
@@ -215,7 +215,7 @@
       working sets -- everything but warm-up and warm-down -- not the main set alone; and top-end speed, which counts
       only its max metres, is there at 5% rather than 10%. */let workRows=basisRows;const work=(session.blocks||[]).filter(x=>!/warm[_\s-]*(?:up|down)|cool[_\s-]*down/i.test(String(x?.type||x?.title||'')));if(work.length&&work.length<(session.blocks||[]).length){try{const r=rankedSystems(D.session({...session,id:`${session.id||'session'}#work`,blocks:work},state,{delivered:false}));if(r.length)workRows=r;}catch{}}
       const share=combo.map(k=>({k,pct:Math.round(pctOf(workRows,k))}));const missing=share.filter(x=>x.pct<(x.k==='Speed / Max'?5:10)).map(x=>x.k);matches=!missing.length;comboInfo={systems:combo,share,missing};}
-    const planned=dose.systems?.[named]||{metres:0,pctMetres:0};
+    const planned=(D.foldSystems?D.foldSystems(dose.systems):dose.systems)?.[named]||{metres:0,pctMetres:0};
     return{checked:true,combo:comboInfo,aerobicPhase,plannedSystem:named,plannedFrom:from,dominantSystem,dominantPct:Math.round(top[1].pctMetres||top[1].pctDose||0),basis,matches,source:b.source,
       plannedMetres:Math.round(planned.metres||0),plannedPct:Math.round(planned.pctMetres||0),totalMetres:Math.round(dose.rawMetres||0),
       mix:[...ranked].sort((a,b)=>(b[1].pctMetres||0)-(a[1].pctMetres||0)).slice(0,3).map(([label,v])=>({label,pct:Math.round(v.pctMetres||0)}))};
@@ -389,7 +389,7 @@
   // type. Display only: never changes the session, Roll or selection. Called by the modal owners themselves
   // (v4-poolside-core.js openNewSession, app.js openSessionEdit) -- no wrapper over their actions.
   // ---------------------------------------------------------------------------
-  const COACH_TERM={'Development':'Aerobic Capacity','Threshold':'Aerobic Power','Clearance':'Aerobic Power','Race pace':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Overload':'Aerobic Power','Regeneration':'Aerobic Capacity','Skill / Technical':'Skills'};/* 25 Nov 2026: Andy -- overload, threshold, clearance are aerobic power; regeneration and development aerobic capacity */
+  const COACH_TERM={'Development':'Aerobic Capacity','Threshold':'Aerobic Power','Clearance':'Aerobic Power','Race pace':'Anaerobic Power','Lactate tolerance':'Anaerobic Power','Lactate production':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Resisted speed':'Anaerobic Capacity','Assisted speed':'Anaerobic Capacity','Overload':'Aerobic Power','Regeneration':'Aerobic Capacity','Skill / Technical':'Skills'};/* 25 Nov 2026: Andy -- overload, threshold, clearance are aerobic power; regeneration and development aerobic capacity */
   const sysLabel=sys=>COACH_TERM[sys]?`${COACH_TERM[sys]} (${sys})`:sys;
   // 10 Oct 2026: when a season plan already exists (e.g. it starts next Monday), say so and let the coach
   // open it, instead of always offering "Plan next season" as if nothing had been planned.
@@ -535,7 +535,7 @@
   LIB.push(...REFLIB);
   SM.LIB=LIB;SM.REFLIB=REFLIB;
   // Which kind of session a brief asks for, from its named system.
-  function briefKind(named){return({'Development':'aerobic','Regeneration':'aerobic','Threshold':'threshold','Clearance':'threshold','Overload':'mixed','Race pace':'race','Speed / Max':'speed','Skill / Technical':'skill'})[named]||'mixed';}
+  function briefKind(named){return({'Development':'aerobic','Regeneration':'aerobic','Threshold':'threshold','Clearance':'threshold','Overload':'mixed','Race pace':'race','Lactate tolerance':'race','Lactate production':'race','Speed / Max':'speed','Resisted speed':'speed','Assisted speed':'speed','Skill / Technical':'skill'})[named]||'mixed';}
   // Main-set sequences for a draft, following his progressions (METHODOLOGY 1 "Session progression",
   // 12-13 "Combining energy systems"): builds before race pace, aerobic resets between race-pace sections,
   // short high-quality speed with recovery. Components are added in order while the session still fits.
@@ -588,7 +588,7 @@
   // always a post set like he writes -- in his words, sized to his usual metres for that slot (not just under), and
   // never repeating a section already used that week (opts.avoid). The stock library remains the fallback.
   // ---------------------------------------------------------------------------
-  const FAMILY={aerobic:['Development','Regeneration'],threshold:['Threshold','Clearance','Overload'],race:['Race pace'],speed:['Speed / Max']};
+  const FAMILY={aerobic:['Development','Regeneration'],threshold:['Threshold','Clearance','Overload'],race:['Race pace','Lactate tolerance','Lactate production'],speed:['Speed / Max','Resisted speed','Assisted speed']};
   let secCache={rev:-1,state:null,n:0,list:[]};
   // His text split at its headings ("Warm up", "PRE-SET", "Post main set", "Main set 3x rounds (fast turns)" -- words
   // after a heading stay as the first line). TOTAL lines and the parser's "Makeup:"/"rest. ·" echoes are dropped.
@@ -802,7 +802,7 @@
   // Aerobic Power / Anaerobic Power / Anaerobic Capacity main sets get the same treatment -- +15s on each send-off
   // and +10s on each "NNsR" rest -- so the harder sets keep their purpose with a more aerobic feel.
   const PHASE_EXTRA_REST_S=10;
-  function hardSet(c){return(c.fits||[]).some(k=>k==='Race pace'||k==='Speed / Max')||(c.ref&&(c.focus||[]).some(k=>['race','speed','threshold'].includes(k)));}
+  function hardSet(c){return(c.fits||[]).some(k=>['Race pace','Lactate tolerance','Lactate production','Speed / Max','Resisted speed','Assisted speed'].includes(k))||(c.ref&&(c.focus||[]).some(k=>['race','speed','threshold'].includes(k)));}
   function adjustForPhase(c,b){if(!c||c.section!=='MAIN SET'||!baseLike(b)||!hardSet(c))return c;
     let t=c.text.replace(/@\s*(\d{1,2}):(\d{2})/g,(m,mm,ss)=>{const v=Number(mm)*60+Number(ss)+PHASE_EXTRA_S;return`@${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`;});
     if(c.ref)t=t.replace(/\b(\d{1,2})sR\b/g,(m,n)=>`${Number(n)+PHASE_EXTRA_REST_S}sR`);
@@ -974,7 +974,7 @@
     // progression (METHODOLOGY 1 "Session progression"): builds before race pace, aerobic resets between
     // race-pace sections, a pre-set that prepares a fast main set.
     try{const seq=[];for(const blk of blocks){const isPre=/pre/i.test(`${blk.type} ${blk.title}`);(function walk(items){for(const it of items||[]){if(it.kind==='group'){walk(it.items);continue;}if(it.kind!=='set')continue;let sys='';try{sys=D.systemFrom('',it);}catch{}const raw=lc([it.raw,...(it.cues||[])].join(' '));seq.push({blk,isPre,sys,build:/\bbuild\b|\bdesc/.test(raw),easy:sys==='Regeneration'||/\b(easy|scull|loosen|recovery)\b/.test(raw)});}})(blk.items);}
-      const fast=i=>i.sys==='Race pace'||i.sys==='Speed / Max';
+      const fast=i=>['Race pace','Lactate tolerance','Lactate production','Speed / Max','Resisted speed','Assisted speed'].includes(i.sys);
       const firstFast=seq.findIndex(fast);if(firstFast>=0&&!seq.slice(0,firstFast).some(x=>x.build||x.isPre||fast(x)))rows.push({ok:false,kind:'progression',text:'Race-pace or MAX work comes before any build or pre-set — your structure puts progressive builds first'});
       let flagged=false;
       const fastIdx=seq.map((x,i)=>fast(x)?i:-1).filter(i=>i>=0);for(let k=1;k<fastIdx.length&&!flagged;k++){const between=seq.slice(fastIdx[k-1]+1,fastIdx[k]);if(!between.length||!between.some(y=>y.easy||['Development','Overload','Threshold','Clearance'].includes(y.sys)))flagged=true;}

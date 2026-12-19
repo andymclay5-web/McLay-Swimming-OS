@@ -138,6 +138,9 @@ jobs:
           node tests/tv-times-only-20261214.cjs
           node tests/one-here-list-20261214.cjs
           node tests/dosage-hash1-stroke-20261214.cjs
+          node tests/anaerobic-subzones-20261220.cjs
+          node tests/rushton-anaerobic-reports-20261019.cjs
+          node tests/work-rest-zones-20261105.cjs
           node tests/board-season-cue-20261215.cjs
           node tests/rounds-label-bold-20261215.cjs
           node tests/email-pdf-attach-20261215.cjs

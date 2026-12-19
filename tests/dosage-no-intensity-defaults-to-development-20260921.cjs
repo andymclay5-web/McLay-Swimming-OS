@@ -72,7 +72,7 @@ function run(){
     'an item explicitly naming "clearance" must still classify as Clearance -- exactly the signal Andy named');
   assert.equal(D.systemFrom('',{raw:'4 x 400 Threshold',distance:400,restSeconds:20,cues:['Threshold']}),'Threshold',
     'an item explicitly naming "threshold" must still classify as Threshold');
-  assert.equal(D.systemFrom('',{raw:'8 x 50 MAX',distance:50,restSeconds:10,cues:['MAX']}),'Speed / Max',
+  /* 20 Dec 2026 (Andy): a whole-rep 50 MAX is Anaerobic Power, not top-end speed -- lactate production when the rest can't be measured (no T400 here) */assert.equal(D.systemFrom('',{raw:'8 x 50 MAX',distance:50,restSeconds:10,cues:['MAX']}),'Lactate production',
     'an item explicitly naming "max" must still classify as Speed / Max');
   assert.equal(D.systemFrom('',{raw:'8 x 100 Choice',distance:100,restSeconds:15,raceIntent:{target:'200 Freestyle'}}),'Race pace',
     'an item carrying item.raceIntent must still classify as Race pace');

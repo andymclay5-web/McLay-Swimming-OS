@@ -79,7 +79,7 @@ function run(){
     'a rest-bearing 300 with no keyword must also resolve to Development, not Clearance');
   assert.equal(D.systemFrom('',{raw:'8 x 50 Choice',distance:50,restSeconds:10}),'Development',
     'a rest-bearing 50 with no keyword must also resolve to Development, not Speed / Max');
-  assert.equal(D.systemFrom('',{raw:'8 x 50 Choice MAX',distance:50,restSeconds:10,cues:['MAX']}),'Speed / Max',
+  /* 20 Dec 2026 (Andy): a whole-rep 50 MAX is Anaerobic Power, not top-end speed -- lactate production when the rest can't be measured (no T400 here) */assert.equal(D.systemFrom('',{raw:'8 x 50 Choice MAX',distance:50,restSeconds:10,cues:['MAX']}),'Lactate production',
     'an explicit MAX keyword must still win outright, at any distance');
   assert.equal(D.systemFrom('',{raw:'400 Freestyle',distance:400,restSeconds:null}),'Development',
     'the no-rest -> Development default must be unaffected by this fix');

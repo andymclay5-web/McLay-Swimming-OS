@@ -40,7 +40,7 @@
 
   // ---- Rushton groups (the dosage engine's names; race pace = anaerobic power, speed = anaerobic capacity, per
   // Andy's own definitions quoted in engines/dosage.js) ----
-  const GROUP_FALLBACK={'Race pace':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Skill / Technical':'Technique'};
+  const GROUP_FALLBACK={'Race pace':'Anaerobic Power','Lactate tolerance':'Anaerobic Power','Lactate production':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Resisted speed':'Anaerobic Capacity','Assisted speed':'Anaerobic Capacity','Skill / Technical':'Technique'};
   const groupOf=zone=>{let gName='';try{gName=M.dosageEngine?.groupOf?.(zone)||'';}catch{}return gName||GROUP_FALLBACK[zone]||'';};
   const GROUP_ORDER=['Aerobic Capacity','Aerobic Power','Anaerobic Power','Anaerobic Capacity','Technique'];
   const GROUP_PLAIN={'Aerobic Capacity':'aerobic base (easy and steady swimming)','Aerobic Power':'aerobic power (hard, sustained swimming)','Anaerobic Power':'race-pace work','Anaerobic Capacity':'top-end speed','Technique':'skills and technique'};

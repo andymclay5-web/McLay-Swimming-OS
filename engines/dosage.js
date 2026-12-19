@@ -2,7 +2,7 @@
 (function(g){
   const M=g.MSOS4;if(!M?.session||!M?.util)return;
   const U=M.util,S=M.session,E=g.MSOSEngines||{};
-  const D=M.dosageEngine={build:'v4-dosage-20261105-work-rest'};
+  const D=M.dosageEngine={build:'v4-dosage-20261220-anp-split'};
   const WEIGHTS=Object.freeze({
     'Regeneration':0.25,
     'Development':0.45,
@@ -10,7 +10,11 @@
     'Threshold':0.85,
     'Clearance':1.00,
     'Race pace':1.00,
+    'Lactate tolerance':1.00,
+    'Lactate production':1.00,
     'Speed / Max':1.10,
+    'Resisted speed':1.10,
+    'Assisted speed':1.10,
     'Skill / Technical':0.70,
     'Unclassified':0.35
   });
@@ -120,7 +124,30 @@
     const d=descentOf(item);if(!d)return null;const pos=((Math.max(1,rep)-1)%d.to)+1,top=Math.max(0,LADDER.indexOf(hardZone(item,ctx)));
     return LADDER[Math.round(top*(pos-1)/(d.to-1))];
   }
-  function systemFrom(value,item={},ctx={}){
+  // 20 Dec 2026 (Andy: "we probably need to break anaerobic power into its components ... different variances within
+  // that zone that we're just grouping in as anything that's race specific"). Anaerobic Power is now three systems:
+  //   Race pace          -- pace-specific work the coach writes (@100p, 200 pace, broken swims, race simulation, AnP);
+  //   Lactate tolerance  -- hard work on short rest, acid building across the set ("lactate tolerance", LT), and a
+  //                         whole-race-distance MAX (50/100/200) whose rest is shorter than the swim;
+  //   Lactate production -- all-out on long rest, peak lactate ("lactate production", "peak lactate", LP), and a
+  //                         whole-race-distance MAX whose rest is at least the swim time, or unknown.
+  // A MAX shorter than 50 (dive 15 / 25 max) is top-end speed (Anaerobic Capacity), not Anaerobic Power. Andy agreed the
+  // split 20 Dec 2026; weights stay 1.00 like race pace (provisional, CLAUDE.md 2.71).
+  const ANP_SYSTEMS=Object.freeze(['Race pace','Lactate tolerance','Lactate production']);
+  const ANP_WORD=/\banaerobic\s+power\b|\bhvo\b|\bbroken\s+(?:50|100|200|400)\b|\brace\s+sim(?:ulation)?\b/i;
+  function anpText(item){return txt([item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' '));}
+  function anpWords(item){const t=anpText(item);if(/\blactate\s+production\b|\bpeak\s+lactate\b/i.test(t)||/\bLP\b/.test(t))return'Lactate production';if(/\blactate\s+tolerance\b|\btolerance\b/i.test(t)||/\bLT\b/.test(t))return'Lactate tolerance';if(ANP_WORD.test(t)||/\bAnP\b/.test(t))return'Race pace';return null;}
+  // the race distance a pace set is written at (@200p, 200 pace, @100 race pace) -- null when none is written
+  function paceOf(item){const ri=item?.raceIntent;if(ri&&ri.effort!=='max'&&Number(ri.distance)>0)return Number(ri.distance);let sh=null;try{sh=E.RaceTargetIntent?.shorthandPace?.(item);}catch{}if(Number(sh?.eventDistance)>0)return Number(sh.eventDistance);
+    const t=anpText(item),m=t.match(/@\s*(50|100|200|400|800|1500)\s*(?:m\s*)?(?:p|pace|rp)\b/i)||t.match(/\b(50|100|200|400|800|1500)\s*(?:m\s*)?(?:(?:im|free(?:style)?|back(?:stroke)?|breast(?:stroke)?|fly|butterfly)\s+)?(?:race\s*)?(?:pace|rp)\b/i);return m?Number(m[1]):null;}
+  function maxKind(item,ctx){const rr=restRatio(item,ctx);return rr&&rr.ratio<1?'Lactate tolerance':'Lactate production';}
+  // Which Anaerobic Power system a line is, or null when it is not Anaerobic Power work.
+  function anpKind(item,ctx={}){const w=anpWords(item);if(w)return w;if(paceOf(item))return'Race pace';const ri=item?.raceIntent;
+    // a descending set that ends at max ('descend 1 to 3 ... to max effort') climbs the zones rep by rep (5 Nov rule), it
+    // isn't all-out every rep
+    if(ri?.effort==='max'){const d=Number(item?.distance)||0;if(descentOf(item)||/\bdesc/i.test(anpText(item)))return null;return d>0&&d<50?null:maxKind(item,ctx);}
+    if(ri)return'Race pace';if(/\brace\s*pace\b|\bRP\s*\d/i.test(anpText(item)))return'Race pace';return null;}
+  function systemFromBase(value,item={},ctx={}){
     const v=txt(value),base=item.raw||item.text||'';
     // 18 Sept 2026 (Andy, real session, "I don't see this as 72% unclassified do you?"): a genuine chunk of
     // that 72% was a coach line like "4 x 25 Small Parachute" with its own real intensity word -- "15m MAX" --
@@ -138,7 +165,10 @@
     // a plain "200 Easy" or "Recovery" line is still Regeneration.
     const restWords=/\b(?:full\s+recovery|recovery\s+between(?:\s+reps)?|easy\s+(?:finish|swim[\s-]?out)|\d+\s*s(?:ec(?:onds?)?)?\s+recovery)\b/gi;
     const eitherZone=re=>either({test:x=>re.test(String(x??'').replace(restWords,' '))});
-    if(eitherZone(/\b(?:regeneration|regen|\breg\b|easy|recovery|loosen|warm.?down|cool.?down)\b/i))return'Regeneration';
+    // 20 Dec 2026: '4 x 50 200 pace / 50 easy' is race pace -- an easy part written beside explicit anaerobic power work
+    // doesn't make the set Regeneration.
+    const anpEarly=anpWords(item)||(paceOf(item)?'Race pace':null);
+    if(!anpEarly&&eitherZone(/\b(?:regeneration|regen|\breg\b|easy|recovery|loosen|warm.?down|cool.?down)\b/i))return'Regeneration';
     if(either(/\b(?:development|\bdev\b)\b/i))return'Development';
     if(either(/\b(?:overload|\bol\b)\b/i))return'Overload';
     // "AT" (Anaerobic Threshold) is Andy's shorthand -- matched case-sensitively so the English word "at" never counts.
@@ -149,15 +179,17 @@
     // Development -- found when the new brief check called an Anaerobic Power main set "off brief". Asks
     // the race-target-intent engine (the one owner of that shorthand) instead of a second regex.
     let shorthand=null;try{shorthand=E.RaceTargetIntent?.shorthandPace?.(item);}catch{}
-    if(item?.raceIntent||shorthand||either(/\b(?:race\s*pace|\bRP\s*\d|\d+\s*pace)\b/i))return'Race pace';
+    if(anpEarly)return anpEarly;
+    if(item?.raceIntent||shorthand||either(/\b(?:race\s*pace|\bRP\s*\d|\d+\s*pace)\b/i)){const k=anpKind(item,ctx);if(k)return k;if(!(item?.raceIntent?.effort==='max'))return'Race pace';}
     /* 28 Nov 2026 (Andy: "so sharpeners will be logged as top end speed too") -- bursts of 4-6 max strokes */if(either(/\b(?:speed|alactic|neural|sharpeners?)\b/i))return'Speed / Max';
     // A part-rep max ("15m MAX", "4 x 25 Fins 15m Underwater MAX") is alactic work whatever the rest (partialMax splits it).
     const effortText=raw.replace(restWords,' ');
-    if(/(?<!#\s*)\b\d{1,3}\s*m?\s+(?:underwater\s+)?max\b/i.test(effortText))return'Speed / Max';
+    // 20 Dec 2026: only a part of the rep -- '100 MAX' on a 100 is the whole rep (Anaerobic Power below), not a part-rep burst.
+    {const dist0=Number(item?.distance)||0;for(const pm of effortText.matchAll(/(?<!#\s*)(?<![\d.])\b(\d{1,3})\s*m?\s+(?:underwater\s+)?max\b/ig)){if(!(dist0>0)||Number(pm[1])<dist0)return'Speed / Max';}}
     if((EFFORT.test(effortText)||descentOf(item))&&!hrZone(raw)/* a written HR figure wins (checked below) */){const hard=/\b(?:max(?:imal|imum)?|sprint|all[\s-]?out)\b/i.test(effortText);
       const skill=/\b(?:drill|scull|skill|techni|start|turn|finish|underwater|breakout)\b/i.test(effortText);
       // Max on skill work (starts, turns, finishes, drill lines) is speed work as before -- work:rest only reads swims.
-      if(hard&&skill)return'Speed / Max';if(!skill){if(Number(item?.distance)>0)return hardZone(item,ctx);if(hard)return'Speed / Max';}}
+      if(hard&&skill)return'Speed / Max';if(!skill){const dd=Number(item?.distance)||0;/* 20 Dec 2026: a whole-rep MAX of 50-200 is Anaerobic Power (tolerance on short rest, production on long) */if(hard&&dd>=50&&dd<=200&&!descentOf(item)&&!/\bdesc/i.test(effortText)&&speedKind(item)==='Speed / Max')return maxKind(item,ctx);/* fins / parachute / cords MAX stays top-end speed (assisted / resisted) */if(dd>0)return hardZone(item,ctx);if(hard)return'Speed / Max';}}
     // 15 Dec 2026 (Andy: 5HR = "5 hit reset", a body-position drill, not breathing): 3HR / 5HR are technique work
     if(either(/\b(?:drill|scull|skill|techni|underwater|breakout|streamline|[35]\s*HR|\d\s*(?:hit|stroke)\s*reset)\b/i))return'Skill / Technical';
     // 23 Sept 2026: an authored heart-rate figure/range is as strong an explicit signal as any keyword above
@@ -211,6 +243,18 @@
     if(Number(item?.distance)>0)return'Development';
     return'Unclassified';
   }
+  // 20 Dec 2026 (Andy: "on the top end speed, there's like resisted speed, assisted speed, and just max short bursts.
+  // They all kind of need to be ... separated as well, just like the others"). Anaerobic Capacity is three systems:
+  //   Resisted speed -- max work against a load: parachute / chute, drag, cords or tether pulling back, "resisted";
+  //   Assisted speed -- max work faster than the swimmer can go alone: fins, zoomers, "assisted" / towing cords;
+  //   Speed / Max    -- plain max short bursts (sharpeners, 12.5s, 15m max, dive 15).
+  // Bands and paddles are not counted as either (ankle bands change the stroke, they don't load or assist it).
+  const SPEED_SYSTEMS=Object.freeze(['Speed / Max','Resisted speed','Assisted speed']);
+  function speedKind(item){const t=anpText(item),eq=equipmentFrom(item);
+    if(/\bassist(?:ed|ance)?\b|\btow(?:ed|ing)?\b/i.test(t))return'Assisted speed';
+    if(/\bresist(?:ed|ance)?\b|\bparachutes?\b|\bchutes?\b|\bdrag\b|\bpower\s*rack\b/i.test(t)||eq.includes('Parachute')||eq.includes('Cords'))return'Resisted speed';
+    if(eq.includes('Fins')||/\bzoomers?\b/i.test(t))return'Assisted speed';return'Speed / Max';}
+  function systemFrom(value,item={},ctx={}){const s=systemFromBase(value,item,ctx);return s==='Speed / Max'?speedKind(item):s;}
   // for one swimmer, a #1 set counts as the stroke the Board gives them on it (coach pick, recent, PB)
   function ownStroke(session,item,actual,athlete){const st=strokeFrom(actual);if(st!=='#1 Stroke'||!athlete)return st;try{const B=M.boardEngine;const own=B?.displayStroke?.(session,item,athlete)||'';const ev=E.Evidence?.stroke?.(own)||own;return['Freestyle','Backstroke','Breaststroke','Butterfly','IM'].includes(ev)?ev:st;}catch{return st}}
   function strokeFrom(item){
@@ -246,6 +290,9 @@
   }
   const EQUIPMENT=Object.freeze(['Fins','Paddles','Snorkel','Bands','Parachute','Cords']);
   function equipmentFrom(item){const own=(Array.isArray(item?.equipment)?item.equipment:[]).map(x=>txt(x));const t=txt([item?.raw,item?.text].filter(Boolean).join(' '));return EQUIPMENT.filter(e=>own.some(x=>x.toLowerCase()===e.toLowerCase()||(e==='Cords'&&/^tether$/i.test(x)))||new RegExp(`\\b${e.replace(/s$/,'')}s?\\b`,'i').test(t)||(e==='Cords'&&/\btether\b/i.test(t)));}
+  const RACE_PACE_KEYS=Object.freeze(['50','100','200','400','800+','Not stated']);
+  function paceKey(p){const n=Number(p);if(!(n>0))return'Not stated';if(n>=800)return'800+';return['50','100','200','400'].includes(String(n))?String(n):'Not stated';}
+  function addWork(out,sys,stroke,metres,item,ctx){if(sys!=='Race pace'){add(out,sys,stroke,metres,WEIGHTS[sys]??WEIGHTS.Unclassified);return;}const p=paceOf(item),k=paceKey(p);if(Number(p)===400){add(out,'Race pace',stroke,metres/2,WEIGHTS['Race pace']);add(out,'Clearance',stroke,metres/2,WEIGHTS.Clearance);out.racePace[k]+=metres/2;return;}add(out,'Race pace',stroke,metres,WEIGHTS['Race pace']);out.racePace[k]+=metres;}
   function blank(){
     return{
       rawMetres:0,stimulusUnits:0,
@@ -256,6 +303,9 @@
       // with fins or etc"): metres by kind of work, and metres done with each piece of equipment.
       components:Object.fromEntries(COMPONENTS.map(k=>[k,{metres:0,pctMetres:0}])),
       equipment:Object.fromEntries(EQUIPMENT.map(k=>[k,{metres:0,pctMetres:0}])),
+      // 20 Dec 2026: race-pace metres by the race distance written (@100p, 200 pace ...). 400 pace counts half here and
+      // half in Aerobic Power (Clearance) -- Andy: "it's race pace ... but then it's got an aero power component too".
+      racePace:Object.fromEntries(RACE_PACE_KEYS.map(k=>[k,0])),
       method:'Distance-based dosage · metres × training-intent weighting',
       provisional:true
     };
@@ -272,7 +322,7 @@
     for(const row of [...Object.values(out.components||{}),...Object.values(out.equipment||{})])row.pctMetres=rm?row.metres/rm*100:0;
     delete out._lastActual;out.rawMetres=Math.round(out.rawMetres*100)/100;out.stimulusUnits=Math.round(out.stimulusUnits*100)/100;return out;
   }
-  function merge(rows=[]){const out=blank();for(const r of rows){if(!r)continue;out.rawMetres+=Number(r.rawMetres)||0;out.stimulusUnits+=Number(r.stimulusUnits)||0;out.unclassifiedMetres+=Number(r.unclassifiedMetres)||0;for(const k of SYSTEMS){out.systems[k].metres+=Number(r.systems?.[k]?.metres)||0;out.systems[k].units+=Number(r.systems?.[k]?.units)||0;}for(const k of STROKES){out.strokes[k].metres+=Number(r.strokes?.[k]?.metres)||0;out.strokes[k].units+=Number(r.strokes?.[k]?.units)||0;}for(const k of COMPONENTS)out.components[k].metres+=Number(r.components?.[k]?.metres)||0;for(const k of EQUIPMENT)out.equipment[k].metres+=Number(r.equipment?.[k]?.metres)||0;}return finish(out);}
+  function merge(rows=[]){const out=blank();for(const r of rows){if(!r)continue;out.rawMetres+=Number(r.rawMetres)||0;out.stimulusUnits+=Number(r.stimulusUnits)||0;out.unclassifiedMetres+=Number(r.unclassifiedMetres)||0;for(const k of SYSTEMS){out.systems[k].metres+=Number(r.systems?.[k]?.metres)||0;out.systems[k].units+=Number(r.systems?.[k]?.units)||0;}for(const k of STROKES){out.strokes[k].metres+=Number(r.strokes?.[k]?.metres)||0;out.strokes[k].units+=Number(r.strokes?.[k]?.units)||0;}for(const k of COMPONENTS)out.components[k].metres+=Number(r.components?.[k]?.metres)||0;for(const k of EQUIPMENT)out.equipment[k].metres+=Number(r.equipment?.[k]?.metres)||0;for(const k of RACE_PACE_KEYS)out.racePace[k]+=Number(r.racePace?.[k])||0;}return finish(out);}
   function repSystem(item,rep,ctx={}){
     const p=(item?.repPattern||[]).find(x=>Number(x?.rep)===rep)||(item?.repPattern||[])[rep-1];
     // Classify the rep's own zone line only -- passing the whole item let its other cue lines ("#1-3 Dev")
@@ -280,6 +330,8 @@
     if(p?.zone)return systemFrom(p.zone,{raw:p.text||p.zone});
     const ri=(item?.repInstructions||[]).find(x=>Number(x?.rep)===rep)||(item?.repInstructions||[])[rep-1];
     if(ri?.raceIntent)return'Race pace';if(ri?.drill||/\bdrill\b/i.test(txt(ri?.label)))return'Skill / Technical';
+    // 20 Dec 2026: '6 x 25 #1 Build / #2-6 @100 Pace' -- the build rep is not race pace just because its siblings are.
+    if(ri&&(item?.repInstructions||[]).some(x=>x?.raceIntent)){const lab=txt(ri.label).replace(/^#\s*\d+\s*/,'');return systemFrom('',{raw:lab,text:lab,distance:item?.distance,cycleSeconds:item?.cycleSeconds,restSeconds:item?.restSeconds,equipment:item?.equipment},ctx);}
     if(item?.zone)return systemFrom(item.zone,item,ctx);
     // Descending set with no zone written: zone per rep (rule 4 above). A written zone on the set wins.
     const whole=systemFrom('',item,ctx);if(descentOf(item)&&(LADDER.includes(whole))){const z=descentRep(item,rep,ctx);if(z)return z;}
@@ -293,7 +345,7 @@
     const rr=restRatio(item,ctx);
     return{zones:perRep,descending:!!d&&!written,estimated:!written&&perRep.some(z=>z!=='Development'),restSeconds:rr?Math.round(rr.rest):null,swimSeconds:rr?Math.round(rr.swim):null};
   }
-  function explicitOnly(item){const raw=txt([item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' '));return /\b(?:regeneration|regen|development|overload|threshold|clearance|\bCL\b|\bOL\b|\bthr\b|race\s*pace|speed|alactic)\b/i.test(raw)||/\bAT\b/.test(raw)||!!hrZone(raw)||!!item?.raceIntent;}
+  function explicitOnly(item){const raw=txt([item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' '));return /\b(?:regeneration|regen|development|overload|threshold|clearance|\bCL\b|\bOL\b|\bthr\b|race\s*pace|speed|alactic)\b/i.test(raw)||/\bAT\b/.test(raw)||!!hrZone(raw)||!!(item?.raceIntent&&item.raceIntent.effort!=='max')/* a whole-distance MAX is worked out, not a written zone */;}
   function actualItem(session,item,athlete,state){
     if(!athlete)return item;
     // Volume only: use the Coordinator's target-free prescribedItem() when available. Full prescription()
@@ -310,7 +362,7 @@
     const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=ownStroke(session,item,actual,athlete);
     // Bounded: per-rep classification only for a real swimmable rep count. A non-finite or absurd rep count
     // (bad data) is dosed once at the item level instead of looping without limit on the main thread.
-    if(!Number.isFinite(rawReps)||reps>MAX_PER_REP){const sys=repSystem(actual,1,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;add(out,sys,stroke,dist*mult*(Number.isFinite(rawReps)?reps:1),weight);out.repCountWarnings=(out.repCountWarnings||0)+1;return;}
+    if(!Number.isFinite(rawReps)||reps>MAX_PER_REP){const sys=repSystem(actual,1,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;addWork(out,sys,stroke,dist*mult*(Number.isFinite(rawReps)?reps:1),actual,{athlete,state,session});out.repCountWarnings=(out.repCountWarnings||0)+1;return;}
     const part=partialMax(actual,dist);
     // 1 Dec 2026 (Andy: "why's this session off brief" -- Aerobic + Anaerobic Capacity, pre-set "20x50 #1" with
     // "1 15-20 max / 1 drill / 1 mid 20 max / 1 drill / 1 last 15-20 max" under it, dosed all Development). A rep pattern
@@ -319,19 +371,19 @@
     const pat=(actual?.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),cyc=pat.reduce((a,x)=>a+Number(x.count),0);
     if(pat.length>1&&cyc>0&&!(actual?.repPattern||[]).length){const order=pat.flatMap(x=>Array(Number(x.count)).fill(x.text));
       for(let rep=1;rep<=reps;rep++){const t=String(order[(rep-1)%cyc]),sub={...actual,raw:`${dist} ${t}`,text:t,cues:[],pattern:[],reps:1},sys=repSystem(sub,1,{athlete,state,session}),pm=partialMax(sub,dist),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
-        if(pm&&sys==='Speed / Max'){add(out,sys,stroke,pm.max*mult,weight);add(out,pm.rest,stroke,(dist-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);continue;}
-        add(out,sys,stroke,dist*mult,weight);}
+        if(pm&&SPEED_SYSTEMS.includes(sys)){add(out,sys,stroke,pm.max*mult,weight);add(out,pm.rest,stroke,(dist-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);continue;}
+        addWork(out,sys,stroke,dist*mult,sub,{athlete,state,session});}
       return;}
     for(let rep=1;rep<=reps;rep++){const sys=repSystem(actual,rep,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
       /* 15 Dec 2026 (Andy's "50 15 max - 35 easy" dosed all Regeneration because of 'easy'): a written max part is speed even when the rest of the rep is easy or steady */
-      if(part&&['Speed / Max','Regeneration','Development'].includes(sys)){add(out,'Speed / Max',stroke,part.max*mult,WEIGHTS['Speed / Max']);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}
-      add(out,sys,stroke,dist*mult,weight);}
+      if(part&&[...SPEED_SYSTEMS,'Regeneration','Development'].includes(sys)){const sk=speedKind(actual);add(out,sk,stroke,part.max*mult,WEIGHTS[sk]);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}
+      addWork(out,sys,stroke,dist*mult,actual,{athlete,state,session});}
   }
   // 19 Oct 2026 (Andy: "session analysis is putting too much weight on sprint components of kick set"): "2 x 25 Kick
   // / 15m MAX" dosed all 25m as Speed / Max. Only the max part is speed work; the rest of the rep is the easy/kick
   // work around it (dosed as what the line is without the MAX words -- usually Development, Regeneration if easy).
-  function partialMax(item,dist){const t=[item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' ');const m=t.match(/(?<!#\s*)\b(\d{1,3})\s*m?\s+max\b/i);/* 27 Oct 2026: '4 x 25 #1 MAX' was dosed as a 1m MAX */const n=Number(m?.[1]);if(!m||!(n>0)||!(n<dist))return null;
-    const stripped=t.replace(/(?<!#\s*)\b\d{1,3}\s*m?\s+max\b/ig,' ').replace(/\b(?:sprint|max(?:imal)?|speed)\b/ig,' ');let rest=systemFrom('',{raw:stripped,text:stripped,cues:[]});if(!rest||rest==='Speed / Max'||rest==='Unclassified')rest=/\beasy\b/i.test(stripped)?'Regeneration':'Development';/* 24 Oct 2026: '800 fins (every 4th 25 max ...)' = one 25 MAX in every 100, so 8 x 25 = 200m speed, not a single 25 */const every=t.match(/\bevery\s+(\d+)(?:st|nd|rd|th)\s+(\d{1,3})\s*m?\s+max\b/i);if(every){const k=Number(every[1]),seg=Number(every[2]);if(k>0&&seg>0&&seg<dist){const count=Math.floor(dist/(k*seg));if(count>0)return{max:count*seg,rest};}}return{max:n,rest};}
+  function partialMax(item,dist){const t=[item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' ');const m=t.match(/(?<!#\s*)(?<![\d.])\b(\d{1,3})\s*m?\s+max\b/i);/* 27 Oct 2026: '4 x 25 #1 MAX' was dosed as a 1m MAX */const n=Number(m?.[1]);if(!m||!(n>0)||!(n<dist))return null;
+    const stripped=t.replace(/(?<!#\s*)(?<![\d.])\b\d{1,3}\s*m?\s+max\b/ig,' ').replace(/\b(?:sprint|max(?:imal)?|speed)\b/ig,' ');let rest=systemFrom('',{raw:stripped,text:stripped,cues:[]});if(!rest||SPEED_SYSTEMS.includes(rest)||rest==='Unclassified')rest=/\beasy\b/i.test(stripped)?'Regeneration':'Development';/* 24 Oct 2026: '800 fins (every 4th 25 max ...)' = one 25 MAX in every 100, so 8 x 25 = 200m speed, not a single 25 */const every=t.match(/\bevery\s+(\d+)(?:st|nd|rd|th)\s+(\d{1,3})\s*m?\s+max\b/i);if(every){const k=Number(every[1]),seg=Number(every[2]);if(k>0&&seg>0&&seg<dist){const count=Math.floor(dist/(k*seg));if(count>0)return{max:count*seg,rest};}}return{max:n,rest};}
   function walk(out,session,node,athlete,state,mult=1){
     if(!node)return;if(node.kind==='set'){addSet(out,session,node,athlete,state,mult);return;}if(node.kind==='group'){let rounds=Math.max(1,Number(node.rounds)||1);if(athlete&&E.Modification?.adaptGroup){try{const g=E.Modification.adaptGroup(node,athlete,state,session);if(Number(g?.rounds)>0)rounds=Number(g.rounds);}catch{}}for(const x of node.items||[])walk(out,session,x,athlete,state,mult*rounds);}
   }
@@ -396,10 +448,15 @@
       {system:'Overload',label:'Overload',note:'~150 bpm'},
       {system:'Threshold',label:'Threshold',note:'160–165 bpm'},
       {system:'Clearance',label:'Clearance',note:'165–185 bpm'}]},
-    {group:'Anaerobic Power',note:'race pace · lactate tolerance',always:true,systems:[
-      {system:'Race pace',label:'Race pace',note:'race pace · lactate tolerance'}]},
-    {group:'Anaerobic Capacity',note:'top-end speed · ATP-PC · assisted / resisted',always:true,systems:[
-      {system:'Speed / Max',label:'Top-end speed',note:'ATP-PC · assisted / resisted'}]},
+    // 20 Dec 2026: Anaerobic Power and Anaerobic Capacity each split into their parts (see anpKind / speedKind).
+    {group:'Anaerobic Power',note:'race pace · lactate tolerance · lactate production',always:true,systems:[
+      {system:'Race pace',label:'Race pace',note:'specific pace · by race distance'},
+      {system:'Lactate tolerance',label:'Lactate tolerance',note:'hard on short rest · acid builds'},
+      {system:'Lactate production',label:'Lactate production',note:'all-out on long rest · peak lactate'}]},
+    {group:'Anaerobic Capacity',note:'top-end speed · ATP-PC · max bursts · resisted · assisted',always:true,systems:[
+      {system:'Speed / Max',label:'Max bursts',note:'sharpeners · 12.5s · 15m max'},
+      {system:'Resisted speed',label:'Resisted speed',note:'parachute · cords · drag'},
+      {system:'Assisted speed',label:'Assisted speed',note:'fins · assisted cords'}]},
     {group:'Skills',note:'drill · technique',systems:[{system:'Skill / Technical',label:'Skills',note:'drill · technique'}]}]);
   const coachLabel=sys=>{for(const g of RUSHTON)if(g.systems.some(r=>r.system===sys))return g.group;return sys;};
   const groupOf=sys=>{for(const g of RUSHTON)if(g.systems.some(r=>r.system===sys))return g.group;return'';};
@@ -407,14 +464,20 @@
   // are left out, anaerobic rows always stay.
   function rushton(map){const m=k=>{const v=map?.[k];return Math.max(0,Number(typeof v==='object'&&v?v.metres:v)||0);};
     const all=RUSHTON.reduce((n,g)=>n+g.systems.reduce((a,r)=>a+m(r.system),0),0);
-    return RUSHTON.map(g=>{const rows=g.systems.map(r=>({...r,metres:m(r.system),pct:all?m(r.system)/all*100:0}));const total=rows.reduce((a,r)=>a+r.metres,0);
+    return RUSHTON.map(g=>{const rows0=g.systems.map(r=>({...r,metres:m(r.system),pct:all?m(r.system)/all*100:0}));const total=rows0.reduce((a,r)=>a+r.metres,0);/* 20 Dec 2026 (Andy): each part as a share of all the work AND of its own zone */const rows=rows0.map(r=>({...r,pctGroup:total?r.metres/total*100:0}));
       return{group:g.group,note:g.note,always:!!g.always,total,pct:all?total/all*100:0,rows:g.systems.length>1?rows.filter(r=>r.metres>0):rows};}).filter(g=>g.always||g.total>0);}
-  function rushtonHtml(map,{empty='No classified training yet.'}={}){const groups=rushton(map);if(!groups.some(g=>g.total>0))return`<p class="muted">${esc(empty)}</p>`;
+  function rushtonHtml(map,{empty='No classified training yet.',racePace=null}={}){const groups=rushton(map);const rpLine=racePace?RACE_PACE_KEYS.filter(k=>Number(racePace[k])>0).map(k=>`${k==='Not stated'||k==='800+'?k:`@${k}`} ${Math.round(racePace[k]).toLocaleString()}m`).join(' · '):'';if(!groups.some(g=>g.total>0))return`<p class="muted">${esc(empty)}</p>`;
     const n=v=>Math.round(v).toLocaleString(),p=v=>`${Math.round(v)}%`;
-    return`<div class="rushton" data-rushton>${groups.map(g=>`<div class="rushton-group rushton-${g.group.toLowerCase().replace(/[^a-z]+/g,'-')}"><div class="rushton-head"><b>${esc(g.group)}</b><span>${g.total?`${p(g.pct)} · ${n(g.total)}m`:'none'}</span></div>${g.rows.map(r=>`<div class="rushton-row${r.metres?'':' none'}" data-rushton-system="${esc(r.system)}"><span>${esc(r.label)}<small>${esc(r.note)}</small></span><i style="width:${Math.max(r.metres?2:0,Math.round(r.pct))}%"></i><b>${r.metres?`${p(r.pct)} · ${n(r.metres)}m`:'none'}</b></div>`).join('')}</div>`).join('')}</div>`;}
+    return`<div class="rushton" data-rushton>${groups.map(g=>`<div class="rushton-group rushton-${g.group.toLowerCase().replace(/[^a-z]+/g,'-')}"><div class="rushton-head"><b>${esc(g.group)}</b><span>${g.total?`${p(g.pct)} · ${n(g.total)}m`:'none'}</span></div>${g.rows.map(r=>`<div class="rushton-row${r.metres?'':' none'}" data-rushton-system="${esc(r.system)}"><span>${esc(r.label)}<small>${esc(r.note)}</small></span><i style="width:${Math.max(r.metres?2:0,Math.round(r.pct))}%"></i><b>${r.metres?`${n(r.metres)}m · ${p(r.pct)} of total${g.rows.length>1?` · ${p(r.pctGroup)} of ${esc(g.group)}`:''}`:'none'}</b></div>${r.system==='Race pace'&&r.metres&&rpLine?`<div class="rushton-row rushton-pace" data-rushton-pace><span><small>${esc(rpLine)}${Number(racePace?.['400'])>0?' · 400 pace counts half here, half in Aerobic Power':''}</small></span></div>`:''}`).join('')}</div>`).join('')}</div>`;}
   // one set line (no swimmer) -> {system: metres}, the same per-rep / partial-MAX split the reports use. Used by the
   // swimmer training history and Session detail so every screen classifies work the same way.
   function itemSplit(item){if(!item||item.kind!=='set')return{};const out=blank();addSet(out,null,item,null,M.state,1);const r={};for(const[k,v]of Object.entries(out.systems))if(v.metres>0&&k!=='Unclassified')r[k]=v.metres;return r;}
+  // The brief check and other system-level comparisons ask "is this Anaerobic Power / Anaerobic Capacity work" -- fold the
+  // parts back into Race pace / Speed / Max for those questions.
+  const FOLD={'Lactate tolerance':'Race pace','Lactate production':'Race pace','Resisted speed':'Speed / Max','Assisted speed':'Speed / Max'};
+  function foldSystems(systems={}){const out={};for(const[k,v]of Object.entries(systems||{})){const to=FOLD[k]||k,cur=out[to]||(out[to]={metres:0,units:0,pctMetres:0,pctDose:0});if(typeof v==='object'&&v){for(const f of['metres','units','pctMetres','pctDose'])cur[f]+=Number(v[f])||0;}else cur.metres+=Number(v)||0;}return out;}
+  const foldName=sys=>FOLD[sys]||sys;
+  D.ANP_SYSTEMS=ANP_SYSTEMS;D.SPEED_SYSTEMS=SPEED_SYSTEMS;D.foldSystems=foldSystems;D.foldName=foldName;D.RACE_PACE_KEYS=RACE_PACE_KEYS;D.anpKind=anpKind;D.speedKind=speedKind;D.paceOf=paceOf;
   D.RUSHTON=RUSHTON;D.coachLabel=coachLabel;D.groupOf=groupOf;D.rushton=rushton;D.rushtonHtml=rushtonHtml;D.itemSplit=itemSplit;
   D.WEIGHTS=WEIGHTS;D.SYSTEMS=SYSTEMS;D.STROKES=STROKES;D.systemFrom=systemFrom;D.zoneDetail=zoneDetail;D.repSystem=repSystem;D.strokeFrom=strokeFrom;D.COMPONENTS=COMPONENTS;D.componentFrom=componentFrom;D.EQUIPMENT=EQUIPMENT;D.equipmentFrom=equipmentFrom;D.deliveredProjection=deliveredProjection;D.session=sessionDose;D.scopeSummary=scopeSummary;D.athleteWindow=athleteWindow;D.merge=merge;D.top=top;
   if(M.reportingEngine?.registerProvider){

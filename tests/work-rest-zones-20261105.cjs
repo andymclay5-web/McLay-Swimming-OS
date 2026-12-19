@@ -43,7 +43,7 @@ POST-MAIN
       mainDose:Object.fromEntries(Object.entries(dose.systems).filter(([,v])=>v.metres).map(([k,v])=>[k,v.metres])),plan};},SESSION);
   assert.deepEqual(r.main.zones,['Development','Threshold','Clearance'],JSON.stringify(r.main));assert.equal(r.main.estimated,true);
   assert.deepEqual(r.tight.z.zones,['Development','Overload','Threshold'],'on 3:00 the fast 200 is threshold');
-  assert.equal(r.max50.sys,'Speed / Max');assert.equal(r.easy.sys,'Development');
+  /* 20 Dec 2026 (Andy): top-end speed split -- a fins MAX is assisted speed */assert.equal(r.max50.sys,'Assisted speed');assert.equal(r.easy.sys,'Development');
   assert.equal(r.written.z.estimated,false,'a written zone is not an estimate');assert.equal(r.hard400.sys,'Threshold');
   assert.deepEqual(r.mainDose,{Development:800,Threshold:800,Clearance:800},JSON.stringify(r.mainDose));
   // The real Board

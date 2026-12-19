@@ -142,7 +142,7 @@
   const youngSwimmer=a=>/\b(junior|intermediate)\b/i.test(text(a?.squad));
   const ZONE_PLAIN={Regeneration:['Easy','3','relaxed and smooth — you could chat'],Development:['Steady','5','comfortable but working, long smooth strokes'],
     Overload:['Strong','6–7','working hard and breathing deeply — keep your technique'],Threshold:['Threshold','7–8','hard but steady — the fastest pace you can hold for the whole set'],
-    Clearance:['Hard','8–9','very hard — it should hurt by the end'],'Race pace':['Race pace','9','the speed you would swim in a race'],Max:['Max','10','flat out, as fast as you can go']};
+    Clearance:['Hard','8–9','very hard — it should hurt by the end'],'Race pace':['Race pace','9','the speed you would swim in a race'],'Lactate tolerance':['Lactate tolerance','9','very hard on short rest — hold your speed as it starts to hurt'],'Lactate production':['All out','10','all out, then a long rest'],Max:['Max','10','flat out, as fast as you can go']};
   function zoneOf(i){const z=text(i?.how?.zone||i?.target?.zone||'');if(ZONE_PLAIN[z])return z;const l=text(i?.label);if(/\bmax\b/i.test(l))return'Max';if(/\b\d{2,3}\s*p\b|\bpace\b|\brp\b/i.test(l))return'Race pace';return'';}
   function plainZoneLine(i){const z=zoneOf(i);if(!z)return'';const [name,eff,feel]=ZONE_PLAIN[z];return`${name} · effort ${eff} out of 10 — ${feel}`;}
   function plainLabel(l){return text(l).replace(/\bAT\b/g,'threshold').replace(/\bThr\b/gi,'threshold').replace(/\bOL\b/g,'strong').replace(/\bDev\b/gi,'steady').replace(/\bReg\b/gi,'easy').replace(/\bCL\b/g,'hard')

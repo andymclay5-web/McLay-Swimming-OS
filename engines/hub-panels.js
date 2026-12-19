@@ -19,8 +19,8 @@
   const monday=iso=>{const d=new Date(`${iso}T12:00:00Z`),dow=(d.getUTCDay()+6)%7;return addDay(iso,-dow);};
   const dayName=iso=>new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
   const num=n=>Math.round(Number(n)||0).toLocaleString();
-  const SYS=['Regeneration','Development','Overload','Threshold','Clearance','Race pace','Speed / Max','Skill / Technical'];
-  const COACH={'Development':'Aerobic Capacity','Threshold':'Aerobic Power','Clearance':'Aerobic Power','Race pace':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Overload':'Aerobic Power','Regeneration':'Aerobic Capacity','Skill / Technical':'Skills'};/* 25 Nov 2026: Andy's four zones */
+  const SYS=['Regeneration','Development','Overload','Threshold','Clearance','Race pace','Lactate tolerance','Lactate production','Speed / Max','Resisted speed','Assisted speed','Skill / Technical'];
+  const COACH={'Development':'Aerobic Capacity','Threshold':'Aerobic Power','Clearance':'Aerobic Power','Race pace':'Anaerobic Power','Lactate tolerance':'Anaerobic Power','Lactate production':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Resisted speed':'Anaerobic Capacity','Assisted speed':'Anaerobic Capacity','Overload':'Aerobic Power','Regeneration':'Aerobic Capacity','Skill / Technical':'Skills'};/* 25 Nov 2026: Andy's four zones */
 
   // ---------- data helpers (read-only) ----------
   function sessions(){return Object.values(M.state?.canonicalSessions||{}).filter(s=>s?.identity?.date&&(!M.access?.sessionAllowed||M.access.sessionAllowed(s)));}
@@ -35,7 +35,7 @@
     return SYS.map(k=>({k,m:acc[k]||0,pct:all?Math.round((acc[k]||0)*100/all):0})).filter(x=>x.m>0);}
   // 19 Oct 2026: energy systems shown in Rushton's groups -- Aerobic, and Anaerobic (Anaerobic Power = race pace /
   // lactate tolerance, Anaerobic Capacity = ATP-PC top-end speed), the Anaerobic group always shown even at 0m.
-  function sysHtml(list){const D=M.dosageEngine;if(!D?.rushtonHtml)return bars(mix(list));const acc={};for(const s of list){const d=dose(s);if(!d)continue;for(const[k,v]of Object.entries(d.systems||{}))if(k!=='Unclassified')acc[k]=(acc[k]||0)+(Number(v.metres)||0);}return D.rushtonHtml(acc);}
+  function sysHtml(list){const D=M.dosageEngine;if(!D?.rushtonHtml)return bars(mix(list));const acc={},rp={};for(const s of list){const d=dose(s);if(!d)continue;for(const[k,v]of Object.entries(d.systems||{}))if(k!=='Unclassified')acc[k]=(acc[k]||0)+(Number(v.metres)||0);for(const[k,v]of Object.entries(d.racePace||{}))rp[k]=(rp[k]||0)+(Number(v)||0);}return D.rushtonHtml(acc,{racePace:rp});}
   // 30 Nov 2026 (Andy: "on the reporting, we just are still missing the kick ... how much distance and percentage of
   // volume is in kick or pull or with fins or etc"). Metres and share of the volume by kind of work (from the dosage
   // owner) and by equipment. Equipment overlaps (fins + paddles on one set count to both), so it isn't meant to add up.
