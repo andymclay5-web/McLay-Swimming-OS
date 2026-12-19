@@ -55,11 +55,16 @@
     const metres=done.reduce((t,r)=>t+(Number(r.deliveredMetres)||0),0);
     const groups=new Map();let labelled=0;
     for(const r of done)for(const [z,m] of Object.entries(r.zones||{})){const gName=groupOf(z);const v=Number(m)||0;if(!gName||!v)continue;groups.set(gName,(groups.get(gName)||0)+v);labelled+=v;}
+    // 20 Dec 2026 (Andy: detailed reporting everywhere): each zone carries its parts -- metres, share of all the work and of
+    // the zone -- and race pace by race distance, from the dosage owner's one shape (dosageEngine.rushtonDetail).
+    const zoneMap={},racePace={};for(const r of done){for(const [z,m] of Object.entries(r.zones||{}))zoneMap[z]=(zoneMap[z]||0)+(Number(m)||0);for(const [k,m] of Object.entries(r.racePace||{}))racePace[k]=(racePace[k]||0)+(Number(m)||0);}
+    let detail=[];try{detail=M.dosageEngine?.rushtonDetail?.(zoneMap,racePace)||[];}catch{}
+    const partsFor=k=>(detail.find(d=>d.group===k||(k==='Technique'&&d.group==='Skills'))?.parts)||[];
     const strokes=new Map();for(const r of done)for(const [s,m] of Object.entries(r.strokes||{})){const v=Number(m)||0;if(v>0&&s&&s!=='Unclassified')strokes.set(s,(strokes.get(s)||0)+v);}
     const strokeTotal=[...strokes.values()].reduce((t,v)=>t+v,0);
     return{sessions:done.length,missed:missed.length,unknown:mine.length-done.length-missed.length,metres,
       list:done.map(r=>({date:String(r.date||'').slice(0,10),title:text(r.title),metres:Number(r.deliveredMetres)||0,endedEarly:!!r.endedEarly})).sort((x,y)=>x.date.localeCompare(y.date)),
-      rushton:GROUP_ORDER.filter(k=>groups.get(k)>0).map(k=>({group:k,metres:groups.get(k),pct:Math.round(100*groups.get(k)/(labelled||1))})),
+      rushton:GROUP_ORDER.filter(k=>groups.get(k)>0).map(k=>({group:k,metres:groups.get(k),pct:Math.round(100*groups.get(k)/(labelled||1)),parts:partsFor(k)})),
       labelledMetres:labelled,
       strokes:[...strokes.entries()].sort((x,y)=>y[1]-x[1]).slice(0,4).map(([stroke,m])=>({stroke,metres:m,pct:Math.round(100*m/(strokeTotal||1))}))};}
 
@@ -115,11 +120,12 @@
 
   // ---- coach view (Coach Hub > Reports > Per swimmer) ----
   const bar=(pct)=>`<span class="srp-bar"><i style="width:${Math.max(2,Math.min(100,pct))}%"></i></span>`;
+  const partsHtml=x=>(x.parts||[]).length?`<div class="srp-parts">${x.parts.map(p=>`<small>${esc(M.dosageEngine?.partText?M.dosageEngine.partText(p,x.group):`${p.label} ${p.metres}m`)}</small>`).join('')}</div>`:'';
   X.html=(a,rep,{coach=true}={})=>{if(!rep)return'';const t=rep.training;
     return`<section class="srp" data-srp="${esc(rep.kind)}"><div class="srp-head"><b>${esc(rep.kind==='month'?'Monthly report':'Weekly report')}</b><small>${esc(rep.label)} · ${esc(dayLabel(rep.start))}–${esc(dayLabel(rep.end))}</small></div>
       ${rep.story.map(l=>`<p>${esc(l)}</p>`).join('')}
       ${t.sessions?`<div class="srp-kpis"><span><b>${t.sessions}</b>sessions</span><span><b>${num(t.metres)}m</b>swum</span>${rep.previous.sessions?`<span><b>${num(rep.previous.metres)}m</b>${rep.kind==='month'?'month':'week'} before</span>`:''}</div>`:''}
-      ${t.rushton.length?`<h5>Energy systems <small>Rushton · measured from the sets swum</small></h5>${t.rushton.map(x=>`<div class="srp-row"><span>${esc(x.group)}</span>${bar(x.pct)}<em>${x.pct}%</em></div>`).join('')}`:''}
+      ${t.rushton.length?`<h5>Energy systems <small>Rushton · measured from the sets swum</small></h5>${t.rushton.map(x=>`<div class="srp-row"><span>${esc(x.group)}</span>${bar(x.pct)}<em>${x.pct}%</em></div>${partsHtml(x)}`).join('')}`:''}
       ${t.strokes.length?`<h5>Strokes</h5><p class="srp-quiet">${t.strokes.map(x=>`${esc(x.stroke)} ${x.pct}%`).join(' · ')}</p>`:''}
       ${rep.racing.races.length?`<h5>Races <small>measured</small></h5>${rep.racing.races.map(x=>`<div class="srp-row"><span>${esc(x.event)} <small>${esc(x.course||'')}</small></span><b>${esc(x.time)}</b>${x.best?'<em class="srp-pb">PB</em>':''}</div>`).join('')}`:''}
       ${rep.racing.notes.length?`<h5>From the meet <small>${coach?'your notes':'coach notes'}</small></h5>${rep.racing.notes.map(x=>`<p><b>${esc(x.title)}</b><br><span class="srp-quiet">${esc(x.note)}</span></p>`).join('')}`:''}
@@ -129,6 +135,6 @@
   X.coachHtml=(a,state=M.state)=>{try{if(!a?.id)return'';const recs=records(a),w=X.build(a,{kind:'week',state,recs}),m=X.build(a,{kind:'month',state,recs});X.ensureStyle();
     return`<div class="srp-pair"><h4>Reports</h4>${X.html(a,w)}${X.html(a,m)}<p class="srp-quiet">Built automatically from Roll, sessions, results, tests and your notes. A session counts once the Roll is taken.</p></div>`;}catch(err){return`<p class="muted">Reports unavailable: ${esc(err.message||err)}</p>`;}};
   X.ensureStyle=()=>{if(typeof document==='undefined'||document.getElementById('srp-style'))return;const s=document.createElement('style');s.id='srp-style';
-    s.textContent='.srp{border:1px solid #d7e2ea;border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff}.srp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.srp-head small,.srp h5 small,.srp-quiet{color:#5b6b78;font-weight:400}.srp p{margin:4px 0}.srp h5{margin:12px 0 4px;font-size:.92rem}.srp-kpis{display:flex;gap:14px;margin:8px 0}.srp-kpis span{display:flex;flex-direction:column;font-size:.8rem;color:#5b6b78}.srp-kpis b{font-size:1.15rem;color:#10263a}.srp-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:center;padding:3px 0}.srp-row b{text-align:right}.srp-bar{height:8px;border-radius:4px;background:#e6eef3;overflow:hidden;display:block}.srp-bar i{display:block;height:100%;background:#0d7d8c}.srp-pb{font-style:normal;font-size:.75rem;font-weight:700;color:#8a4b00;background:#ffe8c7;border-radius:6px;padding:1px 6px}.srp ul{margin:4px 0;padding-left:18px}';
+    s.textContent='.srp-parts{display:flex;flex-direction:column;gap:1px;margin:0 0 6px 10px;color:#5b6b78;font-size:12px}.srp{border:1px solid #d7e2ea;border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff}.srp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.srp-head small,.srp h5 small,.srp-quiet{color:#5b6b78;font-weight:400}.srp p{margin:4px 0}.srp h5{margin:12px 0 4px;font-size:.92rem}.srp-kpis{display:flex;gap:14px;margin:8px 0}.srp-kpis span{display:flex;flex-direction:column;font-size:.8rem;color:#5b6b78}.srp-kpis b{font-size:1.15rem;color:#10263a}.srp-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:center;padding:3px 0}.srp-row b{text-align:right}.srp-bar{height:8px;border-radius:4px;background:#e6eef3;overflow:hidden;display:block}.srp-bar i{display:block;height:100%;background:#0d7d8c}.srp-pb{font-style:normal;font-size:.75rem;font-weight:700;color:#8a4b00;background:#ffe8c7;border-radius:6px;padding:1px 6px}.srp ul{margin:4px 0;padding-left:18px}';
     document.head.appendChild(s);};
 })(globalThis);

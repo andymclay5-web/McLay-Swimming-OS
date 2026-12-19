@@ -30,6 +30,10 @@ const CASES=[
   ['4 x 25 Fins Max on 1:30',{'Assisted speed':100}],
   ['8x50 #1 fins max @ 2:30',{'Assisted speed':400}],
   ['4 x 25 #1 max',{'Speed / Max':100}],
+  // 20 Dec 2026 (Andy: "a whole 50 with enough rest can still be anaerobic capacity"): rest at least 3x the swim
+  ['50 #1 max on 2.30',{'Speed / Max':50}],
+  ['8 x 50 MAX @ 3:00',{'Speed / Max':400}],
+  ['4 x 50 max @1:00',{'Lactate tolerance':200}],
 ];
 (async()=>{const b=await chromium.launch({args:['--no-sandbox']});try{
   const p=await b.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -47,7 +51,8 @@ const CASES=[
     const host=document.createElement('div');host.innerHTML=html;
     const groups=[...host.querySelectorAll('.rushton-group')].map(g=>({head:g.querySelector('.rushton-head').textContent,rows:[...g.querySelectorAll('.rushton-row')].map(r=>({sys:r.dataset.rushtonSystem||'',text:r.textContent}))}));
     const fold=D.foldSystems({'Lactate tolerance':{metres:100},'Lactate production':{metres:50},'Race pace':{metres:25},'Resisted speed':{metres:40},'Assisted speed':{metres:10}});
-    return{rows,groups,fold:Object.fromEntries(Object.entries(fold).map(([k,v])=>[k,v.metres]))};},CASES);
+    const detail=D.rushtonDetail({Development:2000,'Race pace':300,'Lactate tolerance':100},{'200':300});const ap=detail.find(g=>g.group==='Anaerobic Power');const text=ap.parts.map(q=>D.partText(q,ap.group));
+    return{rows,groups,text,fold:Object.fromEntries(Object.entries(fold).map(([k,v])=>[k,v.metres]))};},CASES);
   CASES.forEach(([line,sys,rp],i)=>{assert.deepEqual(out.rows[i].systems,sys,`${line}: ${JSON.stringify(out.rows[i])}`);if(rp)assert.deepEqual(out.rows[i].racePace,rp,`${line} race pace by distance`);});
   const anp=out.groups.find(g=>/^Anaerobic Power/.test(g.head)),anc=out.groups.find(g=>/^Anaerobic Capacity/.test(g.head));
   assert.ok(anp&&anc,'both anaerobic zones shown');
@@ -61,6 +66,8 @@ const CASES=[
   assert.match(anc.rows.find(r=>r.sys==='Speed / Max').text,/Max bursts[\s\S]*300m · 9% of total · 38% of Anaerobic Capacity/);
   assert.match(anc.rows.find(r=>r.sys==='Assisted speed').text,/Assisted speed[\s\S]*100m · 3% of total · 13% of Anaerobic Capacity/);
   // the brief check and other system-level questions see the parts folded back into their zone
+  // one shape and wording for every report (coach reports, swimmer page, swimmer report, print, email, swimmer app)
+  assert.deepEqual(out.text,['Race pace 300m · 13% of total · 75% of Anaerobic Power (@200 300m)','Lactate tolerance 100m · 4% of total · 25% of Anaerobic Power']);
   assert.deepEqual(out.fold,{'Race pace':175,'Speed / Max':50});
   assert.deepEqual(errors,[],errors.join('\n'));console.log('ANAEROBIC_SUBZONES_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});

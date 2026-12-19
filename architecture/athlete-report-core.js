@@ -76,6 +76,7 @@
       blocks:clone(record.blocks||[]),
       targets:clone(record.targets||[]),
       zones:clone(record.zones||{}),
+      racePace:clone(record.racePace||{}),
       strokes:clone(record.strokes||{}),
       tags:clone(record.tags||{}),
       evidence,

@@ -241,3 +241,7 @@ body.sp-deep .sp-note{display:grid;gap:4px;padding:12px 14px}
 .sp-agree-pick.on{background:#EAF2F8;color:#06101C;border-color:#EAF2F8}
 .sp-agree label{display:block;margin:10px 0}.sp-agree label input{display:block;width:100%;margin-top:6px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;font:inherit;box-sizing:border-box}
 .sp-agree .sp-finish{width:100%;margin:12px 0 0}
+
+/* 20 Dec 2026: each zone's parts in the swimmer report */
+body.sp-deep .sp-rep-parts{display:flex;flex-direction:column;gap:2px;margin:-2px 0 8px 12px;font-size:12px;opacity:.8}
+.sp-rep-parts{display:flex;flex-direction:column;gap:2px;margin:0 0 8px 12px;font-size:12px}
