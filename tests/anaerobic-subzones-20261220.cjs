@@ -36,8 +36,8 @@ const CASES=[
   ['4 x 50 max @1:00',{'Lactate tolerance':200}],
   // 20 Dec 2026 (Andy: "Mixed sets need to pull two different components for reporting but hold the value/dosage as they
   // are within the set itself"): each piece reported as itself, the set's metres shared out, nothing added or lost
-  ['3x50 1 build, 1@200pace, 1 max  @ 1:30',{'Development':50,'Race pace':50,'Lactate production':50},{'200':50}],
-  ['6 x 50 @1:30\n1 build / 1 @200 pace / 1 max',{'Development':100,'Race pace':100,'Lactate production':100},{'200':100}],
+  ['3x50 1 build, 1@200pace, 1 max  @ 1:30',{'Development':17,'Threshold':17,'Speed / Max':17,'Race pace':50,'Lactate production':50},{'200':50}],/* the build rep is a spectrum (20 Dec) */
+  ['6 x 50 @1:30\n1 build / 1 @200 pace / 1 max',{'Development':33,'Threshold':33,'Speed / Max':33,'Race pace':100,'Lactate production':100},{'200':100}],
   ['8 x 100\nOdd Threshold / Even Easy',{'Threshold':400,'Regeneration':400}],
   ['4 x 100 (50 @200 pace / 50 easy)',{'Race pace':200,'Regeneration':200},{'200':200}],
   ['4 x 25 Choice 2 x 15m max; 2 x underwater on 60',{'Speed / Max':30,'Development':20,'Skill / Technical':50}],
@@ -58,6 +58,10 @@ const CASES=[
   ['4 x 25 Fr best effort @ 0:30+5',{'Speed / Max':100}],
   ['4 x 15m Dive Start MAX',{'Speed / Max':60}],
   ['8 x 50 on 1. 30\n2 first 15m max\n2 middle 20m max\n2 last 15m max\n2 drill',{'Development':200,'Speed / Max':100,'Skill / Technical':100}],
+  // 20 Dec 2026 (Andy: "When they do a build set, they're increasing the speed to their maximum effort into the finish"):
+  // a build rep is a spectrum -- a third easy, a third a step up, a third the zone a max of that distance reaches
+  ['3x100 Build @ 2:00',{'Development':100,'Overload':100,'Clearance':100}],
+  ['8 x 50 #1 @ 1:15\nOdd Minimum Stroke Count / Even Build',{'Development':267,'Threshold':67,'Speed / Max':67}],
   // still one zone where nothing is split
   ['8 x 100 Free @1:30',{'Development':800}],
   ['4 x 100 Free 10 sec rest',{'Development':400}],
@@ -79,7 +83,9 @@ const CASES=[
     const groups=[...host.querySelectorAll('.rushton-group')].map(g=>({head:g.querySelector('.rushton-head').textContent,rows:[...g.querySelectorAll('.rushton-row')].map(r=>({sys:r.dataset.rushtonSystem||'',text:r.textContent}))}));
     const fold=D.foldSystems({'Lactate tolerance':{metres:100},'Lactate production':{metres:50},'Race pace':{metres:25},'Resisted speed':{metres:40},'Assisted speed':{metres:10}});
     const detail=D.rushtonDetail({Development:2000,'Race pace':300,'Lactate tolerance':100},{'200':300});const ap=detail.find(g=>g.group==='Anaerobic Power');const text=ap.parts.map(q=>D.partText(q,ap.group));
-    return{rows,groups,text,fold:Object.fromEntries(Object.entries(fold).map(([k,v])=>[k,v.metres]))};},CASES);
+    // 20 Dec 2026 (Andy: "I'd like dry land stuff to show in the reporting"): dryland lines kept beside the swimming, never as metres
+    const dq=parse('WARM-UP\n20 mins\n100 free\n15 burpees\n3x10 streamline jumps\n100 IM\n1 LAP SL Lunges\n5 push ups','dry');const dd=D.session(dq,st,{delivered:false});const dry={text:D.drylandText(dd.dryland),metres:Math.round(dd.rawMetres),merged:D.drylandText(D.merge([dd,dd]).dryland)};
+    return{rows,groups,text,dry,fold:Object.fromEntries(Object.entries(fold).map(([k,v])=>[k,v.metres]))};},CASES);
   CASES.forEach(([line,sys,rp],i)=>{assert.deepEqual(out.rows[i].systems,sys,`${line}: ${JSON.stringify(out.rows[i])}`);if(rp)assert.deepEqual(out.rows[i].racePace,rp,`${line} race pace by distance`);});
   const anp=out.groups.find(g=>/^Anaerobic Power/.test(g.head)),anc=out.groups.find(g=>/^Anaerobic Capacity/.test(g.head));
   assert.ok(anp&&anc,'both anaerobic zones shown');
@@ -95,6 +101,7 @@ const CASES=[
   // the brief check and other system-level questions see the parts folded back into their zone
   // one shape and wording for every report (coach reports, swimmer page, swimmer report, print, email, swimmer app)
   assert.deepEqual(out.text,['Race pace 300m · 13% of total · 75% of Anaerobic Power (@200 300m)','Lactate tolerance 100m · 4% of total · 25% of Anaerobic Power']);
+  assert.equal(out.dry.text,'20 min on land · 15 burpees · 30 streamline jumps · 1 lap streamline lunges · 5 push ups');assert.equal(out.dry.metres,200,'dryland is not swim metres');assert.equal(out.dry.merged,'40 min on land · 30 burpees · 60 streamline jumps · 2 laps streamline lunges · 10 push ups');
   assert.deepEqual(out.fold,{'Race pace':175,'Speed / Max':50});
   assert.deepEqual(errors,[],errors.join('\n'));console.log('ANAEROBIC_SUBZONES_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});

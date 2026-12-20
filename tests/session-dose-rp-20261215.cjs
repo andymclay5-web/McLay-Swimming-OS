@@ -16,7 +16,7 @@ const SRC=`Warm up\n200 choice \n\n4 rounds\n15 streamline jumps\n50 15 max -35 
     M.ui.renderBoard?.();await new Promise(r=>setTimeout(r,800));
     const main=s.blocks.find(x=>/main/i.test(x.title));const easy=main.items.find(i=>i.raw==='400 easy');
     return{m:a.m,fixed:fixed.m,unread:document.querySelector('[data-unread-line]')?.textContent.replace(/\s+/g,' ').trim()||'',easyCues:easy?.cues||[]};},SRC);
-  assert.equal(r.m['Race pace'],900,JSON.stringify(r.m));assert.equal(r.m['Speed / Max'],60);assert.equal(r.m['Skill / Technical'],200,'streamline jumps are not metres; 200 5HR (5 hit reset) is technique work');
+  assert.equal(r.m['Race pace'],900,JSON.stringify(r.m));/* 20 Dec 2026 (Andy): a build rep is a spectrum -- the last third of the 4x50 #1 build reaches top speed: 60 + 200/3 */assert.equal(Math.round(r.m['Speed / Max']),127);assert.equal(r.m['Skill / Technical'],200,'streamline jumps are not metres; 200 5HR (5 hit reset) is technique work');
   assert.equal(r.fixed['Race pace'],1300,JSON.stringify(r.fixed));
   assert.deepEqual(r.easyCues,[],'the unreadable line is not a cue on 400 easy');assert.match(r.unread,/⚠ 4x10p .*can't read the distance, not counted/);
   assert.deepEqual(errors,[],errors.join('\n'));console.log('SESSION_DOSE_RP_PASS');

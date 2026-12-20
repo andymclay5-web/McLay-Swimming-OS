@@ -35,7 +35,7 @@
     return SYS.map(k=>({k,m:acc[k]||0,pct:all?Math.round((acc[k]||0)*100/all):0})).filter(x=>x.m>0);}
   // 19 Oct 2026: energy systems shown in Rushton's groups -- Aerobic, and Anaerobic (Anaerobic Power = race pace /
   // lactate tolerance, Anaerobic Capacity = ATP-PC top-end speed), the Anaerobic group always shown even at 0m.
-  function sysHtml(list){const D=M.dosageEngine;if(!D?.rushtonHtml)return bars(mix(list));const acc={},rp={};for(const s of list){const d=dose(s);if(!d)continue;for(const[k,v]of Object.entries(d.systems||{}))if(k!=='Unclassified')acc[k]=(acc[k]||0)+(Number(v.metres)||0);for(const[k,v]of Object.entries(d.racePace||{}))rp[k]=(rp[k]||0)+(Number(v)||0);}return D.rushtonHtml(acc,{racePace:rp});}
+  function sysHtml(list){const D=M.dosageEngine;if(!D?.rushtonHtml)return bars(mix(list));const acc={},rp={},dry={minutes:0,exercises:{}};for(const s of list){const d=dose(s);if(!d)continue;if(d.dryland){dry.minutes+=Number(d.dryland.minutes)||0;for(const[k,v]of Object.entries(d.dryland.exercises||{})){const c=dry.exercises[k]||(dry.exercises[k]={name:v.name,unit:v.unit,reps:0,times:0});c.reps+=v.reps;c.times+=v.times;}}for(const[k,v]of Object.entries(d.systems||{}))if(k!=='Unclassified')acc[k]=(acc[k]||0)+(Number(v.metres)||0);for(const[k,v]of Object.entries(d.racePace||{}))rp[k]=(rp[k]||0)+(Number(v)||0);}return D.rushtonHtml(acc,{racePace:rp,dryland:dry});}
   // 30 Nov 2026 (Andy: "on the reporting, we just are still missing the kick ... how much distance and percentage of
   // volume is in kick or pull or with fins or etc"). Metres and share of the volume by kind of work (from the dosage
   // owner) and by equipment. Equipment overlaps (fins + paddles on one set count to both), so it isn't meant to add up.

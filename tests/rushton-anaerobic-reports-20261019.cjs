@@ -36,7 +36,7 @@ const SESS={
     assert.match(anp.rows.find(r=>r.sys==='Race pace').text,/Race pace[\s\S]*400m · 10% of total · 67% of Anaerobic Power/);
     assert.match(anp.rows.find(r=>r.sys==='Lactate production').text,/Lactate production[\s\S]*200m · 5% of total · 33% of Anaerobic Power/);
     assert.ok(anp.rows.some(r=>/@200 400m/.test(r.text)),'race pace shown by race distance');
-    assert.match(anc.head,/Anaerobic Capacity[\s\S]*none/);
+    /* 20 Dec 2026 (Andy): the 5 x 50 Kick Build reaches max speed into the finish -- its last third is top-end speed */assert.match(anc.head,/Anaerobic Capacity[\s\S]*83m/);
     // 2. all-aerobic day still shows the anaerobic side, as none
     g=await sessionReport('oct12');
     const an12=g.filter(x=>/^Anaerobic/.test(x.head));assert.equal(an12.length,2,'both anaerobic zones shown on an aerobic day');

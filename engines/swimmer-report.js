@@ -59,13 +59,15 @@
     // the zone -- and race pace by race distance, from the dosage owner's one shape (dosageEngine.rushtonDetail).
     const zoneMap={},racePace={};for(const r of done){for(const [z,m] of Object.entries(r.zones||{}))zoneMap[z]=(zoneMap[z]||0)+(Number(m)||0);for(const [k,m] of Object.entries(r.racePace||{}))racePace[k]=(racePace[k]||0)+(Number(m)||0);}
     let detail=[];try{detail=M.dosageEngine?.rushtonDetail?.(zoneMap,racePace)||[];}catch{}
+    // 20 Dec 2026 (Andy): dryland written in the sessions they did, beside the swimming
+    let dryland='';try{const D=M.dosageEngine,dry={minutes:0,exercises:{}};for(const r of done){const s=M.state?.canonicalSessions?.[r.sessionId];const x=s&&D?.sessionDryland?D.sessionDryland(s):null;if(!x)continue;dry.minutes+=x.minutes;for(const[k,v]of Object.entries(x.exercises)){const c=dry.exercises[k]||(dry.exercises[k]={name:v.name,unit:v.unit,reps:0,times:0});c.reps+=v.reps;c.times+=v.times;}}dryland=D?.drylandText?.(dry)||'';}catch{}
     const partsFor=k=>(detail.find(d=>d.group===k||(k==='Technique'&&d.group==='Skills'))?.parts)||[];
     const strokes=new Map();for(const r of done)for(const [s,m] of Object.entries(r.strokes||{})){const v=Number(m)||0;if(v>0&&s&&s!=='Unclassified')strokes.set(s,(strokes.get(s)||0)+v);}
     const strokeTotal=[...strokes.values()].reduce((t,v)=>t+v,0);
     return{sessions:done.length,missed:missed.length,unknown:mine.length-done.length-missed.length,metres,
       list:done.map(r=>({date:String(r.date||'').slice(0,10),title:text(r.title),metres:Number(r.deliveredMetres)||0,endedEarly:!!r.endedEarly})).sort((x,y)=>x.date.localeCompare(y.date)),
       rushton:GROUP_ORDER.filter(k=>groups.get(k)>0).map(k=>({group:k,metres:groups.get(k),pct:Math.round(100*groups.get(k)/(labelled||1)),parts:partsFor(k)})),
-      labelledMetres:labelled,
+      labelledMetres:labelled,dryland,
       strokes:[...strokes.entries()].sort((x,y)=>y[1]-x[1]).slice(0,4).map(([stroke,m])=>({stroke,metres:m,pct:Math.round(100*m/(strokeTotal||1))}))};}
 
   const evName=r=>`${r.distance} ${r.stroke}`;
@@ -126,6 +128,7 @@
       ${rep.story.map(l=>`<p>${esc(l)}</p>`).join('')}
       ${t.sessions?`<div class="srp-kpis"><span><b>${t.sessions}</b>sessions</span><span><b>${num(t.metres)}m</b>swum</span>${rep.previous.sessions?`<span><b>${num(rep.previous.metres)}m</b>${rep.kind==='month'?'month':'week'} before</span>`:''}</div>`:''}
       ${t.rushton.length?`<h5>Energy systems <small>Rushton · measured from the sets swum</small></h5>${t.rushton.map(x=>`<div class="srp-row"><span>${esc(x.group)}</span>${bar(x.pct)}<em>${x.pct}%</em></div>${partsHtml(x)}`).join('')}`:''}
+      ${t.dryland?`<h5>Dryland</h5><p class="srp-quiet">${esc(t.dryland)}</p>`:''}
       ${t.strokes.length?`<h5>Strokes</h5><p class="srp-quiet">${t.strokes.map(x=>`${esc(x.stroke)} ${x.pct}%`).join(' · ')}</p>`:''}
       ${rep.racing.races.length?`<h5>Races <small>measured</small></h5>${rep.racing.races.map(x=>`<div class="srp-row"><span>${esc(x.event)} <small>${esc(x.course||'')}</small></span><b>${esc(x.time)}</b>${x.best?'<em class="srp-pb">PB</em>':''}</div>`).join('')}`:''}
       ${rep.racing.notes.length?`<h5>From the meet <small>${coach?'your notes':'coach notes'}</small></h5>${rep.racing.notes.map(x=>`<p><b>${esc(x.title)}</b><br><span class="srp-quiet">${esc(x.note)}</span></p>`).join('')}`:''}
