@@ -429,6 +429,9 @@
    // "12 Rounds:\n  12 x 200 ..." -- the Rounds line just restates the set's own reps, so 3x200 is 600m, not 1,800m.
    // A Rounds group holding exactly one set whose reps equal the round count is that set once.
    for(const b of session.blocks){for(const it of b.items||[]){if(it.kind!=='group'||!(Number(it.rounds)>1))continue;const sets=(it.items||[]).filter(x=>x.kind==='set'),others=(it.items||[]).filter(x=>x.kind!=='set'&&x.kind!=='cue');if(sets.length===1&&!others.length&&Number(sets[0].reps)===Number(it.rounds)&&/^\s*\d{1,3}\s*[x×]/i.test(U.text(sets[0].raw||sets[0].text))){it.roundsRestated=it.rounds;it.rounds=1;}}}
+   // 21 Dec 2026: but when the coach's own TOTAL line only adds up with the rounds swum (24 Oct: "3 Rounds:\n  3 x 50 @ 1:00" with
+   // #1-2 Drill / #3 @200 Pace, TOTAL 5450m), the rounds are real -- the written total decides.
+   if(explicitTotal!=null){const restated=session.blocks.flatMap(b=>(b.items||[]).filter(it=>it.kind==='group'&&it.roundsRestated>1));if(restated.length&&Math.abs(S.total(session)-explicitTotal)>1){restated.forEach(it=>{it.rounds=it.roundsRestated;});if(Math.abs(S.total(session)-explicitTotal)>1)restated.forEach(it=>{it.rounds=1;});else restated.forEach(it=>{delete it.roundsRestated;});}}
    session.metadata.sessionNotes=sessionNotes;session.metadata.explicitTotal=explicitTotal;session.currentSource={text:String(source||'').trim(),hash:U.hash(String(source||'').trim()),updatedAt:U.now()};
    const total=S.total(session);session.metadata.parsedTotal=total;session.metadata.totalMatches=explicitTotal==null?true:Math.abs(total-explicitTotal)<=1;
    return session;

@@ -140,6 +140,7 @@ jobs:
           node tests/dosage-hash1-stroke-20261214.cjs
           node tests/anaerobic-subzones-20261220.cjs
           node tests/swimmer-dryland-logs-20261220.cjs
+          node tests/written-total-rounds-brackets-20261221.cjs
           node tests/dosage-cue-classification-20260918.cjs
           node tests/dosage-no-intensity-defaults-to-development-20260921.cjs
           node tests/dosage-race-pace-requires-explicit-pace-20260921.cjs
