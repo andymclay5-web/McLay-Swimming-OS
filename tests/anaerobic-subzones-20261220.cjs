@@ -51,6 +51,13 @@ const CASES=[
   ['6 x 100 Free 3 Dev 3 OL',{'Development':300,'Overload':300}],
   ['5 x 100 #1 3 Dev 2 Thr',{'Development':300,'Threshold':200}],
   ['4 x 50 (25 max / 25 easy) @1:30',{'Speed / Max':100,'Regeneration':100}],
+  // 20 Dec 2026 reporting audit (every session since 1 Oct through the real parser):
+  ['4 x 25 #1 max\n1 bands only\n2 fins\n3 paddles and fins\n4 swim',{'Speed / Max':50,'Assisted speed':50}],
+  ['4 x 75 IM (25 fly / 25 bk / 25 br) Desc 1-4 10sR',{'Development':75,'Overload':75,'Threshold':75,'Clearance':75}],
+  ['3 x 200 D1-3 start @ #2 @ 3:35',{'Development':200,'Overload':200,'Threshold':200}],
+  ['4 x 25 Fr best effort @ 0:30+5',{'Speed / Max':100}],
+  ['4 x 15m Dive Start MAX',{'Speed / Max':60}],
+  ['8 x 50 on 1. 30\n2 first 15m max\n2 middle 20m max\n2 last 15m max\n2 drill',{'Development':200,'Speed / Max':100,'Skill / Technical':100}],
   // still one zone where nothing is split
   ['8 x 100 Free @1:30',{'Development':800}],
   ['4 x 100 Free 10 sec rest',{'Development':400}],

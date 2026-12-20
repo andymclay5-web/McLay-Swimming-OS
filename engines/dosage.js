@@ -90,7 +90,7 @@
   // Zones from rule 3/4 are estimates; zoneDetail() says so for the Board and reports. Provisional coaching model
   // (CLAUDE.md 2.71), Andy agreed the table 5 Nov 2026.
   const LADDER=['Development','Overload','Threshold','Clearance','Speed / Max'];
-  const EFFORT=/\b(?:max(?:imal|imum)?|sprint|fast|hard|strong|all[\s-]?out|best\s+average|desc(?:end(?:ing)?)?)\b/i;
+  const EFFORT=/\b(?:max(?:imal|imum)?|sprint|fast|hard|strong|all[\s-]?out|best\s+average|best\s+effort|desc(?:end(?:ing)?)?)\b/i;
   const paceMemo={key:null,map:new Map()};
   function t400Per100(ath,state,course){
     try{const Ev=E.Evidence;const r=(Ev?.t400Rows?.(ath,state,'Freestyle',course)||[])[0]||(course?(Ev?.t400Rows?.(ath,state,'Freestyle','')||[])[0]:null);const sec=r?Number(Ev.seconds(r)):NaN;return sec>0?sec/4:null;}catch{return null}
@@ -119,7 +119,7 @@
     if(dist>50)return'Clearance';
     return long===false?'Clearance':'Speed / Max';
   }
-  function descentOf(item){const d=item?.descent;const to=Number(d?.to);return to>=2&&to<=12?{from:Number(d.from)||1,to}:null;}
+  function descentOf(item){const d=item?.descent;let to=Number(d?.to),from=Number(d?.from)||1;/* 20 Dec 2026: 'D1-3' / 'desc 1 to 4' written but not read by the parser */if(!(to>=2)){const m=txt([item?.raw,item?.text,...(item?.cues||[])].filter(Boolean).join(' ')).match(/\b(?:desc(?:end(?:ing)?)?|D)\s*(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\b/i);if(m){from=Number(m[1])||1;to=Number(m[2]);}}return to>=2&&to<=12?{from,to}:null;}
   function descentRep(item,rep,ctx){
     const d=descentOf(item);if(!d)return null;const pos=((Math.max(1,rep)-1)%d.to)+1,top=Math.max(0,LADDER.indexOf(hardZone(item,ctx)));
     return LADDER[Math.round(top*(pos-1)/(d.to-1))];
@@ -189,8 +189,8 @@
     const effortText=raw.replace(restWords,' ');
     // 20 Dec 2026: only a part of the rep -- '100 MAX' on a 100 is the whole rep (Anaerobic Power below), not a part-rep burst.
     {const dist0=Number(item?.distance)||0;for(const pm of effortText.matchAll(/(?<!#\s*)(?<![\d.])\b(\d{1,3})\s*m?\s+(?:underwater\s+)?max\b/ig)){if(!(dist0>0)||Number(pm[1])<dist0)return'Speed / Max';}}
-    if((EFFORT.test(effortText)||descentOf(item))&&!hrZone(raw)/* a written HR figure wins (checked below) */){const hard=/\b(?:max(?:imal|imum)?|sprint|all[\s-]?out)\b/i.test(effortText);
-      const skill=/\b(?:drill|scull|skill|techni|start|turn|finish|underwater|breakout)\b/i.test(effortText);
+    if((EFFORT.test(effortText)||descentOf(item))&&!hrZone(raw)/* a written HR figure wins (checked below) */){const hard=/\b(?:max(?:imal|imum)?|sprint|all[\s-]?out|best\s+effort)\b/i.test(effortText);
+      const skill=/\b(?:drill|scull|skill|techni|start(?!\s*(?:@|at|on|from|with)\b)|turn|finish|underwater|breakout)\b/i.test(effortText.replace(/\bfast\s+finish\b/ig,' '));/* 20 Dec 2026: 'start @ #2' (start the descend at rep 2) and a 'fast finish' cue aren't skill work */
       // Max on skill work (starts, turns, finishes, drill lines) is speed work as before -- work:rest only reads swims.
       if(hard&&skill)return'Speed / Max';/* a MAX piece inside a rep ('25 max / 25 easy') is a part-rep burst, as partialMax reads '15m MAX' */if(hard&&item?.continuous)return'Speed / Max';if(!skill){const dd=Number(item?.distance)||0;/* 20 Dec 2026: a whole-rep MAX of 50-200 is Anaerobic Power (tolerance on short rest, production on long) */if(hard&&dd>=50&&dd<=200&&!descentOf(item)&&!/\bdesc/i.test(effortText)&&speedKind(item)==='Speed / Max')return maxKind(item,ctx)||'Speed / Max';/* fins / parachute / cords MAX stays top-end speed (assisted / resisted) */if(dd>0)return hardZone(item,ctx);if(hard)return'Speed / Max';}}
     // 15 Dec 2026 (Andy: 5HR = "5 hit reset", a body-position drill, not breathing): 3HR / 5HR are technique work
@@ -288,7 +288,7 @@
     if(/\bpull\b|\bpb\b/i.test(head))return'Pull';
     if(/\bdrills?\b/i.test(head))return'Drill';
     if(/\bscull(?:ing)?\b/i.test(head))return'Scull';
-    if(/\b(?:starts?|dives?|turns?|breakouts?|skills?)\b/i.test(head))return'Skills';
+    if(/\b(?:starts?(?!\s*(?:@|at|on|from|with)\b)|dives?|turns?|breakouts?|skills?)\b/i.test(head))return'Skills';
     return'Swim';
   }
   const EQUIPMENT=Object.freeze(['Fins','Paddles','Snorkel','Bands','Parachute','Cords']);
@@ -360,7 +360,7 @@
     return item;
   }
   const MAX_PER_REP=500;
-  function addSet(out,session,item,athlete,state,mult=1){const before=out.rawMetres;addSetDose(out,session,item,athlete,state,mult);const m=out.rawMetres-before;if(!(m>0))return;const actual=out._lastActual||item;out._lastActual=null;{const mx=mixedPlan(actual);if(mx){/* 20 Dec 2026: a mixed set's kick / swim / drill pieces each get their share */const ws=mx.kind==='within'?mx.parts.map(x=>x.metres):mx.parts.map(x=>x.count||1),tw=ws.reduce((a,b)=>a+b,0)||1;mx.parts.forEach((x,i)=>{const k=componentFrom({raw:x.text});out.components[k].metres+=m*ws[i]/tw;});for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}/* 30 Nov 2026: '16x50 (3 hbs, 1 swim)' is 3/4 kick and 1/4 swim, not all kick */const parts=(actual.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),n=parts.reduce((a,x)=>a+Number(x.count),0);const sp=String(actual?.raw||'').match(/(?:\bas\s+|\()(\d{1,3})\s+([A-Za-z#][^/()]*?)\s*\/\s*(\d{1,3})\s*([A-Za-z#][A-Za-z#.\d ]*?)(?=\)|\s+(?:(?:reg|dev|ol|thr|cl|desc|at|e)\b|@)|$)/i),dd=Number(actual?.distance)||0;/* 30 Nov 2026 (Mike: '4 x 50 fr as 25 swim/25 kick'): half kick, half swim */if(!(parts.length>1)&&sp&&dd&&dd%(+sp[1]+ +sp[3])===0){const a=componentFrom({raw:sp[2]}),b=componentFrom({raw:sp[4]});if(a!==b){const tot=+sp[1]+ +sp[3];out.components[a].metres+=m*sp[1]/tot;out.components[b].metres+=m*sp[3]/tot;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}if(parts.length>1&&n>0){const kinds=parts.map(x=>componentFrom({raw:x.text}));if(new Set(kinds).size>1){parts.forEach((x,i)=>{out.components[kinds[i]].metres+=m*Number(x.count)/n;});}else out.components[componentFrom(actual)].metres+=m;}else out.components[componentFrom(actual)].metres+=m;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;}
+  function addSet(out,session,item,athlete,state,mult=1){const before=out.rawMetres;addSetDose(out,session,item,athlete,state,mult);const m=out.rawMetres-before;if(!(m>0))return;const actual=out._lastActual||item;out._lastActual=null;{const mx=usefulPlan(actual,mixedPlan(actual),{athlete,state,session});if(mx){/* 20 Dec 2026: a mixed set's kick / swim / drill pieces each get their share */const ws=mx.kind==='within'?mx.parts.map(x=>x.metres):mx.parts.map(x=>x.count||1),tw=ws.reduce((a,b)=>a+b,0)||1;mx.parts.forEach((x,i)=>{const k=componentFrom({raw:x.text});out.components[k].metres+=m*ws[i]/tw;});for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}/* 30 Nov 2026: '16x50 (3 hbs, 1 swim)' is 3/4 kick and 1/4 swim, not all kick */const parts=patternRows(actual),n=parts.reduce((a,x)=>a+Number(x.count),0);const sp=String(actual?.raw||'').match(/(?:\bas\s+|\()(\d{1,3})\s+([A-Za-z#][^/()]*?)\s*\/\s*(\d{1,3})\s*([A-Za-z#][A-Za-z#.\d ]*?)(?=\)|\s+(?:(?:reg|dev|ol|thr|cl|desc|at|e)\b|@)|$)/i),dd=Number(actual?.distance)||0;/* 30 Nov 2026 (Mike: '4 x 50 fr as 25 swim/25 kick'): half kick, half swim */if(!(parts.length>1)&&sp&&dd&&dd%(+sp[1]+ +sp[3])===0){const a=componentFrom({raw:sp[2]}),b=componentFrom({raw:sp[4]});if(a!==b){const tot=+sp[1]+ +sp[3];out.components[a].metres+=m*sp[1]/tot;out.components[b].metres+=m*sp[3]/tot;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;return;}}if(parts.length>1&&n>0){const kinds=parts.map(x=>componentFrom({raw:x.text}));if(new Set(kinds).size>1){parts.forEach((x,i)=>{out.components[kinds[i]].metres+=m*Number(x.count)/n;});}else out.components[componentFrom(actual)].metres+=m;}else out.components[componentFrom(actual)].metres+=m;for(const e of equipmentFrom(actual))out.equipment[e].metres+=m;}
   // 20 Dec 2026 (Andy: "Mixed sets need to pull two different components for reporting but hold the value/dosage as they
   // are within the set itself"). A set whose reps or parts of a rep are different work is reported as each piece, with the
   // set's own metres shared out -- nothing added or lost. Read from the coach's own words (the canonical session is not
@@ -375,22 +375,31 @@
     const head=String(item.raw||item.text||'').replace(/^\s*\d+\s*[x×]\s*\d+(?:\.\d+)?\s*/i,'').replace(/^\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?\s*/i,'');
     const pats=(item.pattern||[]).filter(x=>x?.text&&Number(x.count)>0).map(x=>`${x.count} ${x.text}`);
     const sources=[head,...(item.cues||[]),...pats].map(txt).filter(Boolean);
-    for(const src of sources){const oe=src.match(/\bodd(?:s)?\s+([^/;,]+?)\s*[/;,]\s*even(?:s)?\s+([^/;,]+)$/i);if(oe&&reps>1)return{kind:'oddeven',parts:[{text:oe[1]},{text:oe[2]}]};}
-    // 20 Dec 2026 (Andy: "fix the no comma parsing"): '6 x 100 Free 3 Dev 3 OL' -- a count starting each piece, no separator
     const noComma=src=>{const i=src.search(/\b\d{1,2}\s+[A-Za-z@#]/);if(i<0)return null;const out=src.slice(0,i)+src.slice(i).replace(/\s+(?=\d{1,2}\s+[A-Za-z@#])/g,' / ');return out!==src?out:null;};
+    const inh=src=>src===head||src===noComma(head)?'':txt(item.raw||item.text||'');/* pieces on lines under the set keep the set's own words ("4 x 25 #1 max" + "1 bands only / 2 fins") */
+    for(const src of sources){const oe=src.match(/\bodd(?:s)?\s+([^/;,]+?)\s*[/;,]\s*even(?:s)?\s+([^/;,]+)$/i);if(oe&&reps>1)return{kind:'oddeven',inherit:inh(src),parts:[{text:oe[1]},{text:oe[2]}]};}
+    // 20 Dec 2026 (Andy: "fix the no comma parsing"): '6 x 100 Free 3 Dev 3 OL' -- a count starting each piece, no separator
     for(const src of [...sources,...sources.map(noComma).filter(Boolean)]){
       const inner=(src.match(/\(([^)]*)\)/)||[])[1]||src.replace(/^(?:as\s+)/i,'');
       const segs=inner.split(/\s*(?:,|\/|;|\bthen\b)\s*/i).map(x=>x.trim()).filter(Boolean);if(segs.length<2)continue;
       const parts=[];let ok=true;for(let si=0;si<segs.length;si++){/* a stroke word before the first count ('Choice 2 x 15m max; 2 x underwater') and a send-off after the last ('@ 1:00') aren't part of the pieces */let sg=segs[si].replace(/\s*(?:@|\bon\b)\s*\d+[:.]\d+.*$/i,'').trim();if(si===0)sg=sg.replace(/^(?:[A-Za-z#][A-Za-z#1]*\s+){1,2}(?=\d)/,'');const m=sg.match(/^(?:as\s+)?(\d{1,3})\s*(?:x\s*)?(?:m\b\s*)?(.*)$/i);if(!m||!txt(m[2])||/^@\s*\d+[:.]\d/.test(txt(m[2]))){ok=false;break;}parts.push({n:Number(m[1]),text:txt(m[2])});}
       if(!ok||new Set(parts.map(x=>x.text.toLowerCase())).size<2)continue;
       const sum=parts.reduce((a,x)=>a+x.n,0);
-      if(sum===dist)return{kind:'within',parts:parts.map(x=>({metres:x.n,text:x.text}))};
-      if(sum>1&&sum<=reps&&reps%sum===0)return{kind:'cycle',parts:parts.map(x=>({count:x.n,text:x.text}))};
+      if(sum===dist)return{kind:'within',inherit:inh(src),parts:parts.map(x=>({metres:x.n,text:x.text}))};
+      if(sum>1&&sum<=reps&&reps%sum===0)return{kind:'cycle',inherit:inh(src),parts:parts.map(x=>({count:x.n,text:x.text}))};
     }
     return null;
   }
+  // 20 Dec 2026: lines numbered 1, 2, 3, 4 under a 4-rep set ("4 x 25 #1 max" / "1 bands only" / "2 fins" / "3 paddles and
+  // fins" / "4 swim") name each rep in turn -- they are not "1 rep, then 2 reps, then 3...".
+  function patternRows(actual){const pat=(actual?.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),reps=Math.max(1,Number(actual?.reps)||1),sum=pat.reduce((a,x)=>a+Number(x.count),0);
+    if(pat.length>1&&pat.every((x,i)=>Number(x.count)===i+1)&&sum!==reps&&reps%pat.length===0)return pat.map(x=>({...x,count:1}));return pat;}
+  const parentWords=actual=>txt(actual?.raw||actual?.text||'');
+  // A plan is only worth using when its pieces really are different work -- '4 x 75 IM (25 fly / 25 bk / 25 br) Desc 1-4' is
+  // a stroke breakdown, and the set (with its descend) is read whole.
+  function usefulPlan(actual,mix,ctx){if(!mix)return null;const d=Number(actual?.distance)||0,sig=new Set(mix.parts.map(p=>{const sub=pieceOf(actual,p.text,mix.kind==='within'?p.metres:d,mix.kind==='within',mix.inherit);let sys='';try{sys=repSystem(sub,1,ctx);}catch{}return`${sys}|${componentFrom({raw:p.text})}`;}));return sig.size>1?mix:null;}
   // one piece of a mixed set, classified on its own words -- it doesn't inherit the whole line's race-pace intent
-  function pieceOf(actual,text,distance,continuous=false){const t=txt(text);return{kind:'set',raw:`${distance} ${t}`,text:t,cues:[],pattern:[],reps:1,distance,continuous,cycleSeconds:continuous?undefined:actual?.cycleSeconds,restSeconds:continuous?undefined:actual?.restSeconds,equipment:actual?.equipment,stroke:actual?.stroke,zone:'',raceIntent:null,repInstructions:[],repPattern:[]};}
+  function pieceOf(actual,text,distance,continuous=false,inherit=''){const t=txt(text);return{kind:'set',raw:`${distance} ${t}`,text:t,cues:inherit?[inherit]:[],pattern:[],reps:1,distance,continuous,cycleSeconds:continuous?undefined:actual?.cycleSeconds,restSeconds:continuous?undefined:actual?.restSeconds,equipment:actual?.equipment,stroke:actual?.stroke,zone:'',raceIntent:null,repInstructions:[],repPattern:[]};}
   function addSetDose(out,session,item,athlete,state,mult=1){
     const actual=out._lastActual=actualItem(session,item,athlete,state),rawReps=Number(actual?.reps),reps=Math.max(1,Number.isFinite(rawReps)?rawReps:1),dist=Math.max(0,Number(actual?.distance)||0),stroke=ownStroke(session,item,actual,athlete);
     // Bounded: per-rep classification only for a real swimmable rep count. A non-finite or absurd rep count
@@ -401,14 +410,14 @@
     // "1 15-20 max / 1 drill / 1 mid 20 max / 1 drill / 1 last 15-20 max" under it, dosed all Development). A rep pattern
     // written under the set is what each rep is: each rep is dosed as its own part (max metres of a max part as speed,
     // drill as skill), cycling through the pattern.
-    const pat=(actual?.pattern||[]).filter(x=>x?.text&&Number(x.count)>0),cyc=pat.reduce((a,x)=>a+Number(x.count),0);
+    const pat=patternRows(actual),cyc=pat.reduce((a,x)=>a+Number(x.count),0);
     if(pat.length>1&&cyc>0&&!(actual?.repPattern||[]).length){const order=pat.flatMap(x=>Array(Number(x.count)).fill(x.text));
-      for(let rep=1;rep<=reps;rep++){const t=String(order[(rep-1)%cyc]),sub=pieceOf(actual,t,dist),sys=repSystem(sub,1,{athlete,state,session}),pm=partialMax(sub,dist),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
+      for(let rep=1;rep<=reps;rep++){const t=String(order[(rep-1)%cyc]),sub=pieceOf(actual,t,dist,false,parentWords(actual)),sys=repSystem(sub,1,{athlete,state,session}),pm=partialMax(sub,dist),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
         if(pm&&SPEED_SYSTEMS.includes(sys)){add(out,sys,stroke,pm.max*mult,weight);add(out,pm.rest,stroke,(dist-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);continue;}
         addWork(out,sys,stroke,dist*mult,sub,{athlete,state,session});}
       return;}
-    const mix=mixedPlan(actual);
-    if(mix){const ctx0={athlete,state,session},piece=(t,d,cont=false)=>{const sub=pieceOf(actual,t,d,cont),sys=repSystem(sub,1,ctx0),pm=partialMax(sub,d);if(pm&&SPEED_SYSTEMS.includes(sys)){const sk=speedKind(sub);add(out,sk,stroke,pm.max*mult,WEIGHTS[sk]);add(out,pm.rest,stroke,(d-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);return;}addWork(out,sys,stroke,d*mult,sub,ctx0);};
+    const mix=usefulPlan(actual,mixedPlan(actual),{athlete,state,session});
+    if(mix){const ctx0={athlete,state,session},piece=(t,d,cont=false)=>{const sub=pieceOf(actual,t,d,cont,mix.inherit),sys=repSystem(sub,1,ctx0),pm=partialMax(sub,d);if(pm&&SPEED_SYSTEMS.includes(sys)){const sk=speedKind(sub);add(out,sk,stroke,pm.max*mult,WEIGHTS[sk]);add(out,pm.rest,stroke,(d-pm.max)*mult,WEIGHTS[pm.rest]??WEIGHTS.Unclassified);return;}addWork(out,sys,stroke,d*mult,sub,ctx0);};
       if(mix.kind==='within'){for(let rep=1;rep<=reps;rep++)for(const p of mix.parts)piece(p.text,p.metres,true);return;}
       const order=mix.kind==='oddeven'?[mix.parts[0].text,mix.parts[1].text]:mix.parts.flatMap(x=>Array(x.count).fill(x.text));
       for(let rep=1;rep<=reps;rep++)piece(order[(rep-1)%order.length],dist);return;}
