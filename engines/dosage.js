@@ -300,8 +300,20 @@
   // zone written is a spectrum: its first third easy (Development), its middle third a step up, its last third the zone a
   // max effort of that distance and rest reaches (the 5 Nov work:rest table) -- e.g. a 50 build: Development / Threshold /
   // top-end speed; a 200 build: Development / Overload / Threshold-or-Clearance. Metres are the rep's own, shared out.
-  function buildTop(item,ctx){if(!/\bbuild(?:s|ing)?\b/i.test(anpText(item))||explicitOnly(item)||item?.zone)return null;const top=hardZone(item,ctx),ti=LADDER.indexOf(top);if(ti<1)return null;return[LADDER[0],LADDER[Math.max(1,Math.floor(ti/2))],top];}
-  function addWork(out,sys,stroke,metres,item,ctx){if(sys==='Development'){const b=buildTop(item,ctx);if(b){for(const z of b)add(out,z,stroke,metres/3,WEIGHTS[z]??WEIGHTS.Unclassified);return;}}if(sys!=='Race pace'){add(out,sys,stroke,metres,WEIGHTS[sys]??WEIGHTS.Unclassified);return;}const p=paceOf(item),k=paceKey(p);if(Number(p)===400){add(out,'Race pace',stroke,metres/2,WEIGHTS['Race pace']);add(out,'Clearance',stroke,metres/2,WEIGHTS.Clearance);out.racePace[k]+=metres/2;return;}add(out,'Race pace',stroke,metres,WEIGHTS['Race pace']);out.racePace[k]+=metres;}
+  // 20 Dec 2026 (Andy: "I might write 4x50 #1 build to 200p or 3x200 build to p160 or build to threshold this will slide the
+  // scale"): "build to <target>" sets the top of the build -- a race pace (200p / 100 pace), a heart rate (p160 / HR 160) or a
+  // zone word (threshold, clearance, max). The build still starts easy and steps up through the middle.
+  function buildTarget(item){const m=anpText(item).match(/\bbuild(?:s|ing)?\s+(?:up\s+)?(?:to|into|till|until)\s+(.{1,30})/i);if(!m)return null;const t=m[1];
+    const pace=t.match(/^@?\s*(50|100|200|400|800|1500)\s*(?:m\s*)?(?:p|pace|rp|race\s*pace)\b/i);if(pace)return{sys:'Race pace',pace:Number(pace[1])};
+    const hr=t.match(/^(?:hr|p|pulse|heart\s*rate)?\s*:?\s*(1\d{2})\b/i);if(hr)return{sys:hrZone(`HR ${hr[1]}`)};
+    if(/^(?:max|sprint|all[\s-]?out|race\s+speed)\b/i.test(t))return{sys:'max'};
+    const z=systemFromBase(t,{raw:t,text:t});return z&&!['Unclassified','Development'].includes(z)?{sys:z}:null;}
+  function buildTop(item,ctx){if(!/\bbuild(?:s|ing)?\b/i.test(anpText(item)))return null;const tg=buildTarget(item);
+    if(!tg&&(explicitOnly(item)||item?.zone))return null;
+    let top=tg&&tg.sys!=='max'?tg.sys:hardZone(item,ctx);
+    if(top==='Race pace')return[LADDER[0],'Threshold',{sys:'Race pace',pace:tg?.pace||paceOf(item)}];
+    const ti=LADDER.indexOf(top);if(ti<1)return null;return[LADDER[0],LADDER[Math.max(1,Math.floor(ti/2))],top];}
+  function addWork(out,sys,stroke,metres,item,ctx){if(sys==='Development'||buildTarget(item)){const b=buildTop(item,ctx);if(b){for(const z of b){if(typeof z==='object'){add(out,'Race pace',stroke,metres/3,WEIGHTS['Race pace']);out.racePace[paceKey(z.pace)]+=metres/3;continue;}add(out,z,stroke,metres/3,WEIGHTS[z]??WEIGHTS.Unclassified);}return;}}if(sys!=='Race pace'){add(out,sys,stroke,metres,WEIGHTS[sys]??WEIGHTS.Unclassified);return;}const p=paceOf(item),k=paceKey(p);if(Number(p)===400){add(out,'Race pace',stroke,metres/2,WEIGHTS['Race pace']);add(out,'Clearance',stroke,metres/2,WEIGHTS.Clearance);out.racePace[k]+=metres/2;return;}add(out,'Race pace',stroke,metres,WEIGHTS['Race pace']);out.racePace[k]+=metres;}
   function blank(){
     return{
       rawMetres:0,stimulusUnits:0,

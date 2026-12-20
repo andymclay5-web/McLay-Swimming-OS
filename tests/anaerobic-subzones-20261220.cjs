@@ -62,6 +62,10 @@ const CASES=[
   // a build rep is a spectrum -- a third easy, a third a step up, a third the zone a max of that distance reaches
   ['3x100 Build @ 2:00',{'Development':100,'Overload':100,'Clearance':100}],
   ['8 x 50 #1 @ 1:15\nOdd Minimum Stroke Count / Even Build',{'Development':267,'Threshold':67,'Speed / Max':67}],
+  // 20 Dec 2026 (Andy: "4x50 #1 build to 200p or 3x200 build to p160 or build to threshold this will slide the scale")
+  ['4x50 #1 build to 200p @1:10',{'Development':67,'Threshold':67,'Race pace':67},{'200':67}],
+  ['3x200 build to p160',{'Development':200,'Overload':200,'Threshold':200}],
+  ['4 x 100 build to threshold',{'Development':133,'Overload':133,'Threshold':133}],
   // still one zone where nothing is split
   ['8 x 100 Free @1:30',{'Development':800}],
   ['4 x 100 Free 10 sec rest',{'Development':400}],
