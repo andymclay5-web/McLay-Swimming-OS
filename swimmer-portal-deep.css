@@ -245,3 +245,6 @@ body.sp-deep .sp-note{display:grid;gap:4px;padding:12px 14px}
 /* 20 Dec 2026: each zone's parts in the swimmer report */
 body.sp-deep .sp-rep-parts{display:flex;flex-direction:column;gap:2px;margin:-2px 0 8px 12px;font-size:12px;opacity:.8}
 .sp-rep-parts{display:flex;flex-direction:column;gap:2px;margin:0 0 8px 12px;font-size:12px}
+
+/* 20 Dec 2026: dryland & gym log */
+.sp-dry-form{display:flex;flex-direction:column;gap:8px;margin:8px 0}.sp-dry-form label{display:flex;flex-direction:column;font-size:13px;gap:4px}.sp-dry-form input{font:inherit;padding:8px;border-radius:10px;border:1px solid #c9d6e0}.sp-dry-kinds{display:flex;gap:6px}.sp-dry-kinds button,.sp-dry-actions button,.sp-dry-add{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #c9d6e0;background:#fff}.sp-dry-kinds button.active{background:#0f2033;color:#fff}.sp-dry-actions{display:flex;gap:8px}.sp-dry-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid rgba(0,0,0,.06)}.sp-dry-row small{display:block;opacity:.7}.sp-dry-row button{border:0;background:none;font-size:16px;opacity:.6}.sp-dry-err{color:#b42318;font-size:13px}
