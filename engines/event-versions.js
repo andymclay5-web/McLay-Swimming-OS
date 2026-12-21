@@ -13,7 +13,7 @@
 // Each swimmer's range: their top events by World Aquatics points (performance engine), season course.
 //   Sprint   -- best event 50 or 100.
 //   Middle   -- best event 200 or 400.
-//   Distance -- best event 800 / 1500, or best event 400 with an 800 / 1500 in their top three.
+//   Distance -- best event 400 Free, 800 or 1500 (21 Dec 2026: a 400-only freestyler counts as distance).
 //   IM       -- best event 200 / 400 IM (a middle-range swimmer with an IM version).
 //   Form     -- best event back, breast or fly: the version is swum in that stroke.
 // The research the versions follow (energy share by race distance, aerobic %: 50m 31, 100m 45, 200m 61, 400m 81, 800m 87,
@@ -42,7 +42,7 @@
   function swimmerRange(ath,state,session){const P=M.performanceEngine;if(!P?.rankedEvents)return null;let course='';try{course=P.seasonCourse?.(ath,state,session?.identity?.date)||session?.identity?.course||'';}catch{}
     let ranked=[];try{ranked=(P.rankedEvents(ath,state,course)||[]).filter(x=>Number(x.points)>0);}catch{}if(!ranked.length)return null;
     const top=ranked[0],top3=ranked.slice(0,3),d=Number(top.distance)||0,stroke=E.Evidence?.stroke?.(top.stroke)||top.stroke;
-    let range=cls(d);if(d===400&&top3.some(x=>Number(x.distance)>=800))range='distance';
+    let range=cls(d);/* 21 Dec 2026 (Andy: yes, a 400 freestyler counts as distance) -- 400 IM stays IM */if(d===400&&(stroke!=='IM'||top3.some(x=>Number(x.distance)>=800)))range='distance';
     return{range,im:stroke==='IM'&&d>=200,form:['Backstroke','Breaststroke','Butterfly'].includes(stroke)?stroke:'',event:`${d} ${stroke}`,points:Math.round(Number(top.points)||0)};}
   const choices=(state=M.state)=>state.eventVersionChoices||(state.eventVersionChoices={});
   V.isOn=(session,item,ath,state=M.state)=>!choices(state)?.[session?.id]?.[item?.id]?.off?.[ath?.id];

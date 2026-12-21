@@ -310,7 +310,8 @@
     const z=systemFromBase(t,{raw:t,text:t});return z&&!['Unclassified','Development'].includes(z)?{sys:z}:null;}
   function buildTop(item,ctx){if(!/\bbuild(?:s|ing)?\b/i.test(anpText(item)))return null;const tg=buildTarget(item);
     if(!tg&&(explicitOnly(item)||item?.zone))return null;
-    let top=tg&&tg.sys!=='max'?tg.sys:hardZone(item,ctx);
+    // 21 Dec 2026 (Andy: yes, kick builds top out at max speed): a kick build with no target ends flat out, whatever its distance.
+    let top=tg&&tg.sys!=='max'?tg.sys:(!tg&&componentFrom(item)==='Kick'?'Speed / Max':hardZone(item,ctx));
     if(top==='Race pace')return[LADDER[0],'Threshold',{sys:'Race pace',pace:tg?.pace||paceOf(item)}];
     const ti=LADDER.indexOf(top);if(ti<1)return null;return[LADDER[0],LADDER[Math.max(1,Math.floor(ti/2))],top];}
   function addWork(out,sys,stroke,metres,item,ctx){if(sys==='Development'||buildTarget(item)){const b=buildTop(item,ctx);if(b){for(const z of b){if(typeof z==='object'){add(out,'Race pace',stroke,metres/3,WEIGHTS['Race pace']);out.racePace[paceKey(z.pace)]+=metres/3;continue;}add(out,z,stroke,metres/3,WEIGHTS[z]??WEIGHTS.Unclassified);}return;}}if(sys!=='Race pace'){add(out,sys,stroke,metres,WEIGHTS[sys]??WEIGHTS.Unclassified);return;}const p=paceOf(item),k=paceKey(p);if(Number(p)===400){add(out,'Race pace',stroke,metres/2,WEIGHTS['Race pace']);add(out,'Clearance',stroke,metres/2,WEIGHTS.Clearance);out.racePace[k]+=metres/2;return;}add(out,'Race pace',stroke,metres,WEIGHTS['Race pace']);out.racePace[k]+=metres;}
