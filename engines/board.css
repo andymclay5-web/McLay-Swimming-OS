@@ -12,3 +12,23 @@
 
 /* 15 Dec 2026: a set line whose distance can't be read ("4x10p") stands out instead of hiding in another set's cues */
 .msos-board-cue.unread{color:#8a4b00;background:#fff4e0;border-left:3px solid #e39a2d;font-weight:700}.msos-board-cue.unread small{font-weight:500;opacity:.8}
+
+/* 21 Dec 2026: event versions -- one card per version across the full width, large on the TV */
+.msos-versions-row{display:block;padding:10px 12px}
+.msos-versions-row .msos-work-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.msos-version-note{color:#5b7584;font-size:.85rem}
+.msos-version-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+@media(max-width:430px){.msos-version-work{font-size:1.05rem}.msos-version-card{padding:8px 9px}}
+.msos-version-card{background:#fff8e8;border:1px solid #ecd9a8;border-left:4px solid #d39b1f;border-radius:12px;padding:10px 12px;min-width:0}
+.msos-version-card.base{background:#eef6f9;border-color:#a9c9d8;border-left-color:#0d4566}
+.msos-version-label{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7a5a12}
+.msos-version-card.base .msos-version-label{color:#0d4566}
+.msos-version-work{font-size:1.25rem;font-weight:800;margin:2px 0;overflow-wrap:anywhere}
+.msos-version-cue{font-size:.9rem;font-weight:700}
+.msos-version-who{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-weight:700}
+.msos-version-grid.tv{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.msos-version-grid.tv .msos-version-label{font-size:1.05rem}
+.msos-version-grid.tv .msos-version-work{font-size:1.85rem;line-height:1.15}
+.msos-version-grid.tv .msos-version-cue{font-size:1.3rem}
+.msos-version-grid.tv .msos-version-who{font-size:1.35rem;gap:4px 16px}
+.msos-tv-board-engine .msos-versions-row .msos-work-head b{font-size:1.6rem}
