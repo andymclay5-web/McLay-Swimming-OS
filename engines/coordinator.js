@@ -49,7 +49,10 @@
   // volume for every item in one synchronous pass on Coach Hub; computing full race-pace/T400/pathway
   // targets for all of them there froze Andy's phone (Hub stall trace, 5 Oct: "Stuck at: Dosage /
   // stimulus card"). See tests/dosage-volume-without-targets-20261005.cjs.
-  function prescribedItem(session,item,ath,state){const intent=normalizeIntent(item),contextual=resolvePrescriptionContext(session,intent,ath,state),adapt=root.MSOS4?.adapt?.item;return adapt?adapt(contextual,ath,state,session):E.Modification.adaptItem(contextual,ath,state,session);}
+  // 21 Dec 2026: the swimmer's event version of a set marked for an event range (engines/event-versions.js) comes first, so a
+  // modified swimmer is modified from their own version and every report counts what each swimmer actually swam.
+  function versioned(session,item,ath,state){const v=(E.EventVersions||root.MSOSEngines?.EventVersions)?.apply;return v?v(session,item,ath,state):item;}
+  function prescribedItem(session,item,ath,state){const intent=normalizeIntent(item),contextual=versioned(session,resolvePrescriptionContext(session,intent,ath,state),ath,state),adapt=root.MSOS4?.adapt?.item;return adapt?adapt(contextual,ath,state,session):E.Modification.adaptItem(contextual,ath,state,session);}
   // 29 Oct 2026 (Andy, Thu AM Board: "Charlotte's still not making sense"): with no target on a set (100 Minimum Stroke
   // Count @1:45, 50 Build @1:00), nothing checked whether a modified swimmer could make the squad's send-off at all --
   // her T400 (8:46) puts a steady 100 at about 2:10. When a modified swimmer's own T400 says the send-off leaves her less
@@ -72,7 +75,7 @@
 const m=makeableCycle(session,planned.item,ath,state);if(!m)return planned;
     const item=syncDerivedTiming(planned.item,m.cycleSeconds);item.adaptationReason=[planned.item?.adaptationReason,`Send-off ${clock(m.cycleSeconds)} so the work is makeable (${m.stroke} T400: about ${clock(m.estimateSeconds)} per rep)`].filter(Boolean).join(' · ');
     return{...planned,item,plan:{cycleSeconds:m.cycleSeconds,owner:'makeable',source:'T400',estimateSeconds:m.estimateSeconds}};}
-  function prescription(session,item,ath,state){const intent=normalizeIntent(item),contextual=resolvePrescriptionContext(session,intent,ath,state),adapt=root.MSOS4?.adapt?.item,modified=adapt?adapt(contextual,ath,state,session):E.Modification.adaptItem(contextual,ath,state,session),rawTarget=compute(session,modified,ath,state,overrideStroke(modified,ath,state,session)),planned=makeable(session,applyPolicy(modified,rawTarget,ath,state),ath,state),target=enforceExecutable(planned.target,planned.item);return{item:planned.item,target,athlete:ath,sessionId:session?.id,prescriptionTiming:planned.plan,evidence:{source:target?.source||'',status:target?.status||'none',conflict:target?.conflict||''}}}
+  function prescription(session,item,ath,state){const intent=normalizeIntent(item),contextual=versioned(session,resolvePrescriptionContext(session,intent,ath,state),ath,state),adapt=root.MSOS4?.adapt?.item,modified=adapt?adapt(contextual,ath,state,session):E.Modification.adaptItem(contextual,ath,state,session),rawTarget=compute(session,modified,ath,state,overrideStroke(modified,ath,state,session)),planned=makeable(session,applyPolicy(modified,rawTarget,ath,state),ath,state),target=enforceExecutable(planned.target,planned.item);return{item:planned.item,target,athlete:ath,sessionId:session?.id,prescriptionTiming:planned.plan,evidence:{source:target?.source||'',status:target?.status||'none',conflict:target?.conflict||''}}}
   function clearCache(){cache.clear()}
   return{VERSION,targetForItem,peekTarget,prescription,makeableCycle,prescribedItem,normalizeIntent,overrideStroke,explicitStroke,needsContext,contextualStroke,resolvePrescriptionContext,suppress,targetConflict,enforceExecutable,applyPolicy,policyPlan,syncDerivedTiming,rewriteCycleText,clearCache};
 });

@@ -413,14 +413,14 @@
    attachPostCues(items);return items;
  }
  P.parse=(source,identity={})=>{
-   const raw=P.normalise(source),session=M.session.empty(identity,raw),lines=U.lines(raw);let currentType=null,currentTitle='',current=[];const chunks=[];let explicitTotal=null,sessionNotes=[];
-   const flush=()=>{if(currentType){chunks.push({type:currentType,title:currentTitle,lines:current});current=[]}};
+   const raw=P.normalise(source),session=M.session.empty(identity,raw),lines=U.lines(raw);let currentType=null,currentTitle='',currentHeading='',current=[];const chunks=[];let explicitTotal=null,sessionNotes=[];
+   const flush=()=>{if(currentType){chunks.push({type:currentType,title:currentTitle,heading:currentHeading,lines:current});current=[]}};
    // A heading recognised only as the generic 'other' type (see heading()) carries no fixed U.blockTitle --
    // use what the coach actually typed (Title Cased) so "RACE SIMULATION"/"FINS"/"RACE QUALITY" show up as
    // their own named Board tabs instead of a generic "Other".
    const titleFor=line=>U.text(line).replace(/^\d+[.)]\s*/,'').replace(/:$/,'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
-   for(const rawLine of lines){const line=U.text(rawLine);const tm=line.match(/^TOTAL\s*[:=]?\s*([\d,]+)\s*m?$/i);if(tm){explicitTotal=Number(tm[1].replace(/,/g,''));continue}const h=heading(line);if(h){flush();currentType=h;currentTitle=h==='other'?titleFor(line):'';continue}if(!currentType){if(line)sessionNotes.push(line);continue}current.push(rawLine)}flush();
-   session.blocks=chunks.map((c,i)=>({id:U.stableId('block',session.id,c.type,i),type:c.type,title:c.title||U.blockTitle(c.type),order:i+1,items:parseBlock(session.id,c.type,c.lines)}));
+   for(const rawLine of lines){const line=U.text(rawLine);const tm=line.match(/^TOTAL\s*[:=]?\s*([\d,]+)\s*m?$/i);if(tm){explicitTotal=Number(tm[1].replace(/,/g,''));continue}const h=heading(line);if(h){flush();currentType=h;currentTitle=h==='other'?titleFor(line):'';currentHeading=line;continue}if(!currentType){if(line)sessionNotes.push(line);continue}current.push(rawLine)}flush();
+   session.blocks=chunks.map((c,i)=>({id:U.stableId('block',session.id,c.type,i),type:c.type,title:c.title||U.blockTitle(c.type),/* 21 Dec 2026: the heading as written -- 'MAIN SET (200-400 FR)' marks the event range for engines/event-versions.js */...(c.heading&&U.text(c.heading).toLowerCase()!==String(c.title||U.blockTitle(c.type)).toLowerCase()?{heading:U.text(c.heading)}:{}),order:i+1,items:parseBlock(session.id,c.type,c.lines)}));
    // 3 Nov 2026 (Andy, Tue PM warm-up "20 mins / 100free / 15 burpees / 100 IM / 5 push ups"): a line that is just a
    // time ("20 mins") heading a block's sets makes them a timed circuit -- everyone works for the time, so the swims
    // below it carry timeBoxMinutes and modification leaves them as the squad's.
