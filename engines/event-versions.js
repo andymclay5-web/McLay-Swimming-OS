@@ -38,12 +38,12 @@
   const RANGE=/\b(50|100|200|400|800|1500)\s*(?:-|–|to)\s*(50|100|200|400|800|1500)\s*(?:m\b)?\s*(fr(?:ee(?:style)?)?|b(?:ac)?k(?:stroke)?|br(?:east(?:stroke)?)?|fly|butterfly|im)?\b/i;
   function blockOf(session,item){for(const b of session?.blocks||[]){const has=xs=>(xs||[]).some(x=>x===item||x?.id===item?.id||(x?.kind==='group'&&has(x.items)));if(has(b.items))return b;}return null;}
   function setRange(session,item){const own=[item?.raw,item?.text,...(item?.cues||[])].map(text).join(' ');const b=blockOf(session,item);const src=RANGE.test(own)?own:text(b?.heading||b?.title||b?.label||'');const m=src.match(RANGE);if(!m)return null;
-    const a=Number(m[1]),z=Number(m[2]),from=Math.min(a,z),to=Math.max(a,z),stroke=m[3]?STROKES[m[3].toLowerCase().replace(/^(fr|bk|br).*/,'$1')]||STROKES[m[3].toLowerCase()]||'Freestyle':'';return{from,to,stroke,classes:new Set([cls(from),cls(to)]),label:`${from}-${to}${m[3]?` ${m[3].toUpperCase()}`:''}`};}
+    const a=Number(m[1]),z=Number(m[2]),from=Math.min(a,z),to=Math.max(a,z),stroke=m[3]?STROKES[m[3].toLowerCase().replace(/^(fr|bk|br).*/,'$1')]||STROKES[m[3].toLowerCase()]||'Freestyle':'';return{from,to,stroke,classes:new Set([50,100,200,400,800,1500].filter(x=>x>=from&&x<=to).map(cls)),label:`${from}-${to}${m[3]?` ${m[3].toUpperCase()}`:''}`};}
   function swimmerRange(ath,state,session){const P=M.performanceEngine;if(!P?.rankedEvents)return null;let course='';try{course=P.seasonCourse?.(ath,state,session?.identity?.date)||session?.identity?.course||'';}catch{}
     let ranked=[];try{ranked=(P.rankedEvents(ath,state,course)||[]).filter(x=>Number(x.points)>0);}catch{}if(!ranked.length)return null;
     const top=ranked[0],top3=ranked.slice(0,3),d=Number(top.distance)||0,stroke=E.Evidence?.stroke?.(top.stroke)||top.stroke;
     let range=cls(d);/* 21 Dec 2026 (Andy: yes, a 400 freestyler counts as distance) -- 400 IM stays IM */if(d===400&&(stroke!=='IM'||top3.some(x=>Number(x.distance)>=800)))range='distance';
-    return{range,im:stroke==='IM'&&d>=200,form:['Backstroke','Breaststroke','Butterfly'].includes(stroke)?stroke:'',event:`${d} ${stroke}`,points:Math.round(Number(top.points)||0)};}
+    return{range,im:stroke==='IM'&&d>=200,form:['Backstroke','Breaststroke','Butterfly'].includes(stroke)?stroke:'',distance:d,event:`${d} ${stroke}`,points:Math.round(Number(top.points)||0)};}
   const choices=(state=M.state)=>state.eventVersionChoices||(state.eventVersionChoices={});
   V.isOn=(session,item,ath,state=M.state)=>!choices(state)?.[session?.id]?.[item?.id]?.off?.[ath?.id];
   // only writer of the coach's choices: switch one swimmer's version on or off for one set, or everyone (athleteId '*')
@@ -53,9 +53,14 @@
   // the easy, drill and skill work inside a marked block stays as written -- only the work sets get versions (a set that
   // carries its own range mark always does)
   const RECOVERY=/\b(?:easy|recovery|loosen|warm.?down|cool.?down|drill|scull|skill|technique|regen(?:eration)?)\b/i;
-  function plan(session,item,ath,state=M.state){if(!item||item.kind!=='set'||!ath)return null;const r=setRange(session,item);if(!r)return null;const own=[item.raw,item.text,...(item.cues||[])].map(text).join(' ');if(!RANGE.test(own)&&RECOVERY.test(own))return null;const sr=swimmerRange(ath,state,session);if(!sr)return null;
+  function plan(session,item,ath,state=M.state){if(!item||item.kind!=='set'||!ath)return null;const r=setRange(session,item);if(!r)return null;const own=[item.raw,item.text,...(item.cues||[])].map(text).join(' ');if(!RANGE.test(own)&&RECOVERY.test(own))return null;if(r.from<=100&&r.to>=800)return null;/* marked for every event: all together, no IM/form versions either */const sr=swimmerRange(ath,state,session);if(!sr)return null;
     const baseStroke=r.stroke||E.Evidence?.stroke?.(item.stroke||'')||'Freestyle',freeBase=['Freestyle','Choice',''].includes(baseStroke);
-    let kind='';if(!r.classes.has(sr.range))kind=sr.range;else if(sr.im&&freeBase&&r.classes.has('middle'))kind='im';
+    // 21 Dec 2026 (Andy: "If the set is beneficial then they should do it together ... some sets give a broad spread across
+    // all events and some are more specific"): a swimmer whose best event lies inside the range the set is marked for swims
+    // it as written with the group (a 400 freestyler on a 200-400 set); only a swimmer outside the range gets a version. A
+    // broad set is either left unmarked or marked wide (50-1500), and then everyone swims it together.
+    const inRange=sr.distance>=r.from&&sr.distance<=r.to;
+    let kind='';if(!inRange&&!r.classes.has(sr.range))kind=sr.range;else if(sr.im&&freeBase&&r.classes.has('middle'))kind='im';
     const form=freeBase&&sr.form&&kind!=='im'?sr.form:'';if(!kind&&!form)return null;
     return{kind:kind||'form',form,range:r,swimmer:sr,on:V.isOn(session,item,ath,state)};}
   V.plan=plan;V.setRange=setRange;V.swimmerRange=swimmerRange;

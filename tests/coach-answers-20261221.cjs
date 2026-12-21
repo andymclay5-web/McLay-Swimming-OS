@@ -12,12 +12,12 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     const t=M.parser.parse('MAIN SET\n4 x 15 max @1:00\n4 x 35 max @1:30\n200 easy\nTOTAL 200m',{id:'catot'});out.parsed=t.metadata.parsedTotal;out.match=t.metadata.totalMatches;
     const orig=P.rankedEvents;P.rankedEvents=a=>({f4:[{distance:400,stroke:'Freestyle',points:600},{distance:200,stroke:'Freestyle',points:580}],im4:[{distance:400,stroke:'IM',points:600}]})[a.id]||orig(a);M.state.eventVersionChoices={};
     try{const s=M.parser.parse('MAIN SET (200-400 FR)\n8 x 100 @1:30',{id:'cav'});const it=s.blocks[0].items[0],ath=id=>({id,full_name:id,squad:'National',active:true});
-      out.f4=E.Coordinator.prescription(s,it,ath('f4'),M.state).item.eventVersion?.kind;out.im4=E.Coordinator.prescription(s,it,ath('im4'),M.state).item.eventVersion?.kind;}finally{P.rankedEvents=orig;}
+      const sp=M.parser.parse('MAIN SET (50-100 FR)\n8 x 50 @1:00',{id:'cas'});out.f4=E.Coordinator.prescription(sp,sp.blocks[0].items[0],ath('f4'),M.state).item.eventVersion?.kind;out.f4in=E.Coordinator.prescription(s,it,ath('f4'),M.state).item.eventVersion?.kind||'as written';out.im4=E.Coordinator.prescription(s,it,ath('im4'),M.state).item.eventVersion?.kind;}finally{P.rankedEvents=orig;}
     return out;});
   assert.ok(r.kick['Speed / Max']>0||r.kick['Max bursts']>0,'kick build tops out at max speed: '+JSON.stringify(r.kick));
   assert.ok(!r.swim['Speed / Max']&&!r.swim['Max bursts'],'a swim 100 build keeps its own top: '+JSON.stringify(r.swim));
   assert.equal(r.parsed,400,'15m and 35m reps count: 60 + 140 + 200');assert.equal(r.match,false,'written TOTAL leaving them out is a mismatch');
-  assert.equal(r.f4,'distance','a 400 freestyler gets the distance version');assert.equal(r.im4,'im','a 400 IMer gets the IM version');
+  assert.equal(r.f4,'distance','a 400 freestyler gets the distance version of a sprint set');assert.equal(r.f4in,'as written','and swims a 200-400 set with the group');assert.equal(r.im4,'im','a 400 IMer gets the IM version');
   const src=require('fs').readFileSync(__dirname+'/../engines/board.js','utf8');assert.match(src,/function totalWarning\(session\)/);assert.match(src,/\$\{totalWarning\(session\)\}/);
   assert.deepEqual(errs,[]);console.log('COACH_ANSWERS_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
