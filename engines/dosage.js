@@ -569,11 +569,11 @@
   D.WEIGHTS=WEIGHTS;D.SYSTEMS=SYSTEMS;D.STROKES=STROKES;D.systemFrom=systemFrom;D.zoneDetail=zoneDetail;D.repSystem=repSystem;D.strokeFrom=strokeFrom;D.COMPONENTS=COMPONENTS;D.componentFrom=componentFrom;D.EQUIPMENT=EQUIPMENT;D.equipmentFrom=equipmentFrom;D.deliveredProjection=deliveredProjection;D.session=sessionDose;D.scopeSummary=scopeSummary;D.athleteWindow=athleteWindow;D.merge=merge;D.top=top;
   if(M.reportingEngine?.registerProvider){
     M.reportingEngine.registerProvider('dosage',({athlete,state,days})=>athleteWindow(athlete,state,days),{
-      metric:{id:'dosage',label:'Energy-system / dosage',source:'Dosage + delivered session truth'},
+      metric:{id:'dosage',label:'Energy systems and strokes',source:'Dosage + delivered session truth'},
       fields:[
         {id:'stimulus_units',label:'Weighted stimulus units',source:'Dosage'},
-        {id:'energy_system_mix',label:'Energy-system stimulus mix',source:'Dosage'},
-        {id:'stroke_dose',label:'Weighted stroke focus',source:'Dosage + Stroke Balance'}
+        {id:'energy_system_mix',label:'Energy systems',source:'Dosage'},
+        {id:'stroke_dose',label:'Stroke mix',source:'Dosage + Stroke Balance'}
       ]
     });
   }

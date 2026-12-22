@@ -16,7 +16,7 @@
   ];
   const BASE_FIELDS=[
     {id:'raw_metres',label:'Raw metres',source:'Session + Stroke Balance'},
-    {id:'weighted_focus',label:'Weighted stroke focus',source:'Stroke Balance'},
+    {id:'weighted_focus',label:'Stroke mix',source:'Stroke Balance'},
     {id:'best_event',label:'#1 event',source:'Performance'},
     {id:'best_event_points',label:'#1 event WA points',source:'WA Points'},
     {id:'best_stroke',label:'#1 stroke',source:'Performance'},
