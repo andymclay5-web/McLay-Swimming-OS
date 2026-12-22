@@ -150,9 +150,12 @@
     for(const r of pools){if(r?.athlete_id!==ath.id)continue;const sec=Number(r.result_time_seconds??r.result_seconds);const d=String(r.result_date||'').slice(0,10);const stroke=RE.strokeOf(r.stroke||r.event_stroke),dist=Number(r.distance||r.event_distance),course=String(r.course||r.pool_course||'').toUpperCase().replace(/^SC$/,'SCM').replace(/^LC$/,'LCM');
       if(!(sec>0)||!d||!stroke||!dist)continue;const k=`${d}|${dist}|${stroke}|${course}|${sec.toFixed(2)}`;if(seen.has(k))continue;seen.add(k);rows.push({date:d,distance:dist,stroke,course,seconds:sec,meet:r.meet_name||'',round:r.round||''});}
     return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.seconds-b.seconds);};
-  RE.recentRaces=(ath,{weeks=12,state=M.state}={})=>{const all=RE.results(ath,state),from=minusDays(iso(new Date()),weeks*7),out=[];const best=new Map();
-    for(const r of all){const k=`${r.distance}|${r.stroke}|${r.course}`;const prev=best.get(k);if(r.date>=from){const day=out.find(x=>x.key===k&&x.date===r.date);if(!day||r.seconds<day.seconds){if(day)out.splice(out.indexOf(day),1);out.push({...r,key:k,prevBest:prev??null,change:prev!=null?r.seconds-prev:null});}}
-      if(prev==null||r.seconds<prev)best.set(k,r.seconds);}
+  // 22 Dec 2026 (Andy's Matthew Callow page: "New best 100 Free 59.45 (-19.41s)"): the previous LCM 100 Free was 1:18.86 in
+  // Dec 2023. A best that old isn't a fair comparison, so a swim with no race in that event for over a year has no "change on
+  // best"; it carries lastSwum and reads "first LCM swim since Dec 2023".
+  RE.recentRaces=(ath,{weeks=12,state=M.state}={})=>{const all=RE.results(ath,state),from=minusDays(iso(new Date()),weeks*7),out=[];const best=new Map(),last=new Map();
+    for(const r of all){const k=`${r.distance}|${r.stroke}|${r.course}`;const prev=best.get(k),prevDate=last.get(k);const stale=prevDate&&prevDate<minusDays(r.date,365);if(r.date>=from){const day=out.find(x=>x.key===k&&x.date===r.date);if(!day||r.seconds<day.seconds){if(day)out.splice(out.indexOf(day),1);out.push({...r,key:k,prevBest:stale?null:prev??null,change:prev!=null&&!stale?r.seconds-prev:null,lastSwum:stale?prevDate:null});}}
+      if(prev==null||r.seconds<prev)best.set(k,r.seconds);if(!prevDate||r.date>prevDate)last.set(k,r.date);}
     return out.sort((a,b)=>b.date.localeCompare(a.date));};
 
   // ---- patterns: an element's dose before races in the events it matters to, and how those races went ----

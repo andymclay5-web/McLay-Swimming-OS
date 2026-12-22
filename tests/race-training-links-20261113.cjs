@@ -69,6 +69,6 @@ const S2=`MAIN SET
   await p.waitForSelector('[data-re-behind]',{timeout:10000});const card=await p.evaluate(()=>document.querySelector('[data-re-behind]').textContent.replace(/\s+/g,' '));
   assert.match(card,/What a 100 Back needs/);assert.match(card,/Training behind 2026 New Zealand Short Course Championships/);assert.match(card,/Underwater kick/);assert.match(card,/Underwaters drifting wide/);assert.match(card,/Patterns, not proof/);
   await p.click('[data-cn-tab="races"]');await p.waitForSelector('[data-re-tab]',{timeout:10000});const tab=await p.evaluate(()=>document.querySelector('[data-re-tab]').innerText);
-  assert.match(tab,/100 Back SCM · 2:02\.13/);assert.match(tab,/-1\.87s on best/);assert.match(tab,/Patterns/);assert.match(tab,/Training mix · last 8 weeks · 2 sessions/);assert.match(tab,/Underwater kick/);assert.match(tab,/Feeds 100 Back/);
+  assert.match(tab,/100 Back SCM · 2:02\.13/);assert.match(tab,/-1\.87s on best/);/* 22 Dec 2026 (Andy: "how's it all actually relevant"): Patterns and the Training mix are cut from the tab */assert.doesNotMatch(tab,/Patterns · last/);assert.doesNotMatch(tab,/Training mix · last/);assert.match(tab,/Recent races/);
   assert.deepEqual(errors,[],errors.join('\n'));console.log('RACE_TRAINING_LINKS_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});
