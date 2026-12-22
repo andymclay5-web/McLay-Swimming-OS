@@ -28,9 +28,9 @@ assert.match(morning,/Desc 1-/);
 assert.match(pathway,/familyTrack/);
 assert.match(pathway,/nativeRows/);
 assert.match(instant,/projectionFor/,'training must use current individual projection rather than all-history scan');
-assert.match(instant,/Energy systems/);
-assert.match(instant,/Stroke mix/);
-assert.match(instant,/Focus \/ makeup/);
+assert.match(instant,/ENERGY SYSTEMS/);/* 23 Dec 2026: Training tab heading */
+assert.match(instant,/STROKES/);
+assert.match(instant,/This session/);/* 23 Dec 2026: today's session folded under the period breakdown */
 const controller=(pwa.match(/addEventListener\('controllerchange',[^\n]+/)||[])[0]||'';
 assert.match(controller,/P\.notify/,'service-worker controller change must notify rather than silently do nothing');
 assert.doesNotMatch(controller,/location\.reload|P\.apply/,'background controller change must not reload/apply while the coach is working');

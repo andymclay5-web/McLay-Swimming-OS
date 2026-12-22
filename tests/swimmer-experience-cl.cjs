@@ -23,10 +23,10 @@ assert.match(instant,/quickRanked/,'unified surface must dedupe event rows for d
 assert.match(instant,/Tap to load pathway, PB race and splits/,'event detail must stay behind a tap');
 assert.doesNotMatch(instant,/pathwaysForAthlete\?\./,'one event tap must not rebuild every athlete pathway');
 assert.match(instant,/projectionFor\?\./,'Training tab must use the one-session athlete projection rather than scan all history');
-for(const label of ['Energy systems','Stroke mix','Focus / makeup','Session makeup'])assert.ok(instant.includes(label),`Training surface must retain ${label}`);
-assert.match(instant,/p\.zones/,'training must expose classified energy-system metres');
-assert.match(instant,/p\.strokes/,'training must expose stroke metres');
-assert.match(instant,/p\.tags/,'training must expose focus/makeup tags');
+/* 23 Dec 2026 swimmer-page rebuild (Andy approved the mock): the Training tab is period-based -- energy systems and strokes for 7 days / 28 days / block / season, with today's session folded below */for(const label of ['ENERGY SYSTEMS','STROKES','This session','data-cn-period'])assert.ok(instant.includes(label),`Training surface must retain ${label}`);
+assert.match(instant,/athleteWindow\?\.\(a,M\.state,per\.days\)/,'training must expose classified energy-system metres for the chosen period (23 Dec 2026)');
+assert.match(instant,/U\.rows\(d\.strokes,'stroke'\)/,'training must expose stroke metres for the chosen period');
+assert.match(instant,/i\.tags/,'today\'s session keeps each set\'s focus tags');
 assert.match(instant,/p\.blocks/,'training must expose delivered session blocks');
 assert.match(evidence,/sameAthleteWithIdentity/,'evidence matching must reuse one athlete identity per scan');
 assert.match(storage,/loopAthleteTab:s\.loopAthleteTab/,'selected swimmer tab must persist across app resume');

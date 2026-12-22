@@ -894,10 +894,10 @@ function safeMeet(a){return(M.state.meetEntries||[]).filter(x=>String(x.athlete_
     const head=document.querySelector('#athletesView .cn-owner-actions')||document.querySelector('#athletesView .perf-head .hub-actions')||document.querySelector('#athletesView .perf-head');
     if(!head)return;
     let b=head.querySelector('[data-bn-link-requests]');
-    if(!b){b=document.createElement('button');b.dataset.bnLinkRequests='1';b.className='bn-access-btn';b.textContent='Swimmer join requests';b.onclick=()=>linkRequestsModal();head.append(b);}
+    if(!b){b=document.createElement('button');b.dataset.bnLinkRequests='1';b.className='bn-access-btn';b.textContent='Join requests';b.onclick=()=>linkRequestsModal();head.append(b);}
     linkRequestsBadge(b);
   }
-  function installButton(){if((M.access?.role?.()||'owner')!=='owner')return;const a=selected(),head=document.querySelector('#athletesView .cn-owner-actions')||document.querySelector('#athletesView .perf-head .hub-actions')||document.querySelector('#athletesView .perf-head');if(!a||!head||head.querySelector('[data-bn-access]'))return;const b=document.createElement('button');b.dataset.bnAccess='1';b.className='bn-access-btn';b.textContent='Give swimmer access';b.onclick=()=>modal(a);head.append(b);}
+  function installButton(){if((M.access?.role?.()||'owner')!=='owner')return;const a=selected(),head=document.querySelector('#athletesView .cn-owner-actions')||document.querySelector('#athletesView .perf-head .hub-actions')||document.querySelector('#athletesView .perf-head');if(!a||!head||head.querySelector('[data-bn-access]'))return;const b=document.createElement('button');b.dataset.bnAccess='1';b.className='bn-access-btn';b.textContent='Swimmer access';b.title='Give this swimmer access to their app';b.onclick=()=>modal(a);head.append(b);}
   function install(){requestAnimationFrame(()=>{installButton();installLinkRequestsButton();});}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
   // 14 Oct 2026 (Andy: Jordan took videos and notes for Matthew, ticked share to swimmer, and nothing reached

@@ -97,9 +97,7 @@
     box.querySelectorAll('[data-cu-apply-stroke]').forEach(b=>b.onclick=async()=>{const a=sorted.find(x=>x.id===b.dataset.cuApplyStroke);if(!a)return;b.disabled=true;try{await applyStrokeOverride(a);await render();}catch(e){b.disabled=false;M.toast?.(e?.message||String(e));}});
   }
   function install(){
-    const athleteRoot=document.querySelector('#athletesView');
-    athleteRoot?.addEventListener('click',e=>{if(e.target.closest?.('[data-cn-tab="training"]'))setTimeout(render,0);});
-    if(M.state?.settings?.view==='athletes'&&M.state?.settings?.loopAthleteTab==='training')setTimeout(render,0);
+    /* 23 Dec 2026 swimmer-page rebuild: the swimmer page calls render() when it draws its Training tab */
     const s=document.createElement('style');s.textContent='.cu-feedback-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 0;border-top:1px solid #e4edf1;align-items:center}.cu-feedback-row>div{display:grid;gap:2px}.cu-feedback-row span{font-size:12px}.cu-feedback-row small{font-size:10px;color:#647a86}.cu-feedback-row button{font-size:11px}.cu-feedback-actions{display:flex;flex-direction:column;gap:4px;align-items:stretch}.cu-stroke-verdict{font-size:11px;font-weight:700;margin:2px 0;padding:5px 7px;border-radius:8px;background:#eef6f0;color:#1b6b50}.cu-stroke-verdict.hold{background:#fdf3e4;color:#8a5a12}';document.head.append(s);
   }
   if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();}

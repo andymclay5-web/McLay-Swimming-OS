@@ -29,10 +29,12 @@
     out.insertAdjacentHTML('afterbegin',`<section class="page-card" data-msos-dosage="report"><h2>Energy systems and strokes · ${report.spec.days||'all'} day${report.spec.days===1?'':'s'}</h2><div class="perf-two"><div><h3>Energy systems</h3>${rows(d.systems,'system',d.racePace,d.dryland)}</div><div><h3>Stroke mix</h3>${rows(d.strokes,'stroke')}</div></div>${detail}${method({...d,delivery:'confirmed delivered training'})}</section>`);out.querySelectorAll('[data-dose-ath]').forEach(b=>b.onclick=()=>{M.state.settings.selectedAthleteId=b.dataset.doseAth;M.storageEngine?.saveUi?.(M.state);M.nav?.show?.('athletes',{restoreScroll:false});});
   }
   function athleteCard(a,days){const d=D.athleteWindow(a,M.state,days);return`<div><h3>${days} days · ${d.sessions} finished session${d.sessions===1?'':'s'}</h3><div class="perf-two"><div>${rows(d.systems,'system',d.racePace,d.dryland)}</div><div>${rows(d.strokes,'stroke')}</div></div><p class="muted">${num(d.rawMetres)}m in finished sessions</p></div>`;}
-  function paintAthlete(){const h=document.querySelector('#athletesView');if(!h||M.state?.settings?.view!=='athletes'||h.querySelector('[data-msos-dosage="athlete"]'))return;const id=M.state.settings.selectedAthleteId,a=(M.state.athletes||[]).find(x=>String(x.id)===String(id));if(!a)return;/* 16 Nov 2026 (Andy: "we don't just want big long lists of info"): one line until opened */h.insertAdjacentHTML('beforeend',`<details class="page-card cn-fold" data-msos-dosage="athlete"><summary><b>Training exposure</b> · energy systems and strokes, last 28 days</summary><div class="eyebrow">TRAINING EXPOSURE</div><h2>${esc(a.full_name)} · last 28 days</h2>${athleteCard(a,28)}</details>`);}
-  function paint(){paintHub();paintReports();paintAthlete();}
+  function paint(){paintHub();paintReports();}
   let painting=false;const schedule=()=>{if(painting)return;painting=true;requestAnimationFrame(()=>{try{paint()}finally{painting=false;}});};
-  const boot=()=>{const root=document.querySelector('#appMain');if(root)new MutationObserver(schedule).observe(root,{childList:true,subtree:true});schedule();};
+  /* 23 Dec 2026 swimmer-page rebuild: this watched every element in the whole app (Board included) and repainted on any
+     change. Now it watches only the two views it fills -- Coach Hub and Reports -- and the swimmer page draws its own
+     Training panel from X.rows (engines/swimmer-instant-open-cn.js), so nothing here touches #athletesView. */
+  const boot=()=>{for(const sel of ['#hubView','#reportsView']){const root=document.querySelector(sel);if(root)new MutationObserver(schedule).observe(root,{childList:true,subtree:true});}schedule();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
-  addEventListener('msos:data-updated',schedule);X.paint=paint;X.sessionCard=sessionCard;
+  addEventListener('msos:data-updated',schedule);X.paint=paint;X.sessionCard=sessionCard;X.rows=rows;X.athleteCard=athleteCard;
 })(globalThis);

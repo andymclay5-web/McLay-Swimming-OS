@@ -39,7 +39,8 @@
     h.querySelector('#perfRefresh')?.addEventListener('click',async()=>{try{evidenceAttempts.delete(key);const n=await M.engineBridge?.ensureAthleteEvidence?.(ath,{course,force:true});P.invalidate?.(M.state);render();const s=M.engineBridge?.evidenceStatus?.(ath,course);M.toast(n?`PB / results refreshed · ${n} ${course}`:(s?.message||'No PB results found'))}catch(e){M.toast(e.message||String(e));}});
     M.dataAdminUI?.ensureShortcut?.('athletes');
   }
-  UI.renderAthletes=render;V.render=render;
-  addEventListener('msos:data-updated',()=>{if((M.state?.settings?.view||'')==='athletes')render();});
-  addEventListener('msos:evidence-ready',()=>{if((M.state?.settings?.view||'')==='athletes')requestAnimationFrame(render);});
+  /* 23 Dec 2026 swimmer-page rebuild: this file's own page is retired. It still redrew its old page over the live
+     swimmer page on every data update and evidence refresh; the swimmer page (engines/swimmer-instant-open-cn.js) is
+     the one owner now and refreshes itself on those events. */
+  V.render=render;
 })(globalThis);
