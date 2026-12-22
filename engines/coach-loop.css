@@ -151,3 +151,11 @@
 /* 15 Dec 2026: season plan cue on the Board -- where the week sits, today's focus, and the plan's themes on sets outside the main set */
 .msos-plan-cue{display:grid;gap:3px;margin:0 0 6px}.msos-plan-season{font-size:.85em;opacity:.85}.msos-plan-today{font-size:1em;line-height:1.35}.msos-plan-today span:not(.eyebrow){opacity:.8}.msos-plan-today .eyebrow{margin-right:6px}
 .msos-set-theme{font-size:.78rem;margin:0;padding:5px 14px 6px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.msos-set-theme .hit{color:var(--ok,#2e7d32);font-weight:600}.msos-set-theme .miss{opacity:.55}.msos-set-theme .eyebrow{margin-right:2px}
+
+/* 22 Dec 2026 (Andy: cut-off and overlapping text on phone): each part stacks -- name and note on one line, the bar,
+   then the numbers on their own line, wrapping if they must. Nothing sits side by side to squeeze the name. */
+.rushton-row{grid-template-columns:minmax(0,1fr)}
+.rushton-row span{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.rushton-row i{grid-column:1;grid-row:2}
+.rushton-row b{grid-column:1;grid-row:3;white-space:normal;font-size:.95rem;overflow-wrap:anywhere}
+.rushton-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}

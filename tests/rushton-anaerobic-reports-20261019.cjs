@@ -33,8 +33,8 @@ const SESS={
     // of the total and of its zone; race pace by the race distance written. The whole-rep "1 x 100 MAX" is now lactate
     // production (Anaerobic Power) -- it used to be read as a 100m part-rep burst and counted as top-end speed.
     assert.match(anp.head,/Anaerobic Power[\s\S]*600m/);
-    assert.match(anp.rows.find(r=>r.sys==='Race pace').text,/Race pace[\s\S]*400m · 10% of total · 67% of Anaerobic Power/);
-    assert.match(anp.rows.find(r=>r.sys==='Lactate production').text,/Lactate production[\s\S]*200m · 5% of total · 33% of Anaerobic Power/);
+    assert.match(anp.rows.find(r=>r.sys==='Race pace').text,/Race pace[\s\S]*400m · 10% of total · 67% of zone/);
+    assert.match(anp.rows.find(r=>r.sys==='Lactate production').text,/Lactate production[\s\S]*200m · 5% of total · 33% of zone/);
     assert.ok(anp.rows.some(r=>/@200 400m/.test(r.text)),'race pace shown by race distance');
     /* 20 Dec 2026 (Andy): the 5 x 50 Kick Build reaches max speed into the finish -- its last third is top-end speed */assert.match(anc.head,/Anaerobic Capacity[\s\S]*83m/);
     // 2. all-aerobic day still shows the anaerobic side, as none
@@ -46,7 +46,7 @@ const SESS={
     const detail=await page.evaluate(()=>{const M=window.MSOS4;M.state.settings.selectedSessionId='oct16';M.store.save(M.state);M.coachLoopUI.setHubPanel('session');M.nav.show('hub');M.coachLoopUI.renderCoachHub();
       const box=document.querySelector('#hubView .loop-intelligence [data-rushton]');return box?[...box.querySelectorAll('.rushton-row')].map(r=>({sys:r.dataset.rushtonSystem,text:r.textContent})):null;});
     assert.ok(detail,'Session detail shows the Rushton groups');
-    /* 20 Dec 2026: Anaerobic Capacity split -- the fins 15m MAX is assisted speed, the bands/12.5 max bursts stay max bursts */assert.match(detail.find(r=>r.sys==='Speed / Max').text,/Max bursts[\s\S]*\d+m · \d+% of total · \d+% of Anaerobic Capacity/);assert.match(detail.find(r=>r.sys==='Assisted speed').text,/Assisted speed[\s\S]*\d+m/);
+    /* 20 Dec 2026: Anaerobic Capacity split -- the fins 15m MAX is assisted speed, the bands/12.5 max bursts stay max bursts */assert.match(detail.find(r=>r.sys==='Speed / Max').text,/Max bursts[\s\S]*\d+m · \d+% of total · \d+% of zone/);assert.match(detail.find(r=>r.sys==='Assisted speed').text,/Assisted speed[\s\S]*\d+m/);
     assert.ok(!/Unclassified/.test(JSON.stringify(detail)),'grouped view has no Unclassified row');
     // 4. swimmer training history counts the anaerobic lines
     const th=await page.evaluate(()=>{const M=window.MSOS4,T=window.MSOSArchitecture.TrainingHistory;const s=M.state.canonicalSessions.oct13dev;const items=[];const walk=(xs,m)=>{for(const x of xs||[]){if(x.kind==='group')walk(x.items,m*(x.rounds||1));else if(x.kind==='set')items.push([x,m]);}};for(const b of s.blocks)walk(b.items,1);
