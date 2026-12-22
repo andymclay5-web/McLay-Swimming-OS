@@ -159,3 +159,4 @@
 .rushton-row i{grid-column:1;grid-row:2}
 .rushton-row b{grid-column:1;grid-row:3;white-space:normal;font-size:.95rem;overflow-wrap:anywhere}
 .rushton-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.loop-hub-tripped{margin:6px 4px;font-size:.85rem}.loop-hub-tripped button{background:none;border:0;padding:0;color:#0d4566;font-weight:700;text-decoration:underline}

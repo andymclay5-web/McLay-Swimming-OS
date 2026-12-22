@@ -188,7 +188,6 @@
     if(lastB?.sessions)parts.push(behindBlock(`Training behind ${last.meet?esc(last.meet):'the last race'} · ${day(last.date)} · ${clock(last.seconds)}`,lastB,a));
     parts.push(UI.backEndHtml(a,event));
     parts.push(behindBlock('Training feeding this event now · last 8 weeks',R.behind(a,event,{weeks:8}),a));
-    parts.push('<p class="re-note">Work is labelled automatically from the session wording. Patterns, not proof.</p>');
     return`<section class="re-behind" data-re-behind>${summary}<details class="re-more"><summary>Show the detail</summary>${parts.join('')}</details></section>`;}catch(err){return`<p class="muted">Race links unavailable: ${esc(err.message||err)}</p>`;}};
 
   // Swimmer page, "Race links" tab: the whole picture.
@@ -208,7 +207,6 @@
     if(lastB?.sessions)parts.push(behindBlock(`Training behind ${last.meet?esc(last.meet):'the last race'} · ${day(last.date)} · ${clock(last.seconds)}`,lastB,a));
     parts.push(UI.backEndHtml(a,event));
     parts.push(behindBlock('Training feeding this event now · last 8 weeks',R.behind(a,event,{weeks:8}),a));
-    parts.push('<p class="re-note">Work is labelled automatically from the session wording. Patterns, not proof.</p>');
     return`<section class="re-behind" data-re-behind>${summary}<details class="re-more"><summary>Show the detail</summary>${parts.join('')}</details></section>`;}catch(err){return`<p class="muted">Race links unavailable: ${esc(err.message||err)}</p>`;}};
 
   // Swimmer page, "Race links" tab: the whole picture.
@@ -228,5 +226,5 @@
       <div class="re-box"><h4>Recent races</h4>${raceHtml}</div>
       ${UI.backEndAllHtml(a,course)}
       ${caps.length&&!isSwimmer()?`<div class="re-box"><h4>Notes &amp; captures · last 8 weeks</h4>${captureRows(caps,10)}</div>`:''}
-      <p class="re-note">Every set is labelled automatically from the session wording (underwater, dive, turns, breakout, max, parachute, MSC, race pace…).</p></section>`;}catch(err){return`<section class="page-card"><p class="muted">Race links unavailable: ${esc(err.message||err)}</p></section>`;}};
+      <p class="re-note">Sets are labelled from the session wording. Patterns, not proof.</p></section>`;}catch(err){return`<section class="page-card"><p class="muted">Race links unavailable: ${esc(err.message||err)}</p></section>`;}};
 })(globalThis);

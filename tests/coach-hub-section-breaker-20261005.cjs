@@ -73,7 +73,7 @@ function run(){
   assert.deepEqual(c.open,{},'a completed Hub open must leave no section marked open');
   assert.ok(!c.renderOpen,'a completed Hub open must clear the whole-render marker');
   for(const name of ['plan','summary','mix','meet','carry'])assert.ok(Number.isFinite(c.timings?.[name]),`section ${name} must record a timing`);
-  assert.ok(!/SKIPPED TO KEEP THE PHONE RESPONSIVE/.test(b.hubEl.innerHTML),'no skip notice on a clean open');
+  assert.ok(!/data-loop-hub-tripped/.test(b.hubEl.innerHTML),'no skip notice on a clean open');
   // 5: single legacy parse per planContext call.
   assert.equal(b.legacyCalls(),1,'planContext must read the legacy store once per Hub open, not three times');
 
@@ -85,7 +85,7 @@ function run(){
   c=crumb(store);
   assert.ok(c.tripped?.plan,'the frozen section must be recorded as tripped');
   assert.deepEqual(c.open,{},'no section may be left open after this open');
-  assert.match(b.hubEl.innerHTML,/SKIPPED TO KEEP THE PHONE RESPONSIVE/,'the skip must be shown on screen, not hidden');
+  assert.match(b.hubEl.innerHTML,/data-loop-hub-tripped/,'the skip must be shown on screen, not hidden');
   assert.match(b.hubEl.innerHTML,/Season \/ week plan link/,'the notice must name the skipped section in coach language');
   assert.match(b.hubEl.innerHTML,/SESSION MAKEUP/,'the rest of the Hub must still render');
   assert.match(b.hubEl.innerHTML,/400m planned/,'unrelated sections still compute real values');
@@ -133,7 +133,7 @@ function run(){
   assert.match(board.prepended[0].innerHTML,/localStorage full\/failing \(QuotaExceededError\)/,'the notice reports the storage failure');
   fb.M.coachLoopUI.renderCoachHub();
   assert.equal(fb.legacyCalls(),0,'cookie-carried marker must still skip the frozen section on a full-storage phone');
-  assert.match(fb.hubEl.innerHTML,/SKIPPED TO KEEP THE PHONE RESPONSIVE/);
+  assert.match(fb.hubEl.innerHTML,/data-loop-hub-tripped/);
   // 10: a stall between the tap and Hub drawing is reported as such.
   const st2=makeStore();const j2={cookie:''};let nb=boot(st2,coachLoopPath,j2);
   nb.M.coachLoopUI.setStage('nav:tap');

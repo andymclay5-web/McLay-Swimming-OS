@@ -54,7 +54,9 @@ const SESS={
     assert.equal(th['Race pace'],400,'4 x 50 @200 Pace x 2 rounds');/* 20 Dec 2026: a whole-rep 100 MAX is lactate production */assert.equal(th['Lactate production'],200,'100 MAX x 2 rounds');
     // 5. swimmer Training tab chips
     const chips=await page.evaluate(()=>window.MSOS4.swimmerTrainingBG.windowHtml('Last 7 days',{confirmedDeliveredMetres:1200,sessions:1,zones:{Development:1000,'Race pace':200}}));
-    assert.match(chips,/Aerobic Capacity<\/b> 1,000m[\s\S]*Development 1,000m[\s\S]*Anaerobic Power<\/b> 200m[\s\S]*Race pace 200m[\s\S]*Anaerobic Capacity<\/b> 0m/);
+    // 23 Dec 2026 tidy-up (Andy: "sounds like a plan"): the swimmer page shows the energy-system breakdown once, in Training
+    // exposure; the Training-tab windows keep metres and sessions only. The breakdown itself is checked through rushtonHtml above.
+    assert.match(chips,/1,200m[\s\S]*1 recorded session/);assert.doesNotMatch(chips,/Aerobic Capacity|Race pace/);
     assert.deepEqual(errors,[],errors.join('\n'));
     console.log('RUSHTON_ANAEROBIC_REPORTS_PASS');
   }finally{await browser.close();}
