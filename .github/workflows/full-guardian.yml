@@ -145,6 +145,7 @@ jobs:
           node tests/event-versions-board-20261221.cjs
           node tests/coach-answers-20261221.cjs
           node tests/swimmer-page-one-owner-20261223.cjs
+          node tests/swimmer-view-preview-20261223.cjs
           node tests/dosage-cue-classification-20260918.cjs
           node tests/dosage-no-intensity-defaults-to-development-20260921.cjs
           node tests/dosage-race-pace-requires-explicit-pace-20260921.cjs
