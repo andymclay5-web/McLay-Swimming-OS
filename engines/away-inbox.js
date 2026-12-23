@@ -77,13 +77,13 @@
   async function rpc(name,body){const r=M.swimmerInviteBN?.rpc;if(!r)throw new Error('Swimmer link not loaded');return r(name,body);}
   X.refresh=async({force=false}={})=>{
     if(role()!=='owner'||!M.cloud?.ready?.())return false;if(fetching)return fetching;if(!force&&Date.now()-lastFetch<120000)return false;
-    fetching=(async()=>{lastFetch=Date.now();
+    fetching=(async()=>{lastFetch=Date.now();let applied=false;
       try{const rows=await rpc('msos_owner_swimmer_access',{});const ids=(Array.isArray(rows)?rows:[]).filter(r=>Number(r.devices)>0||r.has_account).map(r=>r.athlete_id);
         const lists=await Promise.all(ids.map(id=>rpc('msos_owner_swimmer_session_actions',{p_athlete_id:id,p_session_id:null}).catch(()=>[])));
         remote=lists.flat().filter(Boolean);
-        for(const a of remote)if(a.action_type==='finish'&&!a.acknowledged_at)savedToProfile(a);}catch{}
+        for(const a of remote)if(a.action_type==='finish'&&!a.acknowledged_at){savedToProfile(a);/* 24 Dec 2026: their stop line becomes their boundary by itself */if(M.athleteSessionBE?.applySwimmerFinish?.(a)==='applied')applied=true;}}catch{}
       try{const org=M.cloud?.org?.()||settings().organisationId;if(org){const r=await rpc('mclay_list_swimmer_link_requests',{target_org:org});joinCount=Array.isArray(r)?r.length:0;}}catch{}
-      fetching=null;paintBell();maybePop();return true;})();
+      fetching=null;paintBell();maybePop();if(applied){try{M.ui.renderCurrent?.()}catch{}}return true;})();
     return fetching;};
 
   // ---------- show it ----------
