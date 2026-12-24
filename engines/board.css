@@ -33,3 +33,4 @@
 .msos-version-grid.tv .msos-version-who{font-size:1.35rem;gap:4px 16px}
 .msos-tv-board-engine .msos-versions-row .msos-work-head b{font-size:1.6rem}
 .msos-total-warning{background:#fff4e5;border:1px solid #e3b25f;color:#7a4b00;font-weight:700;border-radius:10px;padding:6px 10px;margin:6px 0}
+.msos-version-who .msos-mod-person a,.msos-version-who .msos-mod-person button.athlete-link{font-size:inherit;font-weight:700}

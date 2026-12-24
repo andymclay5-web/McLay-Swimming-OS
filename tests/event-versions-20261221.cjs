@@ -22,7 +22,7 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
       out.doseSprint=Math.round(D.session(s,M.state,{athlete:ath('sp'),delivered:false})?.rawMetres||0);
       E.EventVersions.setChoice(s,item,'sp',false);out.sprintOff=E.Coordinator.prescription(s,item,ath('sp'),M.state).item.raw;
       {const w=M.parser.parse('MAIN SET (50-1500 FR)\n8 x 100 @1:30',{id:'evw'});const wi=w.blocks[0].items[0],wit=E.Coordinator.prescription(w,wi,ath('d15'),M.state).item;out.d15b=`${wit.reps}x${wit.distance} @${wit.cycleSeconds}`;}
-      out.unmarked=E.Coordinator.prescription(M.parser.parse('MAIN SET\n8 x 100 @1:30',{id:'evu'}),M.parser.parse('MAIN SET\n8 x 100 @1:30',{id:'evu'}).blocks[0].items[0],ath('sp'),M.state).item.raw;
+      {const u=M.parser.parse('PRE SET\n8 x 100 @1:30',{id:'evu'});out.unmarked=E.Coordinator.prescription(u,u.blocks[0].items[0],ath('sp'),M.state).item.raw;const m=M.parser.parse('MAIN SET\n8 x 100 @1:30',{id:'evm'});const mi=E.Coordinator.prescription(m,m.blocks[0].items[0],ath('sp'),M.state).item;out.mainAuto=`${mi.reps}x${mi.distance} @${mi.cycleSeconds}`;}
       return out;}finally{P.rankedEvents=orig;M.state.eventVersionChoices={};}});
   assert.equal(r.heading,'MAIN SET (200-400 FR)');assert.equal(r.range,'200-400 FR');
   assert.equal(r.sp,'8x50 @90','sprint: half the rep on the same send-off');
@@ -33,7 +33,8 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.equal(r.easy,'200 easy','easy work in the block stays as written');
   assert.equal(r.doseSprint,1000,'the sprinter is counted for the version swum: 400 + 8x50 + 200');
   assert.equal(r.sprintOff,'8 x 100 @1:30','switched off: swims the base set');
-  assert.equal(r.unmarked,'8 x 100 @1:30','a set not marked for a range is never versioned');
+  assert.equal(r.unmarked,'8 x 100 @1:30','an unmarked set outside the main set is never versioned');
+  assert.equal(r.mainAuto,'8x50 @90','24 Dec 2026: an unmarked MAIN SET set gets an automatic range, so a sprinter gets the sprint version');
   assert.equal(r.d15b,'8x100 @90','a set marked for every event (50-1500): everyone together');
   assert.deepEqual(errs,[]);console.log('EVENT_VERSIONS_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});

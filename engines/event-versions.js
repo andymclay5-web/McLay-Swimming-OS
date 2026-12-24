@@ -37,7 +37,16 @@
   // the range a block heading or the set itself was written for: "(200-400 FR)", "200 to 400 free", "for 200-400"
   const RANGE=/\b(50|100|200|400|800|1500)\s*(?:-|–|to)\s*(50|100|200|400|800|1500)\s*(?:m\b)?\s*(fr(?:ee(?:style)?)?|b(?:ac)?k(?:stroke)?|br(?:east(?:stroke)?)?|fly|butterfly|im)?\b/i;
   function blockOf(session,item){for(const b of session?.blocks||[]){const has=xs=>(xs||[]).some(x=>x===item||x?.id===item?.id||(x?.kind==='group'&&has(x.items)));if(has(b.items))return b;}return null;}
-  function setRange(session,item){const own=[item?.raw,item?.text,...(item?.cues||[])].map(text).join(' ');const b=blockOf(session,item);const src=RANGE.test(own)?own:text(b?.heading||b?.title||b?.label||'');const m=src.match(RANGE);if(!m)return null;
+  // 24 Dec 2026 (Andy: "I can't see any split sets"): none of his real sessions mark a range, so a main set that doesn't
+  // gets one from its own structure (rep length is the best guide to which events a set serves -- ICAR/coachsci: reps of
+  // at least half race distance; aerobic share rises with event distance). Only a repeated freestyle/choice MAIN SET set
+  // of real work: not #1 / named-stroke / IM (already individual), not race pace, max, kick, pull, drill, easy, or
+  // equipment. 25-75 reps -> sprint (50-100); 100-200 -> middle (200-400); 300+ -> distance (800-1500). Labelled "auto".
+  const NOT_AUTO=/#\s*1|\bim\b|back|bk\b|breast|\bbr\b|fly|butterfly|kick|pull|drill|scull|easy|recover|regen|warm|loosen|max|sprint|pace|\d\s*p\b|\bp\s*\d|fins|paddle|snorkel|parachute|cord|band|choice of stroke|stroke count|dive|start|turn|underwater/i;
+  function inferRange(session,item){const b=blockOf(session,item);if(!/main/i.test(text(b?.heading||b?.title||b?.label||'')))return null;
+    const own=[item?.raw,item?.text,...(item?.cues||[])].map(text).join(' ');if(NOT_AUTO.test(own))return null;const reps=Number(item?.reps)||1,d=Number(item?.distance)||0;if(reps<3||!d)return null;
+    const [from,to]=d<=75?[50,100]:d<=200?[200,400]:[800,1500];return{from,to,stroke:'Freestyle',classes:new Set([50,100,200,400,800,1500].filter(x=>x>=from&&x<=to).map(cls)),label:`${from}-${to} FR · auto`,auto:true};}
+  function setRange(session,item){const own=[item?.raw,item?.text,...(item?.cues||[])].map(text).join(' ');const b=blockOf(session,item);const src=RANGE.test(own)?own:text(b?.heading||b?.title||b?.label||'');const m=src.match(RANGE);if(!m)return inferRange(session,item);
     const a=Number(m[1]),z=Number(m[2]),from=Math.min(a,z),to=Math.max(a,z),stroke=m[3]?STROKES[m[3].toLowerCase().replace(/^(fr|bk|br).*/,'$1')]||STROKES[m[3].toLowerCase()]||'Freestyle':'';return{from,to,stroke,classes:new Set([50,100,200,400,800,1500].filter(x=>x>=from&&x<=to).map(cls)),label:`${from}-${to}${m[3]?` ${m[3].toUpperCase()}`:''}`};}
   function swimmerRange(ath,state,session){const P=M.performanceEngine;if(!P?.rankedEvents)return null;let course='';try{course=P.seasonCourse?.(ath,state,session?.identity?.date)||session?.identity?.course||'';}catch{}
     let ranked=[];try{ranked=(P.rankedEvents(ath,state,course)||[]).filter(x=>Number(x.points)>0);}catch{}if(!ranked.length)return null;
@@ -60,8 +69,9 @@
     // it as written with the group (a 400 freestyler on a 200-400 set); only a swimmer outside the range gets a version. A
     // broad set is either left unmarked or marked wide (50-1500), and then everyone swims it together.
     const inRange=sr.distance>=r.from&&sr.distance<=r.to;
-    let kind='';if(!inRange&&!r.classes.has(sr.range))kind=sr.range;else if(sr.im&&freeBase&&r.classes.has('middle'))kind='im';
-    const form=freeBase&&sr.form&&kind!=='im'?sr.form:'';if(!kind&&!form)return null;
+    let kind='';if(!inRange&&!r.classes.has(sr.range))kind=sr.range;else if(!r.auto&&sr.im&&freeBase&&r.classes.has('middle'))kind='im';
+    /* an automatic range only changes distance and rest by event length; IM and stroke versions need the coach's own mark */
+    const form=!r.auto&&freeBase&&sr.form&&kind!=='im'?sr.form:'';if(!kind&&!form)return null;
     return{kind:kind||'form',form,range:r,swimmer:sr,on:V.isOn(session,item,ath,state)};}
   V.plan=plan;V.setRange=setRange;V.swimmerRange=swimmerRange;
   const LABEL={sprint:'Sprint version',distance:'Distance version',middle:'Middle version',im:'IM version',form:'Form version'};
@@ -72,8 +82,12 @@
     else if(p.kind==='middle'){/* base set for sprint or distance, swimmer is middle -- one step toward 200-400 */nd=[...p.range.classes].includes('sprint')?swimmable(d,1):swimmable(d,-1);if(cyc>0)ncyc=round5(cyc/d*nd);why.push(`${LABEL.middle} (best event ${p.swimmer.event})`);}
     if(p.kind==='im'){stroke='IM';if(cyc>0)ncyc=round5((ncyc||cyc)*STROKE_FACTOR.IM);why.push(`${LABEL.im}${nd<100?' -- IM order':''} (best event ${p.swimmer.event})`);}
     else if(p.form){stroke=p.form;if(cyc>0)ncyc=round5((ncyc||cyc)*STROKE_FACTOR[p.form]);why.push(`${LABEL.form}: ${p.form} (best event ${p.swimmer.event})`);}
-    if(nd===d&&nreps===reps&&ncyc===cyc&&stroke===item.stroke)return item;
-    const C=E.Coordinator;let out={...item,reps:nreps,distance:nd,stroke,eventVersion:{kind:p.kind,form:p.form,range:p.range.label,event:p.swimmer.event,points:p.swimmer.points},adaptationReason:[item.adaptationReason,...why].filter(Boolean).join(' · ')};
+    // 24 Dec 2026 (Andy: "sprint version is shorter w more rest and dist longer with less"): a set written on rest
+    // instead of a send-off ("10 sec rest") keeps that rule -- sprint doubles the rest, distance halves it.
+    const rest=Number(item.restSeconds)||0;let nrest=rest;if(!cyc&&rest>0){if(p.kind==='sprint')nrest=Math.max(rest*2,rest+10);else if(p.kind==='distance')nrest=Math.max(5,round5(rest/2));if(nrest!==rest)why.push(`rest ${rest}s → ${nrest}s`);}
+    const swapRest=t=>typeof t==='string'&&nrest!==rest?t.replace(new RegExp(`\\b${rest}(\\s*(?:s\\b|sec|secs|seconds))`,'i'),`${nrest}$1`):t;
+    if(nd===d&&nreps===reps&&ncyc===cyc&&stroke===item.stroke&&nrest===rest)return item;
+    const C=E.Coordinator;let out={...item,reps:nreps,distance:nd,stroke,...(nrest!==rest?{restSeconds:nrest,cues:(item.cues||[]).map(swapRest),raw:swapRest(item.raw),text:swapRest(item.text)}:{}),eventVersion:{kind:p.kind,form:p.form,range:p.range.label,event:p.swimmer.event,points:p.swimmer.points},adaptationReason:[item.adaptationReason,...why].filter(Boolean).join(' · ')};
     if(ncyc!==cyc&&C?.syncDerivedTiming)out=C.syncDerivedTiming(out,ncyc);else out.cycleSeconds=ncyc||item.cycleSeconds;
     out.raw=`${nreps} x ${nd} ${stroke&&stroke!==item.stroke?`${stroke} `:''}${String(out.raw||'').replace(/^\s*\d+\s*[x×]\s*\d+(?:\.\d+)?\s*/i,'').replace(new RegExp(`^\\s*${d}\\b\\s*`),'')}`.trim();out.text=out.raw;return out;}
   V.apply=apply;
