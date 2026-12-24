@@ -20,5 +20,17 @@ const SRC="WARM UP\n400 Choice\n8 x 50 (4 Kick / 4 Drill) 10sR\n4 x 100 IMO 15sr
   assert.ok(r.cards.some(c=>/AS WRITTEN 5×100 .*Rest · 10 sec Mia/.test(c)),'middle swimmer swims it as written: '+r.cards.join(' | '));
   assert.ok(r.cards.some(c=>/SPRINT 5×50 .*Rest · 20 sec Sam/.test(c)),'sprinter: shorter, more rest');
   assert.ok(r.cards.some(c=>/DISTANCE 3×200 .*Rest · 5 sec Dan/.test(c)),'distance: longer, less rest');
+  // Andy, same evening: "an 8 minute set will now blow the whole session out for some" -- his 31 Dec Intermediate PM
+  // main set had 8x25 3,3,3 @ 1:00 auto-split into 8x100 @ 4:00. Short reps get no automatic range, and any version
+  // fits inside the time the set as written takes.
+  const r2=await p.evaluate(()=>{const M=window.MSOS4,E=window.MSOSEngines,V=E.EventVersions;
+    const s=M.parser.parse("MAIN SET\n4x25 Band fly @ 1:00\n3x50 SINGLE ARM FLY @ 1:30\n8x25 3,3,3 @ 1:00\n100 CHOICE\n6x25 FLY @ 1:00",{id:'ev31',date:'2026-12-31',dayPart:'PM',squads:['National']});
+    const items=s.blocks.flatMap(b=>b.items);const auto=items.map(x=>V.setRange(s,x)?.label||'');
+    const w=M.parser.parse('MAIN SET (50-100 FR)\n8 x 50 @1:00',{id:'ev50'});const it=w.blocks[0].items[0];const out={};
+    for(const id of ['m1','d1']){const x=E.Coordinator.prescription(w,it,M.state.athletes.find(a=>a.id===id),M.state).item;out[id]={reps:x.reps,d:x.distance,c:x.cycleSeconds,win:x.reps*x.cycleSeconds};}
+    return{auto,out};});
+  assert.deepEqual(r2.auto,['','','','',''],'no automatic split on short reps');
+  for(const k of ['m1','d1'])assert.ok(r2.out[k].win<=480,`${k} version fits the 8:00 the set takes: ${JSON.stringify(r2.out[k])}`);
+  assert.equal(r2.out.m1.d,100,'middle swimmer steps 50 -> 100, not 25 -> 100');
   assert.deepEqual(errs,[]);console.log('EVENT_VERSIONS_AUTO_PASS');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});

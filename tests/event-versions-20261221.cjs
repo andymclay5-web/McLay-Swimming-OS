@@ -28,8 +28,8 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
   assert.equal(r.sp,'8x50 @90','sprint: half the rep on the same send-off');
   assert.equal(r.mid,'8x100 @90','middle: the base set');assert.equal(r.none,'8x100 @90','no ranked events: the base set');
   assert.equal(r.dist,'8x100 @90','a 400 swimmer is inside a 200-400 set: swims it with the group (21 Dec 2026)');
-  assert.equal(r.d15,'5x200 @155');
-  assert.equal(r.im,'8x100 IM @100','IM version');assert.equal(r.br,'8x100 Breaststroke @110','form version in their stroke');
+  assert.equal(r.d15,'4x200 @155');/* 24 Dec 2026: a version never runs longer than the set as written (5 x 2:35 = 12:55 > 8 x 1:30 = 12:00) */
+  assert.equal(r.im,'7x100 IM @100','IM version, inside the set\'s 12:00');assert.equal(r.br,'6x100 Breaststroke @110','form version in their stroke, inside the set\'s 12:00');
   assert.equal(r.easy,'200 easy','easy work in the block stays as written');
   assert.equal(r.doseSprint,1000,'the sprinter is counted for the version swum: 400 + 8x50 + 200');
   assert.equal(r.sprintOff,'8 x 100 @1:30','switched off: swims the base set');

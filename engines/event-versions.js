@@ -45,7 +45,9 @@
   const NOT_AUTO=/#\s*1|\bim\b|back|bk\b|breast|\bbr\b|fly|butterfly|kick|pull|drill|scull|easy|recover|regen|warm|loosen|max|sprint|pace|\d\s*p\b|\bp\s*\d|fins|paddle|snorkel|parachute|cord|band|choice of stroke|stroke count|dive|start|turn|underwater/i;
   function inferRange(session,item){const b=blockOf(session,item);if(!/main/i.test(text(b?.heading||b?.title||b?.label||'')))return null;
     const own=[item?.raw,item?.text,...(item?.cues||[])].map(text).join(' ');if(NOT_AUTO.test(own))return null;const reps=Number(item?.reps)||1,d=Number(item?.distance)||0;if(reps<3||!d)return null;
-    const [from,to]=d<=75?[50,100]:d<=200?[200,400]:[800,1500];return{from,to,stroke:'Freestyle',classes:new Set([50,100,200,400,800,1500].filter(x=>x>=from&&x<=to).map(cls)),label:`${from}-${to} FR · auto`,auto:true};}
+    /* 24 Dec 2026 (Andy: "an 8 minute set will now blow the whole session out for some"): 25-75 reps on a long send-off
+       are speed work everyone does together -- no automatic range for them. */if(d<100)return null;
+    const [from,to]=d<=200?[200,400]:[800,1500];return{from,to,stroke:'Freestyle',classes:new Set([50,100,200,400,800,1500].filter(x=>x>=from&&x<=to).map(cls)),label:`${from}-${to} FR · auto`,auto:true};}
   function setRange(session,item){const own=[item?.raw,item?.text,...(item?.cues||[])].map(text).join(' ');const b=blockOf(session,item);const src=RANGE.test(own)?own:text(b?.heading||b?.title||b?.label||'');const m=src.match(RANGE);if(!m)return inferRange(session,item);
     const a=Number(m[1]),z=Number(m[2]),from=Math.min(a,z),to=Math.max(a,z),stroke=m[3]?STROKES[m[3].toLowerCase().replace(/^(fr|bk|br).*/,'$1')]||STROKES[m[3].toLowerCase()]||'Freestyle':'';return{from,to,stroke,classes:new Set([50,100,200,400,800,1500].filter(x=>x>=from&&x<=to).map(cls)),label:`${from}-${to}${m[3]?` ${m[3].toUpperCase()}`:''}`};}
   function swimmerRange(ath,state,session){const P=M.performanceEngine;if(!P?.rankedEvents)return null;let course='';try{course=P.seasonCourse?.(ath,state,session?.identity?.date)||session?.identity?.course||'';}catch{}
@@ -57,7 +59,7 @@
   V.isOn=(session,item,ath,state=M.state)=>!choices(state)?.[session?.id]?.[item?.id]?.off?.[ath?.id];
   // only writer of the coach's choices: switch one swimmer's version on or off for one set, or everyone (athleteId '*')
   V.setChoice=(session,item,athleteId,on,state=M.state)=>{const c=choices(state),s=c[session.id]||(c[session.id]={}),it=s[item.id]||(s[item.id]={off:{}});const ids=athleteId==='*'?(V.athletesFor?.(session,item)||[]).map(a=>a.id):[athleteId];for(const id of ids){if(on)delete it.off[id];else it.off[id]=true;}state.settings&&(state.settings.storageRevision=(Number(state.settings.storageRevision)||0)+1);M.store?.save?.(state);};
-  function swimmable(d,dir){const n=Number(d)||0;if(dir<0)return n>=400?200:n>=200?100:n>=100?50:25;if(n<=50)return 100;if(n<=100)return 200;if(n<=200)return 300;return n;}
+  function swimmable(d,dir){const n=Number(d)||0;if(dir<0)return n>=400?200:n>=200?100:n>=100?50:25;if(n<=25)return 50;if(n<=50)return 100;if(n<=75)return 150;if(n<=100)return 200;if(n<=200)return 300;return n;}
   // which version (if any) this swimmer gets for this set
   // the easy, drill and skill work inside a marked block stays as written -- only the work sets get versions (a set that
   // carries its own range mark always does)
@@ -79,9 +81,13 @@
     const d=Number(item.distance)||0,reps=Math.max(1,Number(item.reps)||1),cyc=Number(item.cycleSeconds)||0;let nd=d,nreps=reps,ncyc=cyc,stroke=item.stroke,why=[];
     if(p.kind==='sprint'&&d>25){nd=swimmable(d,-1);why.push(`${LABEL.sprint}: ${d}s become ${nd}s on the same send-off -- more rest, faster (best event ${p.swimmer.event})`);}
     else if(p.kind==='distance'&&d<400){nd=swimmable(d,1);if(cyc>0){ncyc=round5(cyc/d*nd*0.85);nreps=Math.max(1,Math.round(reps*cyc/ncyc));}else nreps=Math.max(1,Math.round(reps*d/nd));why.push(`${LABEL.distance}: longer reps, less rest (best event ${p.swimmer.event})`);}
-    else if(p.kind==='middle'){/* base set for sprint or distance, swimmer is middle -- one step toward 200-400 */nd=[...p.range.classes].includes('sprint')?swimmable(d,1):swimmable(d,-1);if(cyc>0)ncyc=round5(cyc/d*nd);why.push(`${LABEL.middle} (best event ${p.swimmer.event})`);}
+    else if(p.kind==='middle'){/* base set for sprint or distance, swimmer is middle -- one step toward 200-400; longer reps get proportionally less rest */const up=[...p.range.classes].includes('sprint');nd=up?swimmable(d,1):swimmable(d,-1);if(cyc>0)ncyc=round5(cyc/d*nd*(up?0.85:1));why.push(`${LABEL.middle} (best event ${p.swimmer.event})`);}
+    // 24 Dec 2026 (Andy: "an 8 minute set will now blow the whole session out for some"): a version never takes longer
+    // than the set as written -- on a send-off, the reps are re-counted to fit the same time (8 x 4:00 can't come out of
+    // 8 x 1:00).
     if(p.kind==='im'){stroke='IM';if(cyc>0)ncyc=round5((ncyc||cyc)*STROKE_FACTOR.IM);why.push(`${LABEL.im}${nd<100?' -- IM order':''} (best event ${p.swimmer.event})`);}
     else if(p.form){stroke=p.form;if(cyc>0)ncyc=round5((ncyc||cyc)*STROKE_FACTOR[p.form]);why.push(`${LABEL.form}: ${p.form} (best event ${p.swimmer.event})`);}
+    if(cyc>0&&ncyc>0&&ncyc!==cyc)nreps=Math.max(1,Math.floor((reps*cyc+1)/ncyc));
     // 24 Dec 2026 (Andy: "sprint version is shorter w more rest and dist longer with less"): a set written on rest
     // instead of a send-off ("10 sec rest") keeps that rule -- sprint doubles the rest, distance halves it.
     const rest=Number(item.restSeconds)||0;let nrest=rest;if(!cyc&&rest>0){if(p.kind==='sprint')nrest=Math.max(rest*2,rest+10);else if(p.kind==='distance')nrest=Math.max(5,round5(rest/2));if(nrest!==rest)why.push(`rest ${rest}s → ${nrest}s`);}
