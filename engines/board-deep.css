@@ -1,0 +1,72 @@
+/* 28 Dec 2026 -- the coach Board in the swimmer app's "Deep Water" look. Andy: "id like my board to look more like the
+   style we're using through the swimmer view". Same palette as swimmer-portal-deep.css: ground #0A1626, cards #0F2033,
+   raised #12304A, lines #1F3A57 / #2A5577, text #EAF2F8, quiet #9FB3C8, aqua #3DD6D0, warm #FFB37A.
+   Only while the Board is open (body[data-msos-view="board"], set by engines/navigation.js) -- other views keep their look.
+   Colours only: no layout, sizes or markup change, so nothing moves under the coach's thumb. */
+body[data-msos-view="board"]{--dw-ground:#0A1626;--dw-card:#0F2033;--dw-raised:#12304A;--dw-line:#1F3A57;--dw-line2:#2A5577;--dw-text:#EAF2F8;--dw-quiet:#9FB3C8;--dw-aqua:#3DD6D0;--dw-warm:#FFB37A;
+  background:var(--dw-ground);color:var(--dw-text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+html:has(body[data-msos-view="board"]){background:#0A1626}
+body[data-msos-view="board"] #appMain,body[data-msos-view="board"] #boardView{background:transparent;color:var(--dw-text)}
+
+/* header */
+body[data-msos-view="board"] .app-header{background:var(--dw-ground);border-color:var(--dw-line);color:var(--dw-text);box-shadow:none}
+body[data-msos-view="board"] .app-header select,body[data-msos-view="board"] .session-picker,body[data-msos-view="board"] .session-picker select{background:var(--dw-card);color:var(--dw-text);border:1px solid var(--dw-line);border-radius:16px}
+body[data-msos-view="board"] .app-header button,body[data-msos-view="board"] .app-header .role-badge{background:var(--dw-card);color:var(--dw-text);border:1px solid var(--dw-line);border-radius:999px}
+body[data-msos-view="board"] .app-header .plus-btn,body[data-msos-view="board"] .app-header .guard-btn{background:var(--dw-raised);color:var(--dw-aqua);border-color:var(--dw-line2);border-radius:16px}
+body[data-msos-view="board"] .squad-tabs button.active,body[data-msos-view="board"] .squad-tabs .active{background:var(--dw-aqua);color:#06101C;border-color:var(--dw-aqua)}
+
+/* cards and headings */
+body[data-msos-view="board"] #boardView .page-card,body[data-msos-view="board"] #boardView .msos-board-top,body[data-msos-view="board"] #boardView .msos-board-block,body[data-msos-view="board"] #boardView .session-summary,body[data-msos-view="board"] #boardView section{background:var(--dw-card);border-color:var(--dw-line);color:var(--dw-text);box-shadow:none;border-radius:22px}
+body[data-msos-view="board"] #boardView h1,body[data-msos-view="board"] #boardView h2,body[data-msos-view="board"] #boardView h3,body[data-msos-view="board"] #boardView b,body[data-msos-view="board"] #boardView strong{color:var(--dw-text)}
+body[data-msos-view="board"] #boardView h1,body[data-msos-view="board"] #boardView h2,body[data-msos-view="board"] #boardView h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em}
+body[data-msos-view="board"] #boardView .eyebrow,body[data-msos-view="board"] #boardView small,body[data-msos-view="board"] #boardView .muted,body[data-msos-view="board"] #boardView .msos-version-note{color:var(--dw-quiet)}
+body[data-msos-view="board"] #boardView a{color:var(--dw-aqua)}
+
+/* block header, rounds, set rows */
+body[data-msos-view="board"] #boardView .msos-board-block>header,body[data-msos-view="board"] #boardView .msos-board-block>.block-head,body[data-msos-view="board"] #boardView .block-card>header{background:var(--dw-raised);border-color:var(--dw-line);color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-rounds{border-color:var(--dw-aqua);background:transparent}
+body[data-msos-view="board"] #boardView .msos-round-label{background:rgba(61,214,208,.12);color:var(--dw-aqua);border-color:var(--dw-line)}
+body[data-msos-view="board"] #boardView .msos-work-row,body[data-msos-view="board"] #boardView .board-line{background:var(--dw-card);border-color:var(--dw-line);color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-work-head b,body[data-msos-view="board"] #boardView .msos-work-row>b{color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-board-cue,body[data-msos-view="board"] #boardView .msos-work-row>small{color:var(--dw-quiet)}
+
+/* swimmer columns (modified / group) */
+body[data-msos-view="board"] #boardView .msos-mod-row,body[data-msos-view="board"] #boardView .msos-mod-cell,body[data-msos-view="board"] #boardView .msos-group-cell{background:var(--dw-raised);border-color:var(--dw-line2);color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-mod-target,body[data-msos-view="board"] #boardView .msos-mod-cue,body[data-msos-view="board"] #boardView .msos-mod-reason{color:var(--dw-quiet)}
+body[data-msos-view="board"] #boardView .msos-name{color:var(--dw-text)}
+
+/* event versions */
+body[data-msos-view="board"] #boardView .msos-version-card{background:var(--dw-raised);border:1px solid var(--dw-line2);border-left:4px solid var(--dw-warm);color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-version-card.base{background:var(--dw-card);border-left-color:var(--dw-aqua)}
+body[data-msos-view="board"] #boardView .msos-version-label{color:var(--dw-warm)}
+body[data-msos-view="board"] #boardView .msos-version-card.base .msos-version-label{color:var(--dw-aqua)}
+body[data-msos-view="board"] #boardView .msos-version-work,body[data-msos-view="board"] #boardView .msos-version-cue,body[data-msos-view="board"] #boardView .msos-version-who{color:var(--dw-text)}
+
+/* targets and times */
+body[data-msos-view="board"] #boardView .msos-target-card,body[data-msos-view="board"] #boardView .msos-target-panel,body[data-msos-view="board"] #boardView .msos-target-matrix,body[data-msos-view="board"] #boardView .target-row,body[data-msos-view="board"] #boardView .swimmer-target{background:var(--dw-raised);border-color:var(--dw-line2);color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-target-matrix td,body[data-msos-view="board"] #boardView .msos-target-matrix th{border-color:var(--dw-line);color:var(--dw-text)}
+body[data-msos-view="board"] #boardView .msos-stroke-pill{background:var(--dw-card);color:var(--dw-aqua);border-color:var(--dw-line2)}
+body[data-msos-view="board"] #boardView .msos-total-warning{background:rgba(255,179,122,.12);border-color:var(--dw-warm);color:var(--dw-warm)}
+
+/* buttons: quiet pills, the selected one aqua */
+body[data-msos-view="board"] #boardView button{background:var(--dw-card);color:var(--dw-text);border:1px solid var(--dw-line2)}
+body[data-msos-view="board"] #boardView button.active,body[data-msos-view="board"] #boardView button[aria-pressed="true"],body[data-msos-view="board"] #boardView .msos-board-nav .active{background:var(--dw-aqua);color:#06101C;border-color:var(--dw-aqua)}
+body[data-msos-view="board"] #boardView .msos-times-btn,body[data-msos-view="board"] #boardView .msos-versions-all{background:var(--dw-raised);color:var(--dw-aqua);border-color:var(--dw-line2)}
+
+/* tags (Back-end, Race pace ...) */
+body[data-msos-view="board"] #boardView .re-chips i{background:var(--dw-raised)!important;color:var(--dw-text)!important;border:1px solid var(--dw-line2)}
+body[data-msos-view="board"] #boardView .re-chips{background:transparent;border:0}
+
+/* poolside actions and bottom nav, like the swimmer app's floating bar */
+body[data-msos-view="board"] .sticky-actions{background:#12233A;border:1px solid var(--dw-line);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+body[data-msos-view="board"] .sticky-actions button{background:var(--dw-raised);color:var(--dw-text);border:1px solid var(--dw-line2)}
+body[data-msos-view="board"] .sticky-actions button:first-child{background:var(--dw-aqua);color:#06101C;border-color:var(--dw-aqua)}
+body[data-msos-view="board"] .bottom-nav{background:#12233A;border-top:1px solid var(--dw-line)}
+body[data-msos-view="board"] .bottom-nav button,body[data-msos-view="board"] .bottom-nav a{background:transparent;color:var(--dw-quiet)}
+body[data-msos-view="board"] .bottom-nav .active{background:transparent;color:var(--dw-aqua)}
+body[data-msos-view="board"] .undo-fab,body[data-msos-view="board"] [class*="tv-fab"]{background:var(--dw-raised);color:var(--dw-aqua);border-color:var(--dw-line2)}
+
+/* names and Edit inside swimmer cards stay plain text, not boxed buttons */
+body[data-msos-view="board"] #boardView .msos-mod-person button,body[data-msos-view="board"] #boardView .msos-version-who button,body[data-msos-view="board"] #boardView .msos-mod-edit{background:transparent;border:0;color:var(--dw-text);padding:0 2px}
+body[data-msos-view="board"] #boardView .msos-mod-edit{color:var(--dw-aqua)}
+body[data-msos-view="board"] .tv-pill{background:var(--dw-raised);border:1px solid var(--dw-line2);color:var(--dw-aqua);box-shadow:0 6px 18px rgba(0,0,0,.35)}
