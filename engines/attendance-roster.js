@@ -11,7 +11,9 @@
     const squads=baseSquads(session),explicit=new Set(attendanceRows(session,state).map(x=>x.athlete_id));
     /* 28 Dec 2026: a session for a group (squad "Camp") also has the group's members, in its dates (engines/camp-groups.js) */
     const day=text(session?.identity?.date||session?.date).slice(0,10),inGroup=a=>[...squads].some(sq=>M.groups?.inGroup?.(a,sq,day));
-    return activeAthletes(state).filter(a=>(!todayOnly(a)&&(!squads.size||squads.has(text(a.squad).toLowerCase())))||(squads.size&&inGroup(a))||explicit.has(a.id));
+    const base=activeAthletes(state).filter(a=>(!todayOnly(a)&&(!squads.size||squads.has(text(a.squad).toLowerCase())))||(squads.size&&inGroup(a))||explicit.has(a.id));
+    /* a swimmer the coach has put in the group is on its Roll even if their record is marked inactive (Andy: "Irina Westerink") */
+    const seen=new Set(base.map(a=>a.id));return squads.size?[...base,...(state?.athletes||[]).filter(a=>!seen.has(a.id)&&a.active===false&&inGroup(a))]:base;
   }
   // 19 Oct 2026 (Andy: "adding just for today like a new swimmer, or we're adding them to the role ... Izzy from Ashburton
   // ... on our role permanently, but showing that she's from Ashburton ... other Ashburton kids ... keep track of that").
