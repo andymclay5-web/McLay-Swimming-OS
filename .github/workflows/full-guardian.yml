@@ -149,6 +149,7 @@ jobs:
           node tests/swimmer-finish-auto-boundary-20261224.cjs
           node tests/event-versions-auto-20261224.cjs
           node tests/swimmer-story-20261228.cjs
+          node tests/camp-group-20261228.cjs
           node tests/dosage-cue-classification-20260918.cjs
           node tests/dosage-no-intensity-defaults-to-development-20260921.cjs
           node tests/dosage-race-pace-requires-explicit-pace-20260921.cjs
