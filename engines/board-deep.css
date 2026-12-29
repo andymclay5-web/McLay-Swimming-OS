@@ -5,7 +5,7 @@
    Only while the Board is open (body[data-msos-view="board"]:not([data-board-theme="classic"]), set by engines/navigation.js) -- other views keep their look.
    Colours only: no layout, sizes or markup change, so nothing moves under the coach's thumb. */
 body[data-msos-view="board"]:not([data-board-theme="classic"]){--dw-ground:#0A1626;--dw-card:#0F2033;--dw-raised:#12304A;--dw-line:#1F3A57;--dw-line2:#2A5577;--dw-text:#EAF2F8;--dw-quiet:#9FB3C8;--dw-aqua:#3DD6D0;--dw-warm:#FFB37A;
-  background:var(--dw-ground);color:var(--dw-text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  background:var(--dw-ground);/* text colour is set on the Board and header only, so pop-ups and sheets keep their own */font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 html:has(body[data-msos-view="board"]:not([data-board-theme="classic"])){background:#0A1626}
 body[data-msos-view="board"]:not([data-board-theme="classic"]) #appMain,body[data-msos-view="board"]:not([data-board-theme="classic"]) #boardView{background:transparent;color:var(--dw-text)}
 
@@ -75,3 +75,7 @@ body[data-msos-view="board"]:not([data-board-theme="classic"]) .tv-pill{backgrou
    Times panel kept the light Board's dark-blue text on the dark card. Bright, bigger, and the name loses its box. */
 body[data-msos-view="board"]:not([data-board-theme="classic"]) #boardView .msos-target-card>span{color:var(--dw-text)!important;font-size:.8rem!important;font-weight:700;letter-spacing:.01em;font-variant-numeric:tabular-nums;margin-top:5px}
 body[data-msos-view="board"]:not([data-board-theme="classic"]) #boardView .msos-target-card .msos-name{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--dw-text)!important;padding-left:0}
+/* 30 Dec 2026 (Andy, screenshot of "While you were away": "Can't read this"): pop-ups keep their light cards, but they
+   were picking up the dark Board's white text from the page. Pop-ups and the bottom sheets keep the light look's dark
+   text. */
+body[data-msos-view="board"]:not([data-board-theme="classic"]) #modalHost{color:#123e55;font-family:inherit}
