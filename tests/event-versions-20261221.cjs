@@ -17,12 +17,13 @@ const BASE=process.env.MSOS4_TEST_URL||'http://127.0.0.1:8765/';
     try{const s=M.parser.parse('WARM-UP\n400 easy\nMAIN SET (200-400 FR)\n8 x 100 @1:30\n200 easy',{id:'evv',date:'2026-12-21',dayPart:'PM',squads:['National']});
       const blk=s.blocks.find(x=>x.type==='main_set'),item=blk.items[0],easy=blk.items[1],ath=id=>({id,full_name:id,squad:'National',active:true});
       const out={heading:blk.heading,range:E.EventVersions.setRange(s,item)?.label};
+      /* 29 Dec 2026: versions are off until the coach splits the set */E.EventVersions.setChoice(s,item,'*',true);
       for(const id of Object.keys(ev)){const it=E.Coordinator.prescription(s,item,ath(id),M.state).item;out[id]=`${it.reps}x${it.distance}${it.stroke?` ${it.stroke}`:''} @${it.cycleSeconds}`;}
       out.easy=E.Coordinator.prescription(s,easy,ath('sp'),M.state).item.raw;
       out.doseSprint=Math.round(D.session(s,M.state,{athlete:ath('sp'),delivered:false})?.rawMetres||0);
       E.EventVersions.setChoice(s,item,'sp',false);out.sprintOff=E.Coordinator.prescription(s,item,ath('sp'),M.state).item.raw;
-      {const w=M.parser.parse('MAIN SET (50-1500 FR)\n8 x 100 @1:30',{id:'evw'});const wi=w.blocks[0].items[0],wit=E.Coordinator.prescription(w,wi,ath('d15'),M.state).item;out.d15b=`${wit.reps}x${wit.distance} @${wit.cycleSeconds}`;}
-      {const u=M.parser.parse('PRE SET\n8 x 100 @1:30',{id:'evu'});out.unmarked=E.Coordinator.prescription(u,u.blocks[0].items[0],ath('sp'),M.state).item.raw;const m=M.parser.parse('MAIN SET\n8 x 100 @1:30',{id:'evm'});const mi=E.Coordinator.prescription(m,m.blocks[0].items[0],ath('sp'),M.state).item;out.mainAuto=`${mi.reps}x${mi.distance} @${mi.cycleSeconds}`;}
+      {const w=M.parser.parse('MAIN SET (50-1500 FR)\n8 x 100 @1:30',{id:'evw'});const wi=w.blocks[0].items[0];E.EventVersions.setChoice(w,wi,'*',true);const wit=E.Coordinator.prescription(w,wi,ath('d15'),M.state).item;out.d15b=`${wit.reps}x${wit.distance} @${wit.cycleSeconds}`;}
+      {const u=M.parser.parse('PRE SET\n8 x 100 @1:30',{id:'evu'});out.unmarked=E.Coordinator.prescription(u,u.blocks[0].items[0],ath('sp'),M.state).item.raw;const m=M.parser.parse('MAIN SET\n8 x 100 @1:30',{id:'evm'});E.EventVersions.setChoice(m,m.blocks[0].items[0],'*',true);const mi=E.Coordinator.prescription(m,m.blocks[0].items[0],ath('sp'),M.state).item;out.mainAuto=`${mi.reps}x${mi.distance} @${mi.cycleSeconds}`;}
       return out;}finally{P.rankedEvents=orig;M.state.eventVersionChoices={};}});
   assert.equal(r.heading,'MAIN SET (200-400 FR)');assert.equal(r.range,'200-400 FR');
   assert.equal(r.sp,'8x50 @90','sprint: half the rep on the same send-off');

@@ -6,8 +6,8 @@ const src=fs.readFileSync(__dirname+'/../engines/board.js','utf8'),css=fs.readFi
 assert(/function versionGrid\(session,item,tv\)/.test(src),'versions laid out as a grid of cards');
 assert(/As written/.test(src),'the base set is its own card');
 assert(/\$\{tv\?'':versionsBtn\(session,item\)\}/.test(src),'TV gets no coach buttons');
-assert(/data-msos-versions-all/.test(src)&&/All as written/.test(src)&&/Use versions/.test(src),'one-tap switch back to the main version and on again');
-assert(/V\.setChoice\(session,item,a\.id,btn\.dataset\.on==='1'\)/.test(src),'the switch writes each swimmer through the versions owner');
+assert(/data-msos-versions-all/.test(src)&&/All as written/.test(src)&&/Split…/.test(src),'one-tap back to the set as written; Split… to split it (29 Dec 2026: written set is the default)');
+assert(/V\.setChoice\(session,item,'\*',btn\.dataset\.on==='1'\)/.test(src),'the switch writes through the versions owner');
 assert(/name\(a,pool\)/.test(src.slice(src.indexOf('function versionGrid'))),'unique deck names on the version cards');
 assert(/\.msos-version-grid\.tv\{grid-template-columns:repeat\(auto-fit,minmax\(250px,1fr\)\)/.test(css),'six versions fit across a 1920 TV');
 console.log('EVENT_VERSIONS_BOARD_PASS');

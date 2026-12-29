@@ -56,9 +56,17 @@
     let range=cls(d);/* 21 Dec 2026 (Andy: yes, a 400 freestyler counts as distance) -- 400 IM stays IM */if(d===400&&(stroke!=='IM'||top3.some(x=>Number(x.distance)>=800)))range='distance';
     return{range,im:stroke==='IM'&&d>=200,form:['Backstroke','Breaststroke','Butterfly'].includes(stroke)?stroke:'',distance:d,event:`${d} ${stroke}`,points:Math.round(Number(top.points)||0)};}
   const choices=(state=M.state)=>state.eventVersionChoices||(state.eventVersionChoices={});
-  V.isOn=(session,item,ath,state=M.state)=>!choices(state)?.[session?.id]?.[item?.id]?.off?.[ath?.id];
+  // 29 Dec 2026 (Andy: "I want the split sessions to be secondary and the written set the default, might say today
+  // sprinters will break off and do..."): a set is swum as written until the coach splits it (it.split); then each
+  // eligible swimmer swims their version unless switched back (it.off). Choices saved before this read as not split.
+  V.isOn=(session,item,ath,state=M.state)=>{const it=choices(state)?.[session?.id]?.[item?.id];return !!it?.split&&!it.off?.[ath?.id];};
+  V.setKind=(session,item,kind,on,state=M.state,pool=null)=>{const list=(V.athletesFor?.(session,item,pool)||[]).filter(a=>V.plan(session,item,a,state)?.kind===kind);for(const a of list)V.setChoice(session,item,a.id,on,state,pool);return list.length;};
+  V.isSplit=(session,item,state=M.state)=>!!choices(state)?.[session?.id]?.[item?.id]?.split;
   // only writer of the coach's choices: switch one swimmer's version on or off for one set, or everyone (athleteId '*')
-  V.setChoice=(session,item,athleteId,on,state=M.state)=>{const c=choices(state),s=c[session.id]||(c[session.id]={}),it=s[item.id]||(s[item.id]={off:{}});const ids=athleteId==='*'?(V.athletesFor?.(session,item)||[]).map(a=>a.id):[athleteId];for(const id of ids){if(on)delete it.off[id];else it.off[id]=true;}state.settings&&(state.settings.storageRevision=(Number(state.settings.storageRevision)||0)+1);M.store?.save?.(state);};
+  V.setChoice=(session,item,athleteId,on,state=M.state,pool=null)=>{const c=choices(state),s=c[session.id]||(c[session.id]={}),it=s[item.id]||(s[item.id]={off:{}});it.off=it.off||{};if(athleteId==='*'){it.split=!!on;it.off={};}
+    else if(on&&!it.split){/* one swimmer split off: only them, everyone else stays on the set as written */it.split=true;it.off={};for(const a of V.athletesFor?.(session,item,pool)||[])if(a.id!==athleteId)it.off[a.id]=true;}
+    else if(on)delete it.off[athleteId];else it.off[athleteId]=true;
+    {const el=V.athletesFor?.(session,item,pool)||[];if(it.split&&athleteId!=='*'&&el.length&&el.every(a=>it.off[a.id])){it.split=false;it.off={};}}state.settings&&(state.settings.storageRevision=(Number(state.settings.storageRevision)||0)+1);M.store?.save?.(state);};
   function swimmable(d,dir){const n=Number(d)||0;if(dir<0)return n>=400?200:n>=200?100:n>=100?50:25;if(n<=25)return 50;if(n<=50)return 100;if(n<=75)return 150;if(n<=100)return 200;if(n<=200)return 300;return n;}
   // which version (if any) this swimmer gets for this set
   // the easy, drill and skill work inside a marked block stays as written -- only the work sets get versions (a set that
@@ -98,6 +106,6 @@
     out.raw=`${nreps} x ${nd} ${stroke&&stroke!==item.stroke?`${stroke} `:''}${String(out.raw||'').replace(/^\s*\d+\s*[x×]\s*\d+(?:\.\d+)?\s*/i,'').replace(new RegExp(`^\\s*${d}\\b\\s*`),'')}`.trim();out.text=out.raw;return out;}
   V.apply=apply;
   // swimmers on the Board whose version of this set differs from the base (on or switched off, so the coach can pick)
-  V.athletesFor=(session,item,athletes=null,state=M.state)=>{const list=athletes||(M.ui?.presentAthletes?.()||[]);return list.filter(a=>!!plan(session,item,a,state));};
+  V.athletesFor=(session,item,athletes=null,state=M.state)=>{const list=athletes||(()=>{const p=M.ui?.presentAthletes?.()||[];return p.length?p:(M.ui?.currentAthletes?.()||[]);})();return list.filter(a=>!!plan(session,item,a,state));};
   V.label=k=>LABEL[k]||'Version';
 })(globalThis);

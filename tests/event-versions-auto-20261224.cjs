@@ -9,7 +9,7 @@ const SRC="WARM UP\n400 Choice\n8 x 50 (4 Kick / 4 Drill) 10sR\n4 x 100 IMO 15sr
   await p.goto(BASE);await p.waitForFunction(()=>window.MSOS4?.storageEngine?.ready&&window.MSOSEngines?.EventVersions&&window.MSOS4?.navigationEngine,{timeout:40000});
   await p.evaluate(src=>{const M=window.MSOS4,P=M.performanceEngine;const ev={s1:[{distance:50,stroke:'Freestyle',points:600}],m1:[{distance:200,stroke:'Freestyle',points:600}],d1:[{distance:1500,stroke:'Freestyle',points:600}]};
     const orig=P.rankedEvents;P.rankedEvents=(a,...x)=>ev[a.id]||orig(a,...x);M.state.athletes=[['s1','Sam Sprint'],['m1','Mia Middle'],['d1','Dan Distance']].map(([id,full_name])=>({id,full_name,squad:'National',active:true}));M.state.eventVersionChoices={};
-    const today=new Date(Date.now()+13*36e5).toISOString().slice(0,10);const s=M.parser.parse(src,{id:'evauto',date:today,dayPart:'PM',squads:['National']});M.state.canonicalSessions[s.id]=s;M.state.settings.selectedSessionId=s.id;M.state.settings.view='board';M.ui.renderCurrent();},SRC);
+    const today=new Date(Date.now()+13*36e5).toISOString().slice(0,10);const s=M.parser.parse(src,{id:'evauto',date:today,dayPart:'PM',squads:['National']});M.state.canonicalSessions[s.id]=s;/* 29 Dec 2026: the coach splits the main set */const main=[];for(const b of s.blocks)if(/main/i.test(b.heading||b.title||'')){const w=xs=>{for(const x of xs||[]){if(x?.kind==='group')w(x.items);else main.push(x);}};w(b.items);}window.MSOSEngines.EventVersions.setChoice(s,main.find(x=>/Threshold/i.test(x.raw||x.text||'')),'*',true);M.state.settings.selectedSessionId=s.id;M.state.settings.view='board';M.ui.renderCurrent();},SRC);
   await p.waitForTimeout(1200);
   const r=await p.evaluate(()=>{const M=window.MSOS4,V=window.MSOSEngines.EventVersions,s=M.state.canonicalSessions.evauto;const flat=[];const walk=xs=>{for(const x of xs||[]){if(x?.kind==='group')walk(x.items);else flat.push(x);}};const by={};for(const b of s.blocks){by[b.heading||b.title]=[];walk(b.items);}
     const main=[];for(const b of s.blocks)if(/main/i.test(b.heading||b.title||'')){const w=xs=>{for(const x of xs||[]){if(x?.kind==='group')w(x.items);else main.push(x);}};w(b.items);}
@@ -27,7 +27,7 @@ const SRC="WARM UP\n400 Choice\n8 x 50 (4 Kick / 4 Drill) 10sR\n4 x 100 IMO 15sr
     const s=M.parser.parse("MAIN SET\n4x25 Band fly @ 1:00\n3x50 SINGLE ARM FLY @ 1:30\n8x25 3,3,3 @ 1:00\n100 CHOICE\n6x25 FLY @ 1:00",{id:'ev31',date:'2026-12-31',dayPart:'PM',squads:['National']});
     const items=s.blocks.flatMap(b=>b.items);const auto=items.map(x=>V.setRange(s,x)?.label||'');
     const w=M.parser.parse('MAIN SET (50-100 FR)\n8 x 50 @1:00',{id:'ev50'});const it=w.blocks[0].items[0];const out={};
-    for(const id of ['m1','d1']){const x=E.Coordinator.prescription(w,it,M.state.athletes.find(a=>a.id===id),M.state).item;out[id]={reps:x.reps,d:x.distance,c:x.cycleSeconds,win:x.reps*x.cycleSeconds};}
+    E.EventVersions.setChoice(w,it,'*',true);for(const id of ['m1','d1']){const x=E.Coordinator.prescription(w,it,M.state.athletes.find(a=>a.id===id),M.state).item;out[id]={reps:x.reps,d:x.distance,c:x.cycleSeconds,win:x.reps*x.cycleSeconds};}
     return{auto,out};});
   assert.deepEqual(r2.auto,['','','','',''],'no automatic split on short reps');
   for(const k of ['m1','d1'])assert.ok(r2.out[k].win<=480,`${k} version fits the 8:00 the set takes: ${JSON.stringify(r2.out[k])}`);
