@@ -1756,6 +1756,9 @@ AEROBIC RESET:
    try{
      const registration=await navigator.serviceWorker.register('./sw.js');
      M.pwa.registration=registration;
+     // 30 Dec 2026 (Andy: "no reliance on old shit"): any other MSOS service worker left on this phone from an older
+     // layout (another sw file or a sub-folder) is removed, so nothing old can answer for the app. Same site path only.
+     try{const base=new URL('./',location.href).href;for(const r of await navigator.serviceWorker.getRegistrations()){const sw=(r.active||r.waiting||r.installing)?.scriptURL||'';if(r.scope===registration.scope)continue;if(r.scope.startsWith(base)&&!/\/pilot\//.test(r.scope)&&!/\/sw\.js(\?|$)/.test(sw))await r.unregister();}}catch{}
      return registration;
    }catch(error){
      console.warn('[MSOS PWA] Service worker registration failed',error);
