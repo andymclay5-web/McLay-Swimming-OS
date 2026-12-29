@@ -37,3 +37,10 @@ body[data-msos-view="tv"] .app-header select{background:#fff}
 /* v4 visibility is a security/UX invariant: author CSS must never override hidden. */
 [hidden]{display:none!important}
 .meet-plan{color:#365f70!important}.meet-next{color:#2b6d54!important;font-weight:800}.meet-result{color:#173f59!important;font-weight:900}.meet-entry-state{align-content:start}.meet-entry-state button{white-space:nowrap}
+
+/* 30 Dec 2026 (Andy, screenshot: "That line is cut off at feed......back"): the bottom action bar had six buttons in
+   columns set by two scripts (4 or 5), so on a phone it ran off the right edge. One owner now: one column per button
+   that shows, every button allowed to shrink, labels sized to fit; Capture stays the widest. */
+.sticky-actions{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:auto;gap:5px!important;padding:6px!important}
+.sticky-actions button{min-width:0;padding:0 6px;font-size:clamp(11px,3.3vw,15px)!important;letter-spacing:-.01em;white-space:nowrap}
+

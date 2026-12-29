@@ -179,7 +179,7 @@
     const btn=document.querySelector('[data-sticky-chat]');if(!btn)return;
     btn.hidden=false;btn.title='Coach chat';
     const sticky=document.querySelector('.sticky-actions');
-    if(sticky){const visible=[...sticky.querySelectorAll('button')].filter(b=>!b.hidden).length;sticky.style.gridTemplateColumns=`repeat(${visible},1fr)`;}
+    /* 30 Dec 2026: the bar's columns are set by styles.css alone (one owner), sized to however many buttons show */
     btn.onclick=e=>{e.preventDefault();openPanel();};
     unsubscribe=K.onUpdate((key,msgs)=>{if(panelEl&&!panelEl.hidden){if(key===activeKey)paintMessages();else renderChannelList();}paintBadge();if(key!==AI_KEY)maybePeek(key,msgs);});
     K.connect().then(()=>{paintBadge();if(panelEl&&!panelEl.hidden)renderPanel();}).catch(()=>{});

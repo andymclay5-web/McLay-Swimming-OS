@@ -63,7 +63,7 @@
   }
   function install(){
     const voice=document.querySelector('[data-sticky-voice]');if(!voice)return;voice.hidden=false;voice.textContent='Talk';voice.title='One-shot coaching voice capture';
-    const sticky=document.querySelector('.sticky-actions');if(sticky)sticky.style.gridTemplateColumns='repeat(4,1fr)';
+    const sticky=document.querySelector('.sticky-actions');/* 30 Dec 2026: columns owned by styles.css */
     voice.onclick=e=>{
       e.preventDefault();
       if(V.isCapturing()){V.stopCapture();return;}
