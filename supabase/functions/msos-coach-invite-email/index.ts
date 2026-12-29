@@ -31,7 +31,7 @@ const EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
 const clean = (v: unknown) => String(v ?? "").trim();
 const esc = (s: unknown) => clean(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const APP = "https://andymclay5-web.github.io/McLay-Swimming-OS/";
-const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short", timeZone: "Pacific/Auckland" });
+const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -74,24 +74,41 @@ Deno.serve(async (req: Request) => {
   const camp = groups[0] as any;
   const note = clean(body.note).slice(0, 1500);
   const subject = camp ? `${camp.name} ${day(camp.from)}–${day(camp.to)}: your McLay Swimming OS access` : "Your McLay Swimming OS coach access";
-  const steps: string[] = [
-    `<b>Open the link on your phone</b> and tap <b>Join</b>. It signs you in — no password to remember. The link is just for you and works until ${esc(new Date(inv.expires_at).toLocaleDateString("en-NZ", { day: "numeric", month: "long", timeZone: "Pacific/Auckland" }))}.`,
-    `<b>Add it to your home screen</b> (Chrome menu → Add to Home screen, or Safari Share → Add to Home Screen) so it opens like an app and works at the pool without signal.`,
+  // 29 Dec 2026 (Andy: "this could be adapted as the onboard method for coaches and their swimmers longer term, he might
+  // want a link to a desktop as well and instructions how to use. Coaches are old school computer is one step phones
+  // are another so how to use both"). One email: the join link (it stays the coach's own link on every device once
+  // used -- msos-coach-join), then the phone at the pool and the computer for planning, each in a few plain steps.
+  const until = esc(new Date(inv.expires_at).toLocaleDateString("en-NZ", { day: "numeric", month: "long", timeZone: "Pacific/Auckland" }));
+  const g = camp ? esc(camp.name) : "";
+  const sections: { title: string; intro?: string; steps: string[] }[] = [
+    { title: "1. Join (once)", steps: [
+      `Tap <b>Join McLay Swimming OS</b> above, then <b>Join</b> on the page that opens. That signs you in — there's no password.`,
+      `Use it before ${until}. After that first time the same link is <b>yours to keep</b>: open it on any phone, tablet or computer to sign that one in. Keep this email.`,
+    ] },
+    { title: "2. On your phone — at the pool", intro: "Best for running the session on deck.", steps: [
+      `Open the Join link on your phone, then put MSOS on your home screen: <b>Android/Chrome</b> — menu ⋮ → <b>Add to Home screen</b> (or Install app). <b>iPhone</b> — open the link in <b>Safari</b>, Share □↑ → <b>Add to Home Screen</b>, then open MSOS from that icon; if it asks you to sign in, paste your Join link (iPhone keeps a separate sign-in for the icon).`,
+      `It works at the pool without signal; anything you record saves on the phone and sends when you're back online.`,
+      `<b>Board</b> — today's session, each swimmer's version of the set and their target times. ${camp ? "Use the Camp sessions." : ""}`,
+      `<b>Roll</b> — tick who's there. <b>Times</b> — tap a swimmer to record a swim. <b>Capture</b> — a quick note, voice note or video saved against a swimmer.`,
+      ...(camp ? [`<b>${g} swimmers</b> (on the Board) — add your swimmers here too if you prefer, typing one a line: <code>Jane Smith, 2011, F, 5:12.3, Free</code>.`] : []),
+    ] },
+    { title: "3. On a computer — planning", intro: "Easier for anything with a keyboard or a file.", steps: [
+      `Open this email on the computer and click <b>Join McLay Swimming OS</b> — same link, it signs the computer in. Use <b>Chrome</b> or <b>Edge</b>. Bookmark the page (Ctrl+D, or ⌘+D on a Mac); in Chrome you can also click the install icon at the right of the address bar so it opens in its own window.`,
+      ...(camp ? [`<b>Add your swimmers:</b> on the <b>Board</b> click <b>${g} swimmers</b>. Easiest is a <b>TM Results File</b>: on SwimInfo (swiminfo.co.nz → Results) open a recent meet your swimmers swam, download its "TM Results File" (.zip), choose it here, tick your club and click Add. That brings in names, birth dates and their meet times. Or paste a list, one swimmer a line: <code>Jane Smith, 2011, F, 5:12.3, Free</code> (name, birth year, M/F, T400 time and stroke if you have one).`, `<b>T400s</b> — on the Board, <b>T400 / Times</b>, a box per swimmer.`] : []),
+      `<b>Sessions</b> — pick a session from the date at the top of the Board to read it, edit it, and check what each swimmer will do.`,
+      `<b>Swimmers</b> — each swimmer's page: their times, training load and what you've been working on.`,
+    ] },
   ];
-  if (camp) steps.push(
-    `<b>Add your swimmers:</b> on the <b>Board</b>, tap <b>${esc(camp.name)} swimmers</b>. Either choose a <b>TM Results File</b> (.zip or .hy3 — the "TM Results File" from SwimInfo for a recent meet your swimmers swam), tick your club and tap Add, which brings in names, birth dates and their times; or type them, one swimmer a line:<br><code>Jane Smith, 2011, F, 5:12.3, Free</code><br>(name, birth year, M/F, then their T400 time and stroke if you have one).`,
-    `<b>T400s</b> you don't have yet can go in any time on the Board under <b>T400 / Times</b>.`,
-  );
-  steps.push(`<b>At the pool:</b> the session is on the <b>Board</b> — each swimmer's version of the set and their target times. <b>Roll</b> is who's there, <b>Times</b> records swims, <b>Capture</b> saves a note or video against a swimmer.`);
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;color:#123e55;line-height:1.45">
+  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:580px;color:#123e55;line-height:1.5;font-size:15px">
 <p>Hi ${esc(name)},</p>
-<p>${esc(coach)} has given you coach access to <b>McLay Swimming OS</b>${camp ? ` for <b>${esc(camp.name)}</b>, ${esc(day(camp.from))} – ${esc(day(camp.to))}` : ` for ${esc(squads.join(", ") || "the squads you're helping with")}`}.</p>
+<p>${esc(coach)} has set you up as a coach on <b>McLay Swimming OS</b>${camp ? ` for <b>${g}</b>, ${esc(day(camp.from))} – ${esc(day(camp.to))}` : ` for ${esc(squads.join(", ") || "the squads you're helping with")}`}. It runs on your phone at the pool and on a computer for planning — same sign-in, same sessions.</p>
 ${note ? `<p>${esc(note).replace(/\n/g, "<br>")}</p>` : ""}
-<p style="margin:22px 0"><a href="${esc(link)}" style="background:#3DD6D0;color:#0A1626;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700">Join McLay Swimming OS</a></p>
-<ol style="padding-left:18px">${steps.map((s) => `<li style="margin-bottom:10px">${s}</li>`).join("")}</ol>
-<p style="font-size:13px;color:#4a6b7c">You'll see ${camp ? `the ${esc(camp.name)} sessions and swimmers` : "the squads you've been given"}, nothing else of the club's. ${camp ? `This access is for ${esc(camp.name)} only.` : ""} If the button doesn't work, copy this into your phone's browser:<br>${esc(link)}</p>
+<p style="margin:22px 0"><a href="${esc(link)}" style="background:#3DD6D0;color:#0A1626;padding:13px 22px;border-radius:999px;text-decoration:none;font-weight:700">Join McLay Swimming OS</a></p>
+${sections.map((sec) => `<h3 style="margin:22px 0 4px;font-size:16px">${sec.title}</h3>${sec.intro ? `<p style="margin:0 0 6px;color:#4a6b7c">${sec.intro}</p>` : ""}<ul style="padding-left:18px;margin:0">${sec.steps.map((x) => `<li style="margin-bottom:8px">${x}</li>`).join("")}</ul>`).join("")}
+<p style="font-size:13px;color:#4a6b7c;margin-top:22px">You'll see ${camp ? `the ${g} sessions and swimmers` : "the squads you've been given"} and nothing else of the club's. If the button doesn't work, copy this link into the browser:<br>${esc(link)}</p>
 <p>Any questions, just reply to this email.</p></div>`;
-  const text = `Hi ${name},\n\n${coach} has given you coach access to McLay Swimming OS${camp ? ` for ${camp.name}, ${day(camp.from)} – ${day(camp.to)}` : ""}.\n${note ? `\n${note}\n` : ""}\nOpen this on your phone and tap Join:\n${link}\n\n${steps.map((s, i) => `${i + 1}. ${s.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "")}`).join("\n\n")}\n\nAny questions, just reply to this email.`;
+  const plain = (x: string) => x.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const text = `Hi ${name},\n\n${coach} has set you up as a coach on McLay Swimming OS${camp ? ` for ${camp.name}, ${day(camp.from)} – ${day(camp.to)}` : ""}. It runs on your phone at the pool and on a computer for planning.\n${note ? `\n${note}\n` : ""}\nYour join link (keep it — it works on every device):\n${link}\n\n${sections.map((sec) => `${sec.title}\n${sec.steps.map((x) => `- ${plain(x)}`).join("\n")}`).join("\n\n")}\n\nAny questions, just reply to this email.`;
   const replyTo = EMAIL.test(clean(user?.email)) ? clean(user.email) : undefined;
   try {
     if (VIA === "gmail") {
