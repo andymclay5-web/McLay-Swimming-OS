@@ -39,5 +39,15 @@
   if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(P.controllerChanged)return;P.controllerChanged=true;P.notify(P.remoteBuild||M.BUILD||'new')});
   // Registration has one owner in app.js. This module only observes update state and never forces a reload
   // on its own -- P.apply() only ever runs from the coach's own tap on the toast (armReloadTap above).
+  // 30 Dec 2026 (Andy: "When I open the app, it lands on the old board with the old colours, and then I have to actually
+  // refresh the screen"). Opening MSOS from the phone's recent apps resumes the page that is still in memory -- with the
+  // build it was started on -- so a release only showed after a manual refresh. When the app comes back after being away
+  // at least RESUME_AWAY_MS, it checks for a newer build and, only if nothing is being typed or open on screen, saves and
+  // reloads straight away so the coach opens on the current build. Never while the app is in use: a background check
+  // still only shows the toast (above), and a short switch away (a phone call, the camera) never reloads.
+  P.RESUME_AWAY_MS=10*60*1000;let hiddenAt=0;
+  P.safeToReload=()=>{try{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;if(a?.isContentEditable)return false;if(document.querySelector('#modalHost .modal-backdrop, #modalHost .modal'))return false;}catch{}return true;};
+  P.onResume=async(awayMs)=>{if(!(awayMs>=P.RESUME_AWAY_MS))return false;const current=await P.check();if(current!==false||!P.stale)return false;if(!P.safeToReload())return false;try{M.store?.save?.(M.state)}catch{}P.reloadedOnResume=true;location.reload();return true;};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}if(hiddenAt){const away=Date.now()-hiddenAt;hiddenAt=0;P.onResume(away);}});
   const boot=()=>setTimeout(P.check,450);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })(globalThis);

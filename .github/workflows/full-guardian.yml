@@ -152,6 +152,7 @@ jobs:
           node tests/camp-group-20261228.cjs
           node tests/versions-default-off-20261229.cjs
           node tests/camp-intake-20261229.cjs
+          node tests/pwa-resume-update-20261230.cjs
           node tests/dosage-cue-classification-20260918.cjs
           node tests/dosage-no-intensity-defaults-to-development-20260921.cjs
           node tests/dosage-race-pace-requires-explicit-pace-20260921.cjs
