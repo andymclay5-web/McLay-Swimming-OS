@@ -155,6 +155,7 @@ jobs:
           node tests/pwa-resume-update-20261230.cjs
           node tests/sw-no-old-cache-20261230.cjs
           node tests/board-dark-popups-20261230.cjs
+          node tests/remote-session-details-20261230.cjs
           node tests/dosage-cue-classification-20260918.cjs
           node tests/dosage-no-intensity-defaults-to-development-20260921.cjs
           node tests/dosage-race-pace-requires-explicit-pace-20260921.cjs
