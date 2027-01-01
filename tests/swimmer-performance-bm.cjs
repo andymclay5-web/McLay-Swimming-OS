@@ -54,7 +54,8 @@ const context={
   document:{readyState:'complete',querySelector:()=>null,addEventListener:()=>{}},
   requestAnimationFrame:fn=>fn(),
   addEventListener:()=>{},
-  Date,
+  // 1 Jan 2027: a fixed clock in the new year -- the calendar-year version went blank here (and this test read the real date)
+  Date:class extends Date{constructor(...a){super(...(a.length?a:['2027-01-01T00:00:00Z']));}static now(){return Date.parse('2027-01-01T00:00:00Z');}},
 };
 context.globalThis=context;
 vm.createContext(context);

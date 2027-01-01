@@ -33,28 +33,31 @@ const state={captures:[{id:'c1',athlete_id:'a1',audience:'coach',created_at:'202
   trainingTestTypes:[{id:'t1',name:'Timed 400 Freestyle'}],
   trainingTestResults:[{athlete_id:'a1',test_type_id:'t1',result_seconds:330.5,result_date:'2026-11-10'},{athlete_id:'a1',test_type_id:'t1',result_seconds:326.2,result_date:'2026-12-02'}]};
 const M={state,swimmerTrainingBG:{viewFor:()=>({records})},dosageEngine:{groupOf:z=>({Regeneration:'Aerobic Capacity',Development:'Aerobic Capacity',Overload:'Aerobic Power',Threshold:'Aerobic Power',Clearance:'Aerobic Power'})[z]||''},
-  raceElements:{recentRaces:()=>[{date:'2026-12-05',distance:200,stroke:'Breaststroke',course:'LCM',seconds:201.92,meet:'Jasi Christmas Cracker',change:-1.2},{date:'2026-12-06',distance:50,stroke:'Backstroke',course:'LCM',seconds:39.45,meet:'Jasi Christmas Cracker',change:0.3}],
-    meetRace:c=>{try{const m=JSON.parse(c.capture_note);return m.kind==='meet_race'?{title:'200 Breaststroke race · Jasi Christmas Cracker',note:'3:21.92 · splits 48.83 / 57.37 · Work on: Keep eyes down'}:null}catch{return null}}},
+  raceElements:{recentRaces:()=>[{date:'2026-12-05',distance:200,stroke:'Breaststroke',course:'LCM',seconds:201.92,meet:'Jasi Christmas Cracker',change:-1.2},{date:'2026-12-06',distance:50,stroke:'Backstroke',course:'LCM',seconds:39.45,meet:'Jasi Christmas Cracker',change:0.3}]},
   raceElementsUI:{workingOnText:()=>({lines:[{head:'Breaststroke — head position',body:'Keep eyes down'}]}),portalWorkingOn:()=>({lines:[]})}};
 const ctx={MSOS4:M,Date,Math,JSON,Map,Set,String,Number,Array,Object,RegExp};ctx.globalThis=ctx;vm.createContext(ctx);
+// 1 Jan 2027: race notes come from the real owner (one record per race), not a stub
+{const recentRaces=M.raceElements.recentRaces;vm.runInContext(fs.readFileSync(path.join(__dirname,'..','engines','race-elements.js'),'utf8'),ctx);M.raceElements.recentRaces=recentRaces;}
 vm.runInContext(fs.readFileSync(path.join(__dirname,'..','engines','swimmer-report.js'),'utf8'),ctx);
 const R=M.swimmerReport;
 const wk=R.build(ath,{kind:'week',today,state});
 assert.equal(wk.start,'2026-11-30');assert.equal(wk.end,'2026-12-06');assert.equal(wk.label,'Week of 30 Nov');
 assert.equal(wk.training.sessions,2);assert.equal(wk.training.missed,1);assert.equal(wk.training.metres,7500);
-assert.equal(JSON.stringify(wk.previous),JSON.stringify({sessions:1,metres:3000}));
+assert.equal(JSON.stringify(wk.previous),JSON.stringify({sessions:1,metres:3000,squadRan:0}));
 assert.equal(JSON.stringify(wk.training.rushton.map(x=>[x.group,x.pct])),JSON.stringify([['Aerobic Capacity',71],['Aerobic Power',23],['Anaerobic Power',6]]));
 assert.equal(wk.racing.races.length,2);assert.equal(wk.racing.races.filter(x=>x.best).length,1);
 assert.equal(wk.tests.length,1);assert.equal(wk.tests[0].name,'T400 Freestyle');assert.equal(wk.tests[0].change.toFixed(1),'-4.3');
-assert.equal(wk.story[0],'Elsie trained 2 times last week and swam 7.5 km.');
-assert.match(wk.story[1],/^Most of it was aerobic base .* \(71% of the labelled work\)\.$/);
-assert.equal(wk.story[2],"That's 4.5 km more than the week before.");
-assert.match(wk.story[3],/^Raced 2 times at Jasi Christmas Cracker, with 1 new best time \(200 Breaststroke 3:21\.92\)\.$/);
+/* 1 Jan 2027: new best times lead the report */
+assert.equal(wk.story[1],'Elsie trained 2 times last week and swam 7.5 km.');
+assert.match(wk.story[2],/^Most of it was aerobic base .* \(71% of the labelled work\)\.$/);
+assert.equal(wk.story[3],"That's 4.5 km more than the week before.");
+assert.match(wk.story[0],/^Raced 2 times at Jasi Christmas Cracker, with 1 new best time \(200 Breaststroke 3:21\.92\)\.$/);
 assert.equal(wk.story[4],'Test sets: T400 Freestyle 5:26.20, 4.3s faster than before.');
 assert.match(wk.racing.notes[0].note,/Work on: Keep eyes down/,'coach copy keeps the work-on');
 const sw=R.forSwimmer(ath,state,{today});/* 14 Dec 2026: fixed date -- it read the real date and failed once the week rolled past 6 Dec */
 assert.doesNotMatch(sw.week.racing.notes[0].note,/Work on/,'swimmer copy: an unshared coach note shows only the measured race');
-assert.equal(sw.week.racing.notes[0].note,'3:21.92 · splits 48.83 / 57.37');
+/* 1 Jan 2027: splits that stop short of the finish say how far they go */
+assert.equal(sw.week.racing.notes[0].note,'3:21.92 · first 100m 1:46.20 · splits 48.83 / 57.37');
 const mo=R.build(ath,{kind:'month',today,state});
 assert.equal(mo.label,'November 2026');assert.equal(mo.training.sessions,1);assert.equal(mo.training.metres,3000);
 const empty=R.build(ath,{kind:'week',today:'2027-03-01',state});

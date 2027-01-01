@@ -64,7 +64,17 @@
     const half=n&&rows.length===n&&n%2===0?[rows.slice(0,n/2).reduce((a,r)=>a+r.split,0),rows.slice(n/2).reduce((a,r)=>a+r.split,0)].map(r2):null;
     if(n&&rows.length&&rows.length!==n)notes.push(`${rows.length} of ${n} 50s heard — the rest weren't said clearly enough to place`);
     for(const t of totals)if(Math.abs(t.check)>=0.02&&Math.abs(t.check)<=1.5)notes.push(`Splits add to ${clock(t.t-t.check)} at the ${t.at}; you said ${clock(t.t)}`);
-    return withModel({build:BUILD,distance:D,rows,final,halves:half,feedback:feedback(text),checks:notes},{stroke,sex})}
+    return withModel(settle({build:BUILD,distance:D,rows,final,halves:half,feedback:feedback(text),checks:notes}),{stroke,sex})}
+  // 1 Jan 2027 (Seth's 400: "First 50 looked a bit quick at 1:14.35"): when the first time said is the 100 split, every 50
+  // after it was labelled 50 m early and the race had no finish. One 50 short, with a first time of roughly two 50s, means the
+  // first time is the first 100: the rows move to where they were swum. Nothing said is changed. Saved reports are settled
+  // the same way when shown.
+  function settle(rep){const D=Number(rep?.distance)||0,n=D/50,rows=rep?.rows||[];if(!(n>=3)||rows.length!==n-1||Number(rows[0]?.at)!==50)return rep;
+    const rest=rows.slice(1).map(r=>Number(r.split)).sort((a,b)=>a-b),mid=rest[Math.floor(rest.length/2)];if(!(mid>0)||rows[0].split<1.5*mid||rows[0].split>2.1*mid)return rep;
+    const moved=rows.map((r,i)=>({...r,at:Number(r.at)+50,...(i?{}:{covers:100})}));
+    return{...rep,rows:moved,final:moved[moved.length-1].total,checks:(rep.checks||[]).filter(c=>!/50s heard/.test(c)),firstIs100:true}}
+  // the transcriber also writes 1:09.73 as "109 73" and 32.57 as "32 57"; used on written race summaries only
+  const tidyTimes=v=>String(v??'').replace(/\b(\d)([0-5]\d) (\d{2})\b(?!\s*(?:m\b|met))/g,'$1:$2.$3').replace(/\b([2-4]\d|5[1-9]) (\d{2})\b(?!\s*(?:m\b|met|free|back|breast|fly|im\b))/gi,'$1.$2');
   // 13 Dec 2026 (Andy: "It talks about back half fading in IM events but that's not relevant, we need to look at race modelling
   // which we have on board"): a complete race is read against the race model (race-pace.js modelRead, John Pike) -- an IM
   // leg by leg. Reports saved before this get it when shown, from the race's stroke.
@@ -102,5 +112,5 @@
   // every number in a written summary has to be one the race actually has
   function numbersOk(sum,input){const hay=JSON.stringify(input).replace(/\s+/g,' ');const nums=[sum.summary,sum.pacing,...(sum.technique||[]),...(sum.focus||[])].join(' ').match(/\d+(?::\d{2})?(?:\.\d+)?/g)||[];
     return nums.every(n=>hay.includes(n)||hay.includes(String(seconds(n)??'x'))||(/^\d{2,4}$/.test(n)&&Number(n)%25===0)||Number(n)<=10)}
-  M.raceReport={build:BUILD,make:build,html,clock,seconds,events,collapseLoops,plain,numbersOk,withModel};
+  M.raceReport={build:BUILD,make:build,settle,tidyTimes,html,clock,seconds,events,collapseLoops,plain,numbersOk,withModel};
 })(typeof window!=='undefined'?window:globalThis);

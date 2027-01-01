@@ -156,6 +156,10 @@ function safeRaces(a){const plainRate=v=>{const t=text(v),n=(t.match(/\d{2}(?:\.
   /* one card per race: several recordings of the same heat show once, the one with the most in it; an empty one isn't shown */
   {const score=n=>(n.summary?4:0)+n.focus.length+n.seen.length+(n.official?3:0)+(n.splits.length?1:0)+(n.seconds?1:0),by=new Map();for(const n of out.notes){if(!score(n))continue;const k=[n.event,n.meet,n.heat||n.date,n.lane||''].join('|'),p=by.get(k);if(!p)by.set(k,n);else{const[x,y]=score(n)>score(p)?[n,p]:[p,n];if(!x.splits.length)x.splits=y.splits;if(!x.seconds){x.seconds=y.seconds;x.official=y.official;}if(!x.rate)x.rate=y.rate;by.set(k,x);}}out.notes=[...by.values()];}
   out.notes=out.notes.slice(0,12);
+  /* 1 Jan 2027: times and splits come from the one record of that race (raceElements.raceRecords) -- the official time, and the
+     fullest recording's splits. Written pacing that described a shorter or mislabelled set of splits is left out. */
+  try{const recs=R.raceRecords?.(a,{state:M.state})||[];for(const n of out.notes){const r=recs.find(x=>x.ids.includes(n.id));if(!r)continue;
+    if(r.official){n.seconds=r.official;n.official=true;n.date=r.date;}if(r.rows.length>1){if(r.splitsFrom!==n.id||r.rows[0].covers>50)n.pacing='';n.splits=R.raceSplits(r).rows.map(x=>({at:x.at,split:x.split,calc:x.calc}));}n.summary=text(M.raceReport?.tidyTimes?.(n.summary)??n.summary);n.pacing=text(M.raceReport?.tidyTimes?.(n.pacing)??n.pacing);}}catch{}
   /* 9 Dec 2026: which training served each goal lately */try{out.goalLinks=M.goalLinks?.forSwimmer?.(a,M.state)||null;}catch{}/* 7 Dec 2026: the swimmer's latest meet report, there as soon as results arrive (the payload republishes when results change) */try{out.meetReport=M.meetReport?.forSwimmer?.(a,M.state)||null;}catch{out.meetReport=null;}
   try{out.results=(R.recentRaces?.(a,{weeks:26,state:M.state})||[]).slice(0,20).map(r=>({event:`${r.distance} ${r.stroke}`,course:r.course||'',seconds:Number(r.seconds),meet:text(r.meet),date:r.date||'',best:r.change!=null&&r.change<0,change:r.change}));}catch{}
   return out;}

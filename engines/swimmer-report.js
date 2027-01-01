@@ -18,7 +18,7 @@
    with the period before it. A part-week is never assessed. */
 (function(g){
   const M=g.MSOS4;if(!M)return;
-  const X=M.swimmerReport={version:'v4-swimmer-report-20261211-range'};
+  const X=M.swimmerReport={version:'v4-swimmer-report-20270101-coach-read'};
   const TZ='Pacific/Auckland';
   const text=v=>String(v??'').replace(/\s+/g,' ').trim();
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,8 +42,8 @@
   // Andy's own definitions quoted in engines/dosage.js) ----
   const GROUP_FALLBACK={'Race pace':'Anaerobic Power','Lactate tolerance':'Anaerobic Power','Lactate production':'Anaerobic Power','Speed / Max':'Anaerobic Capacity','Resisted speed':'Anaerobic Capacity','Assisted speed':'Anaerobic Capacity','Skill / Technical':'Technique'};
   const groupOf=zone=>{let gName='';try{gName=M.dosageEngine?.groupOf?.(zone)||'';}catch{}return gName||GROUP_FALLBACK[zone]||'';};
-  const GROUP_ORDER=['Aerobic Capacity','Aerobic Power','Anaerobic Power','Anaerobic Capacity','Technique'];
-  const GROUP_PLAIN={'Aerobic Capacity':'aerobic base (easy and steady swimming)','Aerobic Power':'aerobic power (hard, sustained swimming)','Anaerobic Power':'race-pace work','Anaerobic Capacity':'top-end speed','Technique':'skills and technique'};
+  const GROUP_ORDER=['Aerobic Capacity','Aerobic Power','Anaerobic Power','Anaerobic Capacity','Skills','Technique'];/* 1 Jan 2027: the dosage owner calls it Skills, so drill metres were counted in the total and never shown */
+  const GROUP_PLAIN={'Aerobic Capacity':'aerobic base (easy and steady swimming)','Aerobic Power':'aerobic power (hard, sustained swimming)','Anaerobic Power':'race-pace work','Anaerobic Capacity':'top-end speed','Skills':'skills and technique','Technique':'skills and technique'};
 
   function records(a){try{return M.swimmerTrainingBG?.viewFor?.(a)?.records||[];}catch{return[];}}
   const inRange=(d,p)=>d&&d>=p.start&&d<=p.end;
@@ -64,7 +64,10 @@
     const partsFor=k=>(detail.find(d=>d.group===k||(k==='Technique'&&d.group==='Skills'))?.parts)||[];
     const strokes=new Map();for(const r of done)for(const [s,m] of Object.entries(r.strokes||{})){const v=Number(m)||0;if(v>0&&s&&s!=='Unclassified')strokes.set(s,(strokes.get(s)||0)+v);}
     const strokeTotal=[...strokes.values()].reduce((t,v)=>t+v,0);
-    return{sessions:done.length,missed:missed.length,unknown:mine.length-done.length-missed.length,metres,
+    // 1 Jan 2027: how many sessions the swimmer's own squad ran (Roll taken), so a quiet week reads as a quiet week
+    const mySquads=text(a.squad).toLowerCase().split(/[,/]+/).map(x=>x.trim()).filter(Boolean),rolled=new Set((M.state?.attendance||[]).map(r=>r.session_id||r.sessionId));
+    const squadRan=Object.values(M.state?.canonicalSessions||{}).filter(s=>rolled.has(s?.id)&&inRange(String(s?.identity?.date||'').slice(0,10),p)&&(s.identity?.squads||[]).some(q=>mySquads.includes(text(q).toLowerCase()))).length;
+    return{squadRan,sessions:done.length,missed:missed.length,unknown:mine.length-done.length-missed.length,metres,
       list:done.map(r=>({date:String(r.date||'').slice(0,10),title:text(r.title),metres:Number(r.deliveredMetres)||0,endedEarly:!!r.endedEarly})).sort((x,y)=>x.date.localeCompare(y.date)),
       rushton:GROUP_ORDER.filter(k=>groups.get(k)>0).map(k=>({group:k,metres:groups.get(k),pct:Math.round(100*groups.get(k)/(labelled||1)),parts:partsFor(k)})),
       labelledMetres:labelled,dryland,
@@ -74,17 +77,13 @@
 
   const evName=r=>`${r.distance} ${r.stroke}`;
   function racesFor(a,p,state,{swimmer=false}={}){
-    const R=M.raceElements;let rows=[];try{rows=R?.recentRaces?.(a,{weeks:70,state})||[];}catch{}
-    const races=rows.filter(r=>inRange(r.date,p)).map(r=>({event:evName(r),course:r.course,time:clock(r.seconds),seconds:r.seconds,meet:text(r.meet),date:r.date,best:r.change!=null&&r.change<0,change:r.change}));
+    const R=M.raceElements;let rows=[];try{rows=R?.recentRaces?.(a,{weeks:70,state,every:true})||[];}catch{}
+    const races=rows.filter(r=>inRange(r.date,p)).map(r=>({event:evName(r),course:r.course,time:clock(r.seconds),seconds:r.seconds,meet:text(r.meet),date:r.date,round:/heat|final/i.test(text(r.round))?text(r.round):'',best:r.change!=null&&r.change<0,change:r.change,first:r.change==null&&!r.lastSwum}));
     const notes=[];
-    for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);if(!who.includes(a.id))continue;
-      let cc=c;if(swimmer){let m=null;try{m=R?.meetMeta?.(c)}catch{}const sw=m?.race_summary?.swimmer;if(sw)cc={...c,meet_race:{...m,race_summary:{...m.race_summary,...sw}}};}/* 7 Dec 2026: the swimmer's positive wording */
-      const race=R?.meetRace?.(cc);if(!race)continue;const d=String(c.created_at||'').slice(0,10);if(!inRange(d,p))continue;
-      const shared=['shared','swimmer'].includes(String(c.audience||''));
-      // Measured (time, splits, stroke rate) always; the coach's "work on" only when the coach shared the note.
-      const note=swimmer&&!shared?race.note.replace(/\s·\sWork on:.*$/,''):race.note;
-      notes.push({title:race.title,note,date:d,coachView:!swimmer||shared});}
-    return{races:races.sort((x,y)=>x.date.localeCompare(y.date)),notes:notes.sort((x,y)=>x.date.localeCompare(y.date))};}
+    // 1 Jan 2027: one note per race (raceElements.raceRecords); the swimmer's copy uses the positive wording, and the coach's
+    // "work on" only when the coach shared the note. A race with nothing recorded about it isn't listed.
+    for(const r of R?.raceRecords?.(a,{from:p.start,to:p.end,state})||[]){const note=R.raceNote(r,{swimmer});if(note)notes.push({title:R.raceTitle(r),note,date:r.date,coachView:!swimmer||r.shared});}
+    return{races:races.sort((x,y)=>x.date.localeCompare(y.date)||x.event.localeCompare(y.event)||y.round.localeCompare(x.round)),notes:notes.sort((x,y)=>x.date.localeCompare(y.date))};}
 
   function testsFor(a,p,state){
     const types=new Map((state?.trainingTestTypes||[]).map(t=>[t.id,t]));const all=(state?.trainingTestResults||[]).filter(r=>r.athlete_id===a.id&&Number(r.result_seconds)>0);
@@ -94,6 +93,7 @@
 
   function focusFor(a,state,{swimmer=false}={}){try{
     if(swimmer){const w=M.raceElementsUI?.portalWorkingOn?.(a);return(w?.lines||[]).slice(0,3).map(l=>({head:text(l.head),body:text(l.body)}));}
+    /* the coach reads the same clean cues the swimmer does (swimmer-cues.js); the older card only when there are none */const cues=M.swimmerCues?.cardLines?.(a,{limit:3})||[];if(cues.length)return cues.slice(0,3).map(l=>({head:text(l.head),body:text([l.body,l.from&&`(${l.from})`].filter(Boolean).join(' '))}));
     const w=M.raceElementsUI?.workingOnText?.(a,{state});return(w?.lines||[]).slice(0,3).map(l=>({head:text(l.head),body:text(l.body)}));}catch{return[];}}
 
   // ---- the plain-language summary: rules over the numbers above, nothing invented ----
@@ -102,11 +102,11 @@
     if(!t.sessions)lines.push(`No sessions are recorded for ${first} ${when}.`);
     else{lines.push(`${first} trained ${plural(t.sessions,'time')} ${when} and swam ${km(t.metres)}.`);
       const top=t.rushton[0];if(top&&t.labelledMetres>=t.metres*0.5)lines.push(`Most of it was ${GROUP_PLAIN[top.group]||top.group.toLowerCase()} (${top.pct}% of the labelled work).`);
-      const p=rep.previous;if(p&&p.sessions){const d=t.metres-p.metres;if(Math.abs(d)>=500)lines.push(`That's ${km(Math.abs(d))} ${d>0?'more':'less'} than the ${rep.kind==='month'?'month':rep.kind==='range'?'same length of time':'week'} before.`);}}
-    const r=rep.racing;if(r.races.length){const meets=[...new Set(r.races.map(x=>x.meet).filter(Boolean))];const bests=r.races.filter(x=>x.best);
-      lines.push(`Raced ${plural(r.races.length,'time')}${meets.length?` at ${meets.join(' and ')}`:''}${bests.length?`, with ${plural(bests.length,'new best time')} (${bests.map(x=>`${x.event} ${x.time}`).join(', ')})`:''}.`);}
-    const better=rep.tests.filter(x=>x.change!=null&&x.change<0);if(better.length)lines.push(`Test sets: ${better.map(x=>`${x.name} ${x.time}, ${Math.abs(x.change).toFixed(1)}s faster than before`).join('; ')}.`);
-    return lines;}
+      const p=rep.previous;if(p&&p.sessions){const d=t.metres-p.metres;if(Math.abs(d)>=500)lines.push(`That's ${km(Math.abs(d))} ${d>0?'more':'less'} than the ${rep.kind==='month'?'month':rep.kind==='range'?'same length of time':'week'} before${d<0&&t.squadRan&&p.squadRan>t.squadRan?`; the squad ran ${plural(t.squadRan,'session')}, down from ${p.squadRan}`:''}.`);}}
+    const r=rep.racing;let raced='';if(r.races.length){const meets=[...new Set(r.races.map(x=>x.meet).filter(Boolean))];const bests=r.races.filter(x=>x.best);
+      raced=(`Raced ${plural(r.races.length,'time')}${meets.length?` at ${meets.join(' and ')}`:''}${bests.length?`, with ${plural(bests.length,'new best time')} (${bests.map(x=>`${x.event} ${x.time}`).join(', ')})`:''}.`);}
+    const better=rep.tests.filter(x=>x.change!=null&&x.change<0);if(better.length){if(raced&&!r.races.some(x=>x.best)){lines.push(raced);raced='';}lines.push(`Test sets: ${better.map(x=>`${x.name} ${x.time}, ${Math.abs(x.change).toFixed(1)}s faster than before`).join('; ')}.`);}
+    if(raced)lines.splice(r.races.some(x=>x.best)?0:lines.length,0,raced);/* best times lead */return lines;}
 
   // 11 Dec 2026 (Andy: "a monthly report or a season report ... all of his races and all of his trainings and what we've
   // been working on"): any date range (kind 'range', {start,end,label}), compared with the same length just before it.
@@ -114,7 +114,7 @@
     let period,prevPeriod;if(range&&range.start&&range.end){kind='range';const len=Math.round((Date.parse(`${range.end}T12:00:00Z`)-Date.parse(`${range.start}T12:00:00Z`))/864e5)+1;period={kind,start:range.start,end:range.end,label:range.label||`${dayLabel(range.start)} – ${dayLabel(range.end)}`};prevPeriod={kind,start:addDay(range.start,-len),end:addDay(range.start,-1)};}
     else{period=X.period(kind,{offset,today});prevPeriod=X.period(kind,{offset:offset+1,today});}recs=recs||records(a);
     const training=trainingFor(a,period,recs),prev=trainingFor(a,prevPeriod,recs);
-    const rep={kind,label:period.label,start:period.start,end:period.end,training,previous:{sessions:prev.sessions,metres:prev.metres},
+    const rep={kind,label:period.label,start:period.start,end:period.end,training,previous:{sessions:prev.sessions,metres:prev.metres,squadRan:prev.squadRan},
       racing:racesFor(a,period,state,{swimmer}),tests:testsFor(a,period,state),focus:focusFor(a,state,{swimmer}),builtAt:new Date().toISOString(),version:X.version};
     rep.story=story(a,rep);return rep;};
 
@@ -129,17 +129,26 @@
     return`<section class="srp" data-srp="${esc(rep.kind)}"><div class="srp-head"><b>${esc(rep.kind==='month'?'Monthly report':'Weekly report')}</b><small>${esc(rep.label)} · ${esc(dayLabel(rep.start))}–${esc(dayLabel(rep.end))}</small></div>
       ${rep.story.map(l=>`<p>${esc(l)}</p>`).join('')}
       ${t.sessions?`<div class="srp-kpis"><span><b>${t.sessions}</b>sessions</span><span><b>${num(t.metres)}m</b>swum</span>${rep.previous.sessions?`<span><b>${num(rep.previous.metres)}m</b>${rep.kind==='month'?'month':'week'} before</span>`:''}</div>`:''}
-      ${t.rushton.length?`<h5>Energy systems <small>Rushton · measured from the sets swum</small></h5>${t.rushton.map(x=>`<div class="srp-row"><span>${esc(x.group)}</span>${bar(x.pct)}<em>${x.pct}%</em></div>${partsHtml(x)}`).join('')}`:''}
+      ${rep.racing.races.length?`<h5>Races <small>against the best before each swim</small></h5>${rep.racing.races.map(x=>`<div class="srp-row"><span>${esc(x.event)} <small>${esc([x.round,x.course].filter(Boolean).join(' · '))}</small></span><b>${esc(x.time)}</b>${x.best?'<em class="srp-pb">PB</em>':x.change>0?`<em>+${x.change.toFixed(2)}</em>`:x.first?`<em>first ${esc(x.course||'')}</em>`:'<em></em>'}</div>`).join('')}`:''}
+      ${rep.racing.notes.length?`<h5>${coach?'Your race notes':'Race notes'}</h5>${rep.racing.notes.map(x=>`<p><b>${esc(x.title)}</b><br><span class="srp-quiet">${esc(x.note)}</span></p>`).join('')}`:''}
+      ${t.rushton.length?`<h5>Energy systems <small>Rushton · share of the metres swum</small></h5>${t.rushton.map(x=>`<div class="srp-row"><span>${esc(x.group)}</span>${bar(x.pct)}<em>${x.pct}%</em></div>`).join('')}<details class="srp-more"><summary>Zones in detail</summary>${t.rushton.map(x=>`<b>${esc(x.group)}</b>${partsHtml(x)}`).join('')}</details>`:''}
       ${t.dryland||t.drylandLogged?`<h5>Dryland</h5>${t.dryland?`<p class="srp-quiet">In sessions: ${esc(t.dryland)}</p>`:''}${t.drylandLogged?`<p class="srp-quiet">Logged by the swimmer: ${esc(t.drylandLogged)}</p>`:''}`:''}
       ${t.strokes.length?`<h5>Strokes</h5><p class="srp-quiet">${t.strokes.map(x=>`${esc(x.stroke)} ${x.pct}%`).join(' · ')}</p>`:''}
-      ${rep.racing.races.length?`<h5>Races <small>measured</small></h5>${rep.racing.races.map(x=>`<div class="srp-row"><span>${esc(x.event)} <small>${esc(x.course||'')}</small></span><b>${esc(x.time)}</b>${x.best?'<em class="srp-pb">PB</em>':''}</div>`).join('')}`:''}
-      ${rep.racing.notes.length?`<h5>From the meet <small>${coach?'your notes':'coach notes'}</small></h5>${rep.racing.notes.map(x=>`<p><b>${esc(x.title)}</b><br><span class="srp-quiet">${esc(x.note)}</span></p>`).join('')}`:''}
       ${rep.tests.length?`<h5>Test sets <small>measured</small></h5>${rep.tests.map(x=>`<div class="srp-row"><span>${esc(x.name)}</span><b>${esc(x.time)}</b>${x.change!=null?`<em>${x.change<0?'−':'+'}${Math.abs(x.change).toFixed(1)}s</em>`:''}</div>`).join('')}`:''}
-      ${rep.focus.length?`<h5>Working on <small>${coach?'your coaching view':"coach's view"}</small></h5><ul>${rep.focus.map(f=>`<li><b>${esc(f.head)}</b>${f.body?` — ${esc(f.body)}`:''}</li>`).join('')}</ul>`:''}
+      ${rep.focus.length?`<h5>Working on now</h5><ul>${rep.focus.map(f=>`<li><b>${esc(f.head)}</b>${f.body?` — ${esc(f.body)}`:''}</li>`).join('')}</ul>`:''}
     </section>`;};
-  X.coachHtml=(a,state=M.state)=>{try{if(!a?.id)return'';const recs=records(a),w=X.build(a,{kind:'week',state,recs}),m=X.build(a,{kind:'month',state,recs});X.ensureStyle();
-    return`<div class="srp-pair"><h4>Reports</h4>${X.html(a,w)}${X.html(a,m)}<p class="srp-quiet">Built automatically from Roll, sessions, results, tests and your notes. A session counts once the Roll is taken.</p></div>`;}catch(err){return`<p class="muted">Reports unavailable: ${esc(err.message||err)}</p>`;}};
+  // 1 Jan 2027: what a coach should look at, from the numbers on the page -- prompts, never a verdict.
+  const ageOf=d=>{const t=Date.parse(`${String(d||'').slice(0,10)}T12:00:00Z`);return Number.isFinite(t)?(Date.now()-t)/(30.44*864e5):0;};
+  const t400Day=r=>{const d=String(r?.result_date||'').slice(0,10),t=new Date(`${d}T12:00:00Z`);return!d?'':r.date_precision==='month'?`${MONTHS[t.getUTCMonth()].slice(0,3)} ${t.getUTCFullYear()}`:`${dayLabel(d)} ${t.getUTCFullYear()}`;};X.t400Day=t400Day;
+  X.lookAt=(a,{state=M.state,recs,t400=null}={})=>{const out=[],today=nzToday(),from=addDay(today,-28),rp={};for(const r of recs||records(a))if(delivered(r)&&String(r.date||'')>=from)for(const[k,v]of Object.entries(r.racePace||{}))if(v>0)rp[k]=(rp[k]||0)+v;
+    let races=[];try{races=M.raceElements?.recentRaces?.(a,{weeks:10,state,every:true})||[];}catch{}
+    const key=d=>d>=800?'800+':String(d),swum=[...new Set(races.map(r=>r.distance))].filter(d=>d>=100).sort((x,y)=>x-y),missing=swum.filter(d=>!rp[key(d)]),done=Object.keys(rp).filter(k=>/^\d/.test(k));
+    if(missing.length)out.push(`Raced the ${missing.join(', ').replace(/, ([^,]+)$/,' and $1')} in the last 10 weeks with no race-pace work at ${missing.length>1?'those distances':'that distance'} in the last 4${done.length?` (it was all ${done.map(k=>`@${k}`).join(' and ')})`:''}.`);
+    if(t400&&ageOf(t400.result_date)>=6)out.push(`The T400 setting training targets (${clock(t400.result_seconds)}, push start) is from ${t400Day(t400)}. Worth a retest.`);
+    return out;};
+  X.coachHtml=(a,state=M.state,{recs:given=null,t400=null}={})=>{try{if(!a?.id)return'';const recs=given||records(a),look=X.lookAt(a,{state,recs,t400}),w=X.build(a,{kind:'week',state,recs}),m=X.build(a,{kind:'month',state,recs});X.ensureStyle();
+    return`<div class="srp-pair"><h4>Reports</h4>${look.length?`<section class="srp srp-look"><h5>Worth a look</h5><ul>${look.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>`:''}${w.focus.length?`<section class="srp"><h5>Working on now</h5><ul>${w.focus.map(f=>`<li><b>${esc(f.head)}</b>${f.body?` — ${esc(f.body)}`:''}</li>`).join('')}</ul></section>`:''}${X.html(a,{...w,focus:[]})}${X.html(a,{...m,focus:[]})}<p class="srp-quiet">Built automatically from Roll, sessions, results, tests and your notes. A session counts once the Roll is taken.</p></div>`;}catch(err){return`<p class="muted">Reports unavailable: ${esc(err.message||err)}</p>`;}};
   X.ensureStyle=()=>{if(typeof document==='undefined'||document.getElementById('srp-style'))return;const s=document.createElement('style');s.id='srp-style';
-    s.textContent='.srp-parts{display:flex;flex-direction:column;gap:1px;margin:0 0 6px 10px;color:#5b6b78;font-size:12px}.srp{border:1px solid #d7e2ea;border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff}.srp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.srp-head small,.srp h5 small,.srp-quiet{color:#5b6b78;font-weight:400}.srp p{margin:4px 0}.srp h5{margin:12px 0 4px;font-size:.92rem}.srp-kpis{display:flex;gap:14px;margin:8px 0}.srp-kpis span{display:flex;flex-direction:column;font-size:.8rem;color:#5b6b78}.srp-kpis b{font-size:1.15rem;color:#10263a}.srp-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:center;padding:3px 0}.srp-row b{text-align:right}.srp-bar{height:8px;border-radius:4px;background:#e6eef3;overflow:hidden;display:block}.srp-bar i{display:block;height:100%;background:#0d7d8c}.srp-pb{font-style:normal;font-size:.75rem;font-weight:700;color:#8a4b00;background:#ffe8c7;border-radius:6px;padding:1px 6px}.srp ul{margin:4px 0;padding-left:18px}';
+    s.textContent='.srp-more{margin:6px 0}.srp-more summary{cursor:pointer;color:#0d6f8a;padding:6px 0}.srp-more b{font-size:13px}.srp-look{border-color:#e3b341}.srp ul{margin:4px 0;padding-left:18px}.srp-parts{display:flex;flex-direction:column;gap:1px;margin:0 0 6px 10px;color:#5b6b78;font-size:12px}.srp{border:1px solid #d7e2ea;border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff}.srp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.srp-head small,.srp h5 small,.srp-quiet{color:#5b6b78;font-weight:400}.srp p{margin:4px 0}.srp h5{margin:12px 0 4px;font-size:.92rem}.srp-kpis{display:flex;gap:14px;margin:8px 0}.srp-kpis span{display:flex;flex-direction:column;font-size:.8rem;color:#5b6b78}.srp-kpis b{font-size:1.15rem;color:#10263a}.srp-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:center;padding:3px 0}.srp-row b{text-align:right}.srp-bar{height:8px;border-radius:4px;background:#e6eef3;overflow:hidden;display:block}.srp-bar i{display:block;height:100%;background:#0d7d8c}.srp-pb{font-style:normal;font-size:.75rem;font-weight:700;color:#8a4b00;background:#ffe8c7;border-radius:6px;padding:1px 6px}.srp ul{margin:4px 0;padding-left:18px}';
     document.head.appendChild(s);};
 })(globalThis);

@@ -117,6 +117,7 @@ jobs:
           node tests/pdf-hr-guide-20261211.cjs
           node tests/swimmer-focus-pack-20261211.cjs
           node tests/swimmer-report-pack-20261211.cjs
+          node tests/swimmer-report-one-race-one-record-20270101.cjs
           node tests/pack-rounds-setnotes-20261211.cjs
           node tests/tv-whole-one-screen-awake-20261212.cjs
           node tests/capture-edit-note-20261212.cjs

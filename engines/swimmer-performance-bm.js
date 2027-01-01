@@ -83,8 +83,10 @@
   }
 
   function seasonProgress(ath,course,distance,stroke){
-    const year=String(new Date().getFullYear()),rows=resultHistoryFor(ath,course,distance,stroke)
-      .filter(r=>dateOf(r).startsWith(year));
+    // 1 Jan 2027: this was the calendar year, so season progress is empty from New Year's Day (this file isn't loaded by the app today),
+    // mid-season. It is the last 12 months.
+    const from=new Date(Date.now()-365*864e5).toISOString().slice(0,10),year='Last 12 months',rows=resultHistoryFor(ath,course,distance,stroke)
+      .filter(r=>dateOf(r).slice(0,10)>=from);
     if(!rows.length)return null;
     const dated=rows.filter(r=>dateOf(r));
     const first=(dated.length?dated:rows)[0];
@@ -138,7 +140,7 @@
   }
 
   function seasonText(s){
-    if(!s)return'No 2026 event progression loaded';
+    if(!s)return'No swims in this event in the last 12 months';
     if(s.swims<2)return`${s.year} · ${clock(s.bestSeconds)} · 1 recorded swim`;
     if(s.improvement>0)return`${s.year} · ${clock(s.firstSeconds)} → ${clock(s.bestSeconds)} · −${s.improvement.toFixed(2)}s`;
     return`${s.year} · ${clock(s.bestSeconds)} · ${s.swims} recorded swims`;
