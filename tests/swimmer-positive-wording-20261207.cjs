@@ -19,5 +19,8 @@ const ctx={M,text:v=>String(v??'').trim(),String,Number,Array,JSON,Math};vm.crea
 const n=JSON.parse(JSON.stringify(ctx.f({id:'e'}))).notes[0];
 assert.equal(n.seen[0],'Can accelerate more through the breakout');assert.equal(n.focus[0],'Drive hard through your breakout');
 const ui=fs.readFileSync('engines/race-elements-ui.js','utf8');assert.match(ui,/captures:\(M\.state\.captures\|\|\[\]\)\.filter\(shared\)\.map\(swim\)/,'swimmer Coach tab uses it');
-assert.match(fs.readFileSync('engines/swimmer-report.js','utf8'),/if\(swimmer\)\{let m=null;try\{m=R\?\.meetMeta\?\.\(c\)\}/,'swimmer report uses it');
+// 1 Jan 2027: the report's race notes come from raceElements.raceRecords; the swimmer's copy still uses the positive wording, the coach's doesn't
+{const M2={state:{captures:M.state.captures}},c2={MSOS4:M2,Date,Math,JSON,Map,Set,String,Number,Array,Object,RegExp};c2.globalThis=c2;vm.createContext(c2);vm.runInContext(fs.readFileSync('engines/race-elements.js','utf8'),c2);
+ const r=M2.raceElements.raceRecords({id:'e'},{state:M2.state})[0];assert.match(M2.raceElements.raceNote(r,{swimmer:true}),/Work on: Drive hard through your breakout$/,'swimmer report uses it');assert.match(M2.raceElements.raceNote(r),/Work on: Accelerate through breakout$/,'coach note as written');}
+assert.match(fs.readFileSync('engines/swimmer-report.js','utf8'),/R\.raceNote\(r,\{swimmer\}\)/,'the report asks for the swimmer copy');
 console.log('swimmer positive wording: ok');

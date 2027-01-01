@@ -444,7 +444,9 @@
     for(let rep=1;rep<=reps;rep++){const sys=repSystem(actual,rep,{athlete,state,session}),weight=WEIGHTS[sys]??WEIGHTS.Unclassified;
       /* 15 Dec 2026 (Andy's "50 15 max - 35 easy" dosed all Regeneration because of 'easy'): a written max part is speed even when the rest of the rep is easy or steady */
       if(part&&[...SPEED_SYSTEMS,'Regeneration','Development'].includes(sys)){const sk=speedKind(actual);add(out,sk,stroke,part.max*mult,WEIGHTS[sk]);add(out,part.rest,stroke,(dist-part.max)*mult,WEIGHTS[part.rest]??WEIGHTS.Unclassified);continue;}
-      addWork(out,sys,stroke,dist*mult,actual,{athlete,state,session});}
+      /* 1 Jan 2027: '#1-2 @200 Pace / #3-4 @100 Pace' -- each rep's metres go to its own race distance (all four went to @200) */
+      const own=sys==='Race pace'&&((actual?.repInstructions||[]).find(x=>Number(x?.rep)===rep)||{}).raceIntent;
+      addWork(out,sys,stroke,dist*mult,own&&Number(own.distance)>0?{...actual,raceIntent:own}:actual,{athlete,state,session});}
   }
   // 19 Oct 2026 (Andy: "session analysis is putting too much weight on sprint components of kick set"): "2 x 25 Kick
   // / 15m MAX" dosed all 25m as Speed / Max. Only the max part is speed work; the rest of the rep is the easy/kick
@@ -565,7 +567,7 @@
   // "Race pace 400m · 10% of total · 67% of Anaerobic Power (@200 400m)" -- the same words on every surface
   function partText(part,group){const rp=(part.racePace||[]).map(x=>`${/^\d/.test(x.distance)?'@':''}${x.distance} ${x.metres.toLocaleString()}m`).join(' · ');return`${part.label} ${part.metres.toLocaleString()}m · ${part.pct}% of total${group?` · ${part.pctGroup}% of ${group}`:''}${rp?` (${rp})`:''}`;}
   D.rushtonDetail=rushtonDetail;D.sessionDryland=sessionDryland;D.drylandText=drylandText;D.drylandLine=drylandLine;D.partText=partText;D.itemRacePace=itemRacePace;
-  D.RUSHTON=RUSHTON;D.coachLabel=coachLabel;D.groupOf=groupOf;D.rushton=rushton;D.rushtonHtml=rushtonHtml;D.itemSplit=itemSplit;
+  D.ownStroke=ownStroke;D.RUSHTON=RUSHTON;D.coachLabel=coachLabel;D.groupOf=groupOf;D.rushton=rushton;D.rushtonHtml=rushtonHtml;D.itemSplit=itemSplit;
   D.WEIGHTS=WEIGHTS;D.SYSTEMS=SYSTEMS;D.STROKES=STROKES;D.systemFrom=systemFrom;D.zoneDetail=zoneDetail;D.repSystem=repSystem;D.strokeFrom=strokeFrom;D.COMPONENTS=COMPONENTS;D.componentFrom=componentFrom;D.EQUIPMENT=EQUIPMENT;D.equipmentFrom=equipmentFrom;D.deliveredProjection=deliveredProjection;D.session=sessionDose;D.scopeSummary=scopeSummary;D.athleteWindow=athleteWindow;D.merge=merge;D.top=top;
   if(M.reportingEngine?.registerProvider){
     M.reportingEngine.registerProvider('dosage',({athlete,state,days})=>athleteWindow(athlete,state,days),{

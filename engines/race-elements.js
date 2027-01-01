@@ -153,8 +153,9 @@
   // 22 Dec 2026 (Andy's Matthew Callow page: "New best 100 Free 59.45 (-19.41s)"): the previous LCM 100 Free was 1:18.86 in
   // Dec 2023. A best that old isn't a fair comparison, so a swim with no race in that event for over a year has no "change on
   // best"; it carries lastSwum and reads "first LCM swim since Dec 2023".
-  RE.recentRaces=(ath,{weeks=12,state=M.state}={})=>{const all=RE.results(ath,state),from=minusDays(iso(new Date()),weeks*7),out=[];const best=new Map(),last=new Map();
-    for(const r of all){const k=`${r.distance}|${r.stroke}|${r.course}`;const prev=best.get(k),prevDate=last.get(k);const stale=prevDate&&prevDate<minusDays(r.date,365);if(r.date>=from){const day=out.find(x=>x.key===k&&x.date===r.date);if(!day||r.seconds<day.seconds){if(day)out.splice(out.indexOf(day),1);out.push({...r,key:k,prevBest:stale?null:prev??null,change:prev!=null&&!stale?r.seconds-prev:null,lastSwum:stale?prevDate:null});}}
+  /* every: each swim on its own (a heat and its final); otherwise the best of the day */
+  RE.recentRaces=(ath,{weeks=12,state=M.state,every=false}={})=>{const all=RE.results(ath,state),from=minusDays(iso(new Date()),weeks*7),out=[];const best=new Map(),last=new Map();
+    for(const r of all){const k=`${r.distance}|${r.stroke}|${r.course}`;const prev=best.get(k),prevDate=last.get(k);const stale=prevDate&&prevDate<minusDays(r.date,365);if(r.date>=from){const day=every?null:out.find(x=>x.key===k&&x.date===r.date);if(!day||r.seconds<day.seconds){if(day)out.splice(out.indexOf(day),1);out.push({...r,key:k,prevBest:stale?null:prev??null,change:prev!=null&&!stale?r.seconds-prev:null,lastSwum:stale?prevDate:null});}}
       if(prev==null||r.seconds<prev)best.set(k,r.seconds);if(!prevDate||r.date>prevDate)last.set(k,r.date);}
     return out.sort((a,b)=>b.date.localeCompare(a.date));};
 
@@ -262,32 +263,72 @@
   const raceClock=s=>{s=Number(s);if(!(s>0))return'';const m=Math.floor(s/60),r=(s-m*60).toFixed(2);return m?`${m}:${r.padStart(5,'0')}`:r;};
   const meetMetaOf=c=>{if(c?.meet_race&&typeof c.meet_race==='object')return c.meet_race;if(c?.metadata?.kind==='meet_race')return c.metadata;
     const raw=String(c?.capture_note||c?.note||'');if(raw[0]!=='{')return null;/* the cloud column is note */try{const m=JSON.parse(raw);return m?.kind==='meet_race'?m:null}catch{return null}};
-  const meetRace=c=>{const m=meetMetaOf(c);if(!m)return null;const rep=m.race_report||{},sum=m.race_summary||{};
-    const ev=[m.distance,m.stroke].filter(Boolean).join(' ')||String(m.event||'Race');
-    const rows=(rep.rows||[]).filter(r=>Number(r.split)>0);
-    const final=Number(m.official_result_seconds)||Number(rep.final)||(rows.length===1?Number(rows[0].split):0)||(rows.length?Number(rows[rows.length-1].total):0);
-    const splits=rows.length>1?rows.map(r=>raceClock(r.split)).join(' / '):'';
-    const focus=(sum.focus||[]).map(x=>text(x).replace(/\.$/,'')).filter(Boolean);
-    const note=[raceClock(final),splits&&`splits ${splits}`,m.stroke_rate&&`SR ${m.stroke_rate}`,focus.length&&`Work on: ${focus.join('; ')}`].filter(Boolean).join(' · ');
-    const meet=String(m.meet||'').replace(/^\d{4}\s+/,'');
-    return{title:`${ev} race${meet?` · ${meet}`:''}`,note:note||text(sum.summary||'')};};
+  // 1 Jan 2027 (Andy, on Seth's page: "what's wrong with it from a coach or swimmer perspective"). One race talked through and
+  // re-opened later is several captures, and each was printed: three 800s, one with 113 stroke rates, all "6:24.77" -- the
+  // time at 450 m, where that recording's splits ran out. A race is one record: the official result where there is one, the
+  // fullest recording's splits, the stroke-rate range, and the coach's work-ons. Partial splits never read as a finish time.
+  const nzDate=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('en-CA',{timeZone:'Pacific/Auckland'}):String(v||'').slice(0,10);};
+  const tidyTimes=v=>text(M.raceReport?.tidyTimes?.(v)??v);
+  function raceRows(m){const D=Number(m.distance)||0,RR=M.raceReport;let rep=m.race_report;
+    if(!(rep?.rows||[]).length&&RR?.make&&/🎙/u.test(String(m.notes||'')))try{rep=RR.make(RR.collapseLoops?.(m.notes)?.text||m.notes,{distance:D,stroke:m.stroke});}catch{}
+    if(rep&&!Number(rep.distance)&&D)rep={...rep,distance:D};if(rep&&RR?.settle)rep=RR.settle(rep);
+    let rows=(rep?.rows||[]).filter(r=>Number(r.split)>0).map((r,i)=>({at:Number(r.at)||(i+1)*50,split:Number(r.split),total:Number(r.total)||0,calc:!!r.calc,covers:Number(r.covers)||50,rates:(r.rates||[]).map(Number).filter(Boolean)}));
+    if(!rows.length){const typed=[...String(m.splits||'').matchAll(/\b(\d{2,4})\s+((?:\d+:)?\d{1,2}\.\d{1,2})\b/g)].map(x=>({at:Number(x[1]),split:x[2].split(':').reduce((t,v)=>t*60+Number(v),0)})).filter(r=>r.at%50===0&&r.split>0&&(!D||r.at<=D));let run=0;rows=typed.map(r=>({...r,total:run=Math.round((run+r.split)*100)/100,calc:false,covers:50,rates:[]}));}
+    return{rows,final:Number(rep?.final)||0};}
+  const gapsIn=rows=>{let at=0;const out=[];for(const r of rows){for(let x=at+50;x<=r.at-r.covers;x+=50)out.push(x);at=r.at;}return out;};
+  function raceOne(c,ath,results){const m=meetMetaOf(c);if(!m)return null;const D=Number(m.distance)||0,stroke=RE.strokeOf(m.stroke)||text(m.stroke),sum=m.race_summary||{},date=nzDate(c.created_at||c.createdAt);
+    let{rows,final}=raceRows(m);const last=rows[rows.length-1],whole=!!last&&(!D||last.at===D)&&!gapsIn(rows).length;
+    const said=Number(m.official_result_seconds)||final||(whole?last.total:0)||0;
+    const near=results.filter(r=>r.distance===D&&r.stroke===stroke&&r.date>=minusDays(date,2)&&r.date<=minusDays(date,-1));
+    let official=said?near.filter(r=>Math.abs(r.seconds-said)<=0.6).sort((a,b)=>Math.abs(a.seconds-said)-Math.abs(b.seconds-said))[0]:null;
+    if(!official&&!said){const words=tidyTimes([sum.summary,sum.pacing,m.notes].filter(Boolean).join(' '));official=near.find(r=>words.includes(raceClock(r.seconds)))||(near.length===1?near[0]:null);}
+    return{id:c.id,c,m,D,stroke,date,rows,whole,said,official:official||null,focus:(sum.focus||[]).map(x=>text(x).replace(/\.$/,'')).filter(Boolean),shared:['shared','swimmer'].includes(String(c.audience||''))};}
+  function mergeRace(list){const main=list.find(x=>x.focus.length)||list.find(x=>x.m.race_summary)||list[0],official=list.map(x=>x.official).find(Boolean)||null,D=main.D;
+    const fits=x=>x.whole&&(!official||Math.abs((x.rows[x.rows.length-1]?.total||0)-official.seconds)<=0.6);
+    const best=list.slice().sort((a,b)=>(fits(b)-fits(a))||b.rows.length-a.rows.length)[0];let rows=best.rows.map(r=>({...r}));
+    /* exactly one 50 not heard and an official time: that 50 is worked out, and marked so */
+    const gaps=gapsIn(rows);if(gaps.length===1&&official&&rows[rows.length-1]?.at===D){const split=Math.round((official.seconds-rows.reduce((t,r)=>t+r.split,0))*100)/100,mid=rows.map(r=>r.split).sort((a,b)=>a-b)[Math.floor(rows.length/2)];
+      if(split>mid*0.7&&split<mid*1.4){rows.push({at:gaps[0],split,total:0,calc:true,covers:50,rates:[]});rows.sort((a,b)=>a.at-b.at);let run=0;for(const r of rows){run+=r.split;r.total=Math.round(run*100)/100;}}}
+    const last=rows[rows.length-1],complete=!!last&&(!D||last.at===D)&&!gapsIn(rows).length;
+    const rates=rows.flatMap(r=>r.rates).length?rows.flatMap(r=>r.rates):(String(main.m.stroke_rate||list.map(x=>x.m.stroke_rate).find(Boolean)||'').match(/\d{2}(?:\.\d)?/g)||[]).map(Number);
+    const typed=list.map(x=>x.m.notes).map(text).find(n=>n&&!/🎙/u.test(n))||'';
+    return{ids:list.map(x=>x.id),capture:main.c,meta:main.m,distance:D,stroke:main.stroke,event:[main.m.distance,main.m.stroke].filter(Boolean).join(' ')||text(main.m.event||'Race'),meet:text(main.m.meet).replace(/^\d{4}\s+/,''),
+      date:official?.date||list.map(x=>x.date).sort()[0],round:text(official?.round),official:official?.seconds||Number(main.m.official_result_seconds)||null,seconds:official?.seconds||best.said||(complete?last.total:0)||null,
+      rows,complete,splitsFrom:best.id,rate:rates.length?[Math.min(...rates),Math.max(...rates)]:null,focus:main.focus,typed,summary:tidyTimes(main.m.race_summary?.summary||''),shared:main.shared};}
+  RE.raceRecords=(ath,{from='',to='',state=M.state}={})=>{const all=RE.results(ath,state),groups=new Map();
+    for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);if(!who.includes(ath.id))continue;const x=raceOne(c,ath,all);if(!x)continue;
+      const k=[x.D,x.stroke,low(x.m.meet),x.m.heat&&x.m.lane?`${x.m.heat}/${x.m.lane}`:x.date].join('|');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
+    const out=[];for(const list of groups.values()){/* same heat and lane in a heat and a final: two official times, two races */const times=[...new Set(list.map(x=>x.official?.seconds).filter(Boolean))];
+      if(times.length<2)out.push(mergeRace(list));else times.forEach((t,i)=>out.push(mergeRace(list.filter(x=>x.official?x.official.seconds===t:!i))));}
+    return out.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.capture.created_at||'').localeCompare(String(b.capture.created_at||'')));};
+  // splits a coach can read at a glance: every 50 up to a 400, 100s for an 800, 500s for a 1500
+  RE.raceSplits=r=>{const rows=r.rows,by=r.complete?(r.distance>=1500?500:r.distance>=800?100:0):0;if(!by)return{by:0,rows};
+    const out=[];let t=0,calc=false;for(const x of rows){t+=x.split;calc=calc||x.calc;if(x.at%by===0){out.push({at:x.at,split:Math.round(t*100)/100,calc,covers:by});t=0;calc=false;}}return{by,rows:out};};
+  function splitLine(r){if(r.rows.length<2)return'';const s=RE.raceSplits(r);return s.by?`${s.by}s ${s.rows.map(x=>raceClock(x.split)).join(' / ')}`:`splits ${s.rows.map(x=>`${raceClock(x.split)}${x.covers>50?` (first ${x.covers})`:''}`).join(' / ')}`;}
+  RE.raceNote=(r,{swimmer=false}={})=>{const last=r.rows[r.rows.length-1],part=last&&!r.complete&&r.rows.length>1?`first ${last.at}m ${raceClock(last.total)}`:'';
+    const sw=r.meta?.race_summary?.swimmer,focus=swimmer?(r.shared?(sw?.focus||r.focus).map(x=>text(x).replace(/\.$/,'')):[]):r.focus;
+    const pacing=r.rows.length<2&&(!swimmer||r.shared)?tidyTimes(swimmer?sw?.pacing:r.meta?.race_summary?.source==='written'?r.meta.race_summary.pacing:''):'';
+    const note=[raceClock(r.seconds),part,splitLine(r),pacing.replace(/\.$/,''),r.rate&&`SR ${r.rate[0]===r.rate[1]?r.rate[0]:`${r.rate[0]}–${r.rate[1]}`}`,focus.length&&`Work on: ${focus.join('; ')}`,!swimmer&&r.typed].filter(Boolean).join(' · ');
+    return note||(!swimmer||r.shared?tidyTimes((swimmer&&sw?.summary)||r.summary):'');};
+  RE.raceTitle=r=>`${r.event} ${/heat|final/i.test(r.round)?r.round.toLowerCase():'race'}${r.meet?` · ${r.meet}`:''}`;
+  const meetRace=c=>{const x=raceOne(c,null,[]);if(!x)return null;const r=mergeRace([x]);return{title:RE.raceTitle(r),note:RE.raceNote(r),focus:r.focus};};
   RE.meetRace=meetRace;RE.meetMeta=meetMetaOf;
-  RE.captureStory=(ath,{weeks=8,state=M.state,events=[]}={})=>{const from=minusDays(iso(new Date(Date.now()+864e5)),weeks*7);const out=[];
-    for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);const mine=who.includes(ath.id);if(who.length&&!mine)continue;
+  RE.captureStory=(ath,{weeks=8,state=M.state,events=[]}={})=>{const from=minusDays(iso(new Date(Date.now()+864e5)),weeks*7);const out=[];const races=new Map();for(const r of RE.raceRecords(ath,{state}))for(const id of r.ids)races.set(id,r);
+    for(const c of state?.captures||[]){const who=[...(c.athlete_ids||[]),c.athlete_id].filter(Boolean);const mine=who.includes(ath.id);if(who.length&&!mine)continue;const rr=races.get(c.id);if(rr&&rr.capture.id!==c.id)continue;/* one race, one entry */
       const session=state?.canonicalSessions?.[c.session_id];const d=dateOf(session)||String(c.created_at||'').slice(0,10);if(!d||d<from)continue;
       if(!who.length){const a=(state?.attendance||[]).find(x=>x.session_id===c.session_id&&x.athlete_id===ath.id);if(!a||!['present','modified'].includes(a.status))continue;}
       // 7 Dec 2026: a meet race note keeps its whole race record (JSON) in capture_note and a long summary in its title
       // (engines/meet-program-ba.js publishObs). Read raw, that dumped the JSON and the full transcript into "What X is
       // working on" (Andy: "long garbled data, just the notes splits and relevant info"). A race is shown as the race:
       // event, time, splits and what to work on.
-      const race=meetRace(c);
+      const race=rr?{title:RE.raceTitle(rr),note:RE.raceNote(rr),focus:rr.focus}:meetRace(c);
       const block=(session?.blocks||[]).find(b=>b.id===c.block_id||b.id===c.session_block_id);const title=race?race.title:text(c.title||c.text_content||'');
       const sets=RE.sessionSets(session).filter(r=>!block||r.block===block.type);let set=c.item_id?sets.find(r=>r.id===c.item_id):null;
       if(!set&&title){const tw=wordsOf(title).concat(/\bfob\b/i.test(title)?['fob']:[]),score=r=>{const lw=new Set(wordsOf(r.text).concat(/\bfob\b/i.test(r.text)?['fob']:[]));return tw.filter(w=>lw.has(w)).length+(RE.strokeOf(title)&&RE.strokeOf(title)===r.stroke?1:0)+(/\bkick\b/i.test(title)&&/\bkick\b/i.test(r.text)?1:0)};
         const best=[...sets].map(r=>[score(r),r]).sort((x,y)=>y[0]-x[0])[0];if(best&&best[0]>0)set=best[1];}
       const note=race?race.note:text(c.capture_note||c.note||'');const tags=[...new Set([...(set?.tags||[]),...RE.tagText(`${title} ${note}`)])];
       const themes=THEMES.filter(([re])=>new RegExp(`\\b(?:${re})\\b`,'i').test(`${note} ${title}`)).map(t=>t[1]).filter((t,_,all)=>!(t==='Hips / rotation'&&all.includes('Kick from the hips, not the knees')));
-      out.push({capture:c,date:d,time:String(c.created_at||''),session,block:block?.type||'',blockLabel:block?.title||block?.label||'',set:set?{label:set.label,id:set.id,zone:set.zone||''}:null,stroke:RE.strokeOf(`${title} ${note}`)||set?.stroke||'',title,note,tags,themes,type:String(c.capture_type||'text').toLowerCase(),group:!who.length,after:!race&&/\bafter\b|\bthen\b|\bnow\b|\bbetter\b|\bimproved\b/i.test(note),
+      out.push({capture:c,race:race||null,date:d,time:String(c.created_at||''),session,block:block?.type||'',blockLabel:block?.title||block?.label||'',set:set?{label:set.label,id:set.id,zone:set.zone||''}:null,stroke:RE.strokeOf(`${title} ${note}`)||set?.stroke||'',title,note,tags,themes,type:String(c.capture_type||'text').toLowerCase(),group:!who.length,after:!race&&/\bafter\b|\bthen\b|\bnow\b|\bbetter\b|\bimproved\b/i.test(note),
         feeds:events.filter(ev=>tags.some(t=>RE.weight(t,ev)>=2))});}
     out.sort((a,b)=>String(b.time).localeCompare(String(a.time)));
     // group by session + set, oldest first inside a group so the coaching sequence reads in order
@@ -302,14 +343,14 @@
   // noted, latest note, before/after clips, why it matters (which events), and how much of that work is in training. ----
   /* what the coaches filmed and noted on one swimmer: one card per set ("Fob fins" / "Fob fins 2" are one), newest work first.
      Used by the profile card and by the Roll, so whoever runs the next session sees it. dose is optional (the Roll skips it). */
-  RE.focusCards=(ath,{weeks=8,state=M.state,events=[],dose=()=>null}={})=>{const st=RE.captureStory(ath,{weeks,state,events});const clips=st.story.flat().filter(x=>!x.group||x.note);
+  RE.focusCards=(ath,{weeks=8,state=M.state,events=[],dose=()=>null}={})=>{const st=RE.captureStory(ath,{weeks,state,events});/* a race is something to work on only when the coach wrote a work-on for it */const clips=st.story.flat().filter(x=>(!x.group||x.note)&&(!x.race||x.race.focus?.length));
     /* one card per set the clips were taken on ("Fob fins" / "Fob fins 2" are one), themes listed inside it */
     const setKey=x=>x.set?.label||String(x.title||'').replace(/\s*\d+\s*$/,'')||'Technique';const by=new Map();for(const x of clips){const k=setKey(x);if(!by.has(k))by.set(k,[]);by.get(k).push(x);}
     return[...by.entries()].map(([setLabel,list])=>{const tc=new Map();for(const x of list)for(const t of x.themes)tc.set(t,(tc.get(t)||0)+1);const theme=[...tc.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]).slice(0,3).join(', ')||RE.byId[list.flatMap(x=>x.tags).find(t=>RE.byId[t]?.family==='skills')]?.label||'technique';list.sort((a,b)=>String(a.time).localeCompare(String(b.time)));const last=list[list.length-1],first=list[0];
       const tagCount=new Map();for(const x of list)for(const t of x.tags)tagCount.set(t,(tagCount.get(t)||0)+1);const el=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]).find(t=>RE.byId[t]&&RE.byId[t].family!=='engine')||[...tagCount.keys()][0]||'';
       const where=String(list.find(x=>x.title)?.title||setLabel).replace(/\s*\d+\s*$/,'');const days=[...new Set(list.map(x=>x.date))];
       const feeds=events.filter(ev=>el&&RE.weight(el,ev)>=2);const d=el?dose(el):null;const after=list.filter(x=>x.after);
-      return{kind:'capture',theme,where,element:el,elementLabel:RE.byId[el]?.label||'',clips:list.length,days:days.length,first:first.date,last:last.date,latestNote:last.note||'',before:after.length?(list.filter(x=>!x.after&&x.time<after[after.length-1].time).pop()?.capture?.id||first.capture.id):null,after:after.length?after[after.length-1].capture.id:null,latestClip:last.capture.id,ids:list.map(x=>x.capture?.id).filter(Boolean),session:last.capture?.session_id||last.session?.id||'',feeds,dose:d?{sessions:d.sessions,sets:d.sets}:null,score:list.length+days.length*2+(last.date>=minusDays(iso(new Date()),7)?5:0)};})
+      return{kind:'capture',theme,where,element:el,elementLabel:RE.byId[el]?.label||'',clips:list.length,days:days.length,first:first.date,last:last.date,latestNote:(last.race?last.race.focus.join('; '):last.note)||'',before:after.length?(list.filter(x=>!x.after&&x.time<after[after.length-1].time).pop()?.capture?.id||first.capture.id):null,after:after.length?after[after.length-1].capture.id:null,latestClip:last.capture.id,ids:list.map(x=>x.capture?.id).filter(Boolean),session:last.capture?.session_id||last.session?.id||'',feeds,dose:d?{sessions:d.sessions,sets:d.sets}:null,score:list.length+days.length*2+(last.date>=minusDays(iso(new Date()),7)?5:0)};})
       .sort((a,b)=>b.score-a.score);};
   RE.workingOn=(ath,{weeks=8,state=M.state}={})=>{const yearAgo=new Date(Date.now()-365*864e5).toISOString().slice(0,10);const cnt=new Map();
     for(const r of RE.results(ath,state))if(r.date>=yearAgo){const k=`${r.distance}|${r.stroke}|${r.course}`;cnt.set(k,(cnt.get(k)||0)+1);}
